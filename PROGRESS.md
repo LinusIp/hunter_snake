@@ -35,6 +35,10 @@
 - Every blocky snake is one chain now: a smaller block joins each pair. Eyelids were flipped (eyes sat shut); fixed.
 - Clockwork Citadel: dark iron floor with brass rivets, brass blocks with brown caps.
 
+## Matching the owner's concept art (done)
+- Rebuilt the dragon, default snake, phoenix, mech, all people and castles, the board, and the Valley, Reef and Clockwork worlds after `docs/concepts/`.
+- Low quality draws roughly 150,000 to 450,000 triangles a frame including shadows, measured in a desktop browser. Not yet tried on a real phone.
+
 ## Deployment
 - Cloudflare Pages project `hunter-snake` (GitHub integration, production branch `main`) and D1 `hunter-snake-db` (bound as `DB`) exist.
 - Waiting on: merge of `claude/hunter-snake-v2` into `main` (needs the user's approval), then Firebase authorized domain `hunter-snake.pages.dev`, then making the repo private.

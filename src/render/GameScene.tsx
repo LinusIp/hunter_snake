@@ -220,7 +220,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       <directionalLight position={[6, 7, -14]} intensity={theme.art.rimIntensity} color={theme.art.rim} />
       {dark && theme.glow && <pointLight position={[-10, 5, -10]} intensity={0.8} color={theme.glow} />}
       <Scenery theme={theme} quality={quality} weather={!reducedMotion || quality === 'high'} />
-      <Board key={session.id} state={() => session.state} theme={theme} />
+      <Board key={session.id} state={() => session.state} theme={theme} quality={quality} />
       <Actors session={session} />
       <SnakeBody frame={frame} skin={skin} hat={hat ?? null} trail={trail ?? null} />
       {s.level.fog && !showcase && <FogOfWar state={() => session.state} radius={s.level.fog} />}

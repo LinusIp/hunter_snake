@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { SkinItem } from '../shared/catalog.ts';
 import type { SnakeFrame } from './Snake.tsx';
-import { DRAGON, taperedTube } from './Dragon.tsx';
+import { taperedTube } from './models/clay.ts';
+
+const DRAGON = { horn: '#ecd3a0', belly: '#e0aa62' } as const;
 
 export type HeadVariant = 'classic' | 'dragon' | 'ninja' | 'tiger';
 

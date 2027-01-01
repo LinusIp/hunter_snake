@@ -2,7 +2,7 @@
  * One play-through of a level: owns the engine state, the countdown, pause, input and the stream of
  * effects (sounds, popups, particles, shake) the renderer and HUD consume.
  */
-import { createGame, drainEvents, pushDirection, pushTurn, resultOf, update, type GameState, type LevelResult } from '../game/engine.ts';
+import { createGame, drainEvents, pushDirection, pushTurn, resultOf, update, useAbility as engineUseAbility, type GameState, type LevelResult } from '../game/engine.ts';
 import type { Dir, GameEvent, LevelDef, Vec } from '../game/types.ts';
 import { play as playSfx, vibrate as vib } from '../audio/sfx.ts';
 
@@ -17,6 +17,10 @@ export interface Fx {
 
 const POWER_COLOR: Record<string, string> = { speed: '#fde047', shield: '#60a5fa', magnet: '#f87171', slow: '#5eead4', rage: '#f97316' };
 const POWER_LABEL: Record<string, string> = { speed: 'SPEED!', shield: 'SHIELD!', magnet: 'MAGNET!', slow: 'SLOW-MO!', rage: 'RAGE!' };
+
+const ABILITY_FX: Record<string, [string, string]> = {
+  horn: ['#60a5fa', 'HORN GUARD!'], hiss: ['#5eead4', 'HISSSS!'], hop: ['#fde047', 'HOP!'], fire: ['#f97316', 'FIRE!'], roar: ['#fbbf24', 'ROAR!'],
+};
 
 let sessionCounter = 0;
 
@@ -73,6 +77,14 @@ export class Session {
     if (this.paused || this.countdown > 0 || this.state.status !== 'playing') return;
     pushTurn(this.state, t);
     playSfx('turn');
+  }
+
+  /** Use the story ability (one charge a level). */
+  ability(): boolean {
+    if (this.paused || this.countdown > 0 || this.state.status !== 'playing') return false;
+    const ok = engineUseAbility(this.state);
+    if (ok) this.bump();
+    return ok;
   }
 
   /** Called every frame with the elapsed real time in ms. */
@@ -192,6 +204,15 @@ export class Session {
         this.flash = 1;
         vibrate(200);
         break;
+      case 'ability': {
+        this.react.power = performance.now();
+        play('power');
+        const color = ABILITY_FX[e.ability]?.[0] ?? '#fff';
+        this.add({ kind: 'ring', pos: e.pos, color });
+        this.add({ kind: 'popup', pos: e.pos, color, text: ABILITY_FX[e.ability]?.[1] ?? '' });
+        if (e.ability !== 'hop') this.shakeBy(0.3);
+        break;
+      }
       case 'win':
         play('win');
         break;

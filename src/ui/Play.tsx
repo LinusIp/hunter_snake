@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Session } from '../state/session.ts';
 import { DIRS } from '../game/board.ts';
-import { MAX_HEALTH, objectiveProgress, objectiveText, powerActive } from '../game/engine.ts';
+import { MAX_HEALTH, POWER_MS, objectiveProgress, objectiveText, powerActive } from '../game/engine.ts';
 import { LEVELS } from '../game/levels.ts';
 import type { Dir } from '../game/types.ts';
 import { play } from '../audio/sfx.ts';
 import { updateSettings, useApp, type FinishOutcome } from '../state/store.ts';
 import { ITEM_BY_ID } from '../shared/catalog.ts';
 import type { LevelResult } from '../game/engine.ts';
-import { Coin, Toggle } from './common.tsx';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, Heart, Magnet, Pause, RotateCw, Shield, Skull, Snail, Star, Timer, Zap } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Burst, CountUp, Toggle, WorldEmblem } from './common.tsx';
+import { GameIcon, POWER_ICON, POWER_NAME } from './icons.tsx';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LayoutGrid, Pause, Play, RotateCcw, RotateCw, Target } from 'lucide-react';
 
 /** Screen direction -> world direction, given the camera's quarter turns. */
 export function toWorld(screen: Dir, view: number): Dir {
@@ -83,7 +83,7 @@ function DPad({ session, view }: { session: Session; view: number }) {
   const btn = (d: Dir, label: React.ReactNode, cls: string) => (
     <button
       aria-label={`Move ${d.toLowerCase()}`}
-      className={`chip absolute grid h-16 w-16 place-items-center rounded-[18px] opacity-90 transition-transform duration-75 active:translate-y-0.5 active:bg-leaf ${cls}`}
+      className={`btn absolute h-16 w-16 rounded-[20px] p-0 opacity-95 active:[--base:var(--color-leaf)] active:[--top:#8ee070] ${cls}`}
       onPointerDown={(e) => {
         e.preventDefault();
         session.input(toWorld(d, view));
@@ -93,7 +93,7 @@ function DPad({ session, view }: { session: Session; view: number }) {
     </button>
   );
   return (
-    <div className="pointer-events-auto absolute bottom-4 right-4 h-52 w-52 select-none" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="pointer-events-auto absolute right-4 bottom-4 h-52 w-52 select-none rounded-full bg-[#2b190d]/25" style={{ marginBottom: 'env(safe-area-inset-bottom)' }} role="group" aria-label="Arrows">
       {btn('UP', <ChevronUp size={30} strokeWidth={2.5} />, 'left-18 top-0')}
       {btn('LEFT', <ChevronLeft size={30} strokeWidth={2.5} />, 'left-0 top-18')}
       {btn('RIGHT', <ChevronRight size={30} strokeWidth={2.5} />, 'right-0 top-18')}
@@ -102,9 +102,7 @@ function DPad({ session, view }: { session: Session; view: number }) {
   );
 }
 
-const POWER_UI: Record<string, { icon: LucideIcon; color: string }> = {
-  speed: { icon: Zap, color: '#ffc43d' }, magnet: { icon: Magnet, color: '#f08a78' }, slow: { icon: Snail, color: '#6fd3c0' }, rage: { icon: Flame, color: '#ff8a3c' },
-};
+const POWER_UI: Record<string, { color: string }> = { speed: { color: '#ffc43d' }, magnet: { color: '#f08a78' }, slow: { color: '#6fd3c0' }, rage: { color: '#ff8a3c' } };
 
 export function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
   useSyncExternalStore(session.subscribe, session.getVersion);
@@ -126,63 +124,72 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col p-2 sm:p-5" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
       <div className="flex items-start justify-between gap-2">
-        <div className="chip min-w-0 rounded-[18px] px-4 py-1.5">
-          <p className="display max-w-[36vw] truncate text-base leading-tight sm:text-lg">{level.name}</p>
-          <p className="text-sm leading-tight font-bold text-ink-3">Level {level.world}-{level.index}</p>
+        <div className="chip flex min-w-0 items-center gap-2 rounded-[18px] py-1.5 pr-4 pl-1.5">
+          <WorldEmblem world={level.world} size={36} />
+          <div className="min-w-0">
+            <p className="display max-w-[30vw] truncate text-base leading-tight sm:max-w-[36vw] sm:text-lg">{level.name}</p>
+            <p className="num text-sm leading-tight text-ink-3">{level.world}-{level.index}</p>
+          </div>
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
-          <div className="chip flex h-12 items-center gap-3 rounded-full px-4">
-            <span className="flex gap-0.5" role="img" aria-label={`${s.health} hearts`}>
-              {Array.from({ length: MAX_HEALTH }, (_, i) => (
-                <Heart key={i} size={21} strokeWidth={2.25} color={i < s.health ? '#8f2413' : '#cfb488'} fill={i < s.health ? '#e44d33' : '#eddcb8'} />
-              ))}
-              {s.power.shield && <Shield size={21} strokeWidth={2.25} color="#1f6da3" fill="#4aa8e8" aria-label="Shield" />}
+          <div className="chip flex h-12 items-center gap-2.5 rounded-full pr-4 pl-2.5">
+            <span className="flex -space-x-0.5" role="img" aria-label={`${s.health} of ${MAX_HEALTH} hearts${s.power.shield ? ', shielded' : ''}`}>
+              {Array.from({ length: MAX_HEALTH }, (_, i) => <span key={`${i}-${i < s.health}`} className={i === s.health ? 'pop' : ''}><GameIcon name={i < s.health ? 'heart' : 'heart-empty'} size={26} /></span>)}
+              {s.power.shield && <GameIcon name="shield" size={26} />}
             </span>
-            <span aria-hidden className="h-5 w-0.5 rounded bg-line" />
-            <span className="num min-w-6 text-right text-xl" aria-label={`Score ${s.score}`}>{s.score.toLocaleString()}</span>
+            <span aria-hidden className="h-6 w-0.5 rounded bg-line" />
+            <span className="num min-w-8 text-right text-[22px] leading-none" aria-label={`Score ${s.score}`}>{s.score.toLocaleString()}</span>
           </div>
-          <button className="chip lift on-scene hidden h-12 w-12 cursor-pointer place-items-center rounded-full sm:grid" onClick={() => updateSettings({ view: (settings.view + 1) % 4 })} aria-label="Rotate camera" title="Rotate camera (Q/E)"><RotateCw size={21} strokeWidth={2.5} /></button>
-          <button className="chip lift on-scene grid h-12 w-12 cursor-pointer place-items-center rounded-full" onClick={onPause} aria-label="Pause" title="Pause (Esc)"><Pause size={21} fill="currentColor" strokeWidth={0} /></button>
+          <button className="btn on-scene hidden h-12 w-12 rounded-full p-0 sm:inline-flex" onClick={() => updateSettings({ view: (settings.view + 1) % 4 })} aria-label="Rotate camera" title="Rotate camera (Q/E)"><RotateCw size={22} strokeWidth={2.75} /></button>
+          <button className="btn on-scene h-12 w-12 rounded-full p-0" onClick={onPause} aria-label="Pause" title="Pause (Esc)"><Pause size={22} fill="currentColor" strokeWidth={0} /></button>
         </div>
       </div>
 
       <div className="mt-2.5 flex flex-col items-center gap-2 sm:-mt-12">
-        <div className="chip w-[250px] rounded-[18px] px-4 pt-1.5 pb-2.5 sm:w-[300px]">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="display truncate text-base">{objectiveText(level)}</span>
-            <span className="num shrink-0 text-base text-ink-2">{prog.done} of {prog.total}</span>
+        <div className="chip w-[260px] rounded-[18px] px-3.5 pt-1.5 pb-2.5 sm:w-[320px]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="display flex min-w-0 items-center gap-1.5 truncate text-base"><Target size={17} strokeWidth={2.75} className="shrink-0 text-brick" />{objectiveText(level)}</span>
+            <span className="num shrink-0 text-base text-ink-2">{prog.done}/{prog.total}</span>
           </div>
           {boss ? (
-            <div className="mt-1 flex gap-1" role="img" aria-label={`Boss health ${s.bossHp}`}>
-              {Array.from({ length: level.boss?.hp ?? 0 }, (_, i) => <span key={i} className={`h-3 grow rounded-full ${i < s.bossHp ? 'bg-[#e44d33]' : 'bg-line'}`} />)}
+            <div className="mt-1.5 flex gap-1" role="img" aria-label={`Boss health ${s.bossHp}`}>
+              {Array.from({ length: level.boss?.hp ?? 0 }, (_, i) => <span key={i} className="h-3.5 grow rounded-full" style={{ background: i < s.bossHp ? 'linear-gradient(#ff8a72, #e44d33 60%)' : '#e2cda3', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)' }} />)}
             </div>
           ) : (
-            <div className="mt-1 h-3 overflow-hidden rounded-full bg-line">
-              <div className="h-full origin-left rounded-full bg-leaf transition-transform duration-300" style={{ transform: `scaleX(${Math.min(1, prog.done / Math.max(1, prog.total))})` }} />
+            <div className="well mt-1.5 h-3.5 overflow-hidden rounded-full">
+              <div className="h-full origin-left rounded-full transition-transform duration-300" style={{ background: 'linear-gradient(#9be27f, #62c24a 60%)', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)', transform: `scaleX(${Math.min(1, prog.done / Math.max(1, prog.total))})` }} />
             </div>
           )}
         </div>
         {(timeLeft !== null || powers.length > 0) && (
           <div className="flex gap-2">
-            {timeLeft !== null && <span className={`chip num flex h-9 items-center gap-1.5 rounded-full px-3.5 text-lg ${timeLeft <= 10 ? 'text-brick' : ''}`}><Timer size={18} strokeWidth={2.5} />{timeLeft}s</span>}
+            {timeLeft !== null && <span className={`chip num flex h-10 items-center gap-1.5 rounded-full pr-3.5 pl-1.5 text-lg ${timeLeft <= 10 ? 'text-brick' : ''}`}><GameIcon name="clock" size={28} />{timeLeft}s</span>}
             {powers.map((p) => {
-              const P = POWER_UI[p]!;
-              return <span key={p} className="num flex h-9 items-center gap-1.5 rounded-full px-3.5 text-lg text-ink shadow-[0_3px_0_rgba(59,36,21,0.45)]" style={{ background: P.color }}><P.icon size={18} strokeWidth={2.5} />{Math.ceil((s.power[p] - s.time) / 1000)}s</span>;
+              const left = Math.max(0, s.power[p] - s.time);
+              return (
+                <span key={p} className="chip num flex h-10 items-center gap-1 rounded-full pr-3 pl-1 text-lg" aria-label={`${POWER_NAME[p]}, ${Math.ceil(left / 1000)} seconds`}>
+                  <span className="relative grid place-items-center">
+                    <svg viewBox="0 0 36 36" className="absolute h-9 w-9 -rotate-90" aria-hidden><circle cx="18" cy="18" r="16" fill="none" stroke={POWER_UI[p]!.color} strokeWidth="3" strokeDasharray={`${Math.min(1, left / POWER_MS[p]) * 100.5} 100.5`} strokeLinecap="round" /></svg>
+                    <GameIcon name={POWER_ICON[p]!} size={28} />
+                  </span>
+                  {Math.ceil(left / 1000)}s
+                </span>
+              );
             })}
           </div>
         )}
         {s.combo > 1 && comboLeft > 0 && (
           <div key={s.combo} className="pop text-center">
-            <span className="display scene-text text-[34px] leading-none">{s.combo}x combo</span>
-            <div className="mx-auto mt-1.5 h-2.5 w-28 overflow-hidden rounded-full bg-ink p-0.5"><div className="h-full origin-left rounded-full bg-honey" style={{ transform: `scaleX(${comboLeft / 4000})` }} /></div>
+            <span className="display scene-text text-[38px] leading-none" style={{ color: '#ffd867' }}>{s.combo}x combo</span>
+            <div className="mx-auto mt-1.5 h-3 w-28 overflow-hidden rounded-full bg-[#2b190d] p-0.5"><div className="h-full origin-left rounded-full bg-honey" style={{ transform: `scaleX(${comboLeft / 4000})` }} /></div>
           </div>
         )}
-        {session.banner && session.banner.until > performance.now() && <p className="pop display scene-text text-[30px] leading-tight">{session.banner.text}</p>}
+        {session.banner && session.banner.until > performance.now() && <p className="pop display scene-text text-[32px] leading-tight">{session.banner.text}</p>}
       </div>
 
       {session.countdown > 0 && (
         <div className="absolute inset-x-0 top-[24%] flex justify-center">
-          <div key={count} className="count-anim display scene-text text-[120px] leading-none">{count}</div>
+          <div key={count} className="count-anim display scene-text text-[128px] leading-none" style={{ color: count === 1 ? '#9be27f' : count === 2 ? '#ffd867' : '#ff9a80' }} aria-live="assertive">{count}</div>
         </div>
       )}
 
@@ -209,20 +216,23 @@ export function PlayControls({ session, view, dpad }: { session: Session; view: 
 export function PauseMenu({ onResume, onRestart, onQuit }: { onResume: () => void; onRestart: () => void; onQuit: () => void }) {
   const { settings } = useApp();
   return (
-    <div className="scrim pointer-events-auto absolute inset-0 grid place-items-center p-4">
-      <div className="panel float-in w-full max-w-[360px] p-6" role="dialog" aria-label="Paused">
-        <h2 className="text-center text-[34px] leading-none">Paused</h2>
-        <div className="mt-6 grid gap-3">
-          <button className="btn btn-primary min-h-[58px] text-xl" onClick={onResume} autoFocus>Resume</button>
+    <div className="scrim pointer-events-auto absolute inset-0 grid place-items-center overflow-y-auto p-4">
+      <div className="panel float-in relative mt-8 w-full max-w-[380px] px-6 pt-10 pb-5" role="dialog" aria-label="Paused">
+        <div className="absolute inset-x-0 -top-7 flex justify-center"><h2 className="ribbon ribbon-green text-[30px]">Paused</h2></div>
+        <div className="grid gap-3">
+          <button className="btn btn-primary btn-hero min-h-[64px]" onClick={onResume} autoFocus>
+            <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><Play size={24} fill="#fff" stroke="#1d5a1b" strokeWidth={3} />Resume</span>
+          </button>
           <div className="grid grid-cols-2 gap-3">
-            <button className="btn text-base" onClick={onRestart}>Restart</button>
-            <button className="btn text-base" onClick={onQuit}>Quit level</button>
+            <button className="btn text-base" onClick={onRestart}><RotateCcw size={19} strokeWidth={2.75} />Restart</button>
+            <button className="btn text-base" onClick={onQuit}><LayoutGrid size={19} strokeWidth={2.75} />Quit level</button>
           </div>
         </div>
-        <div className="mt-6 border-t-2 border-line pt-2">
+        <div className="well mt-5 divide-y-2 divide-line rounded-2xl px-4">
           <Toggle label="Sound" on={settings.sfx} onChange={() => updateSettings({ sfx: !settings.sfx })} />
           <Toggle label="Music" on={settings.music} onChange={() => updateSettings({ music: !settings.music })} />
           <Toggle label="On-screen arrows" on={settings.dpad} onChange={() => updateSettings({ dpad: !settings.dpad })} />
+          <Toggle label="Reduced motion" on={settings.reducedMotion} onChange={() => updateSettings({ reducedMotion: !settings.reducedMotion })} />
         </div>
       </div>
     </div>
@@ -242,7 +252,7 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
       setShown(i);
       if (i <= result.stars) play('coin');
       if (i >= result.stars) window.clearInterval(t);
-    }, 380);
+    }, 420);
     return () => window.clearInterval(t);
   }, [result]);
   const next = useCallback(() => onNext?.(), [onNext]);
@@ -256,46 +266,70 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
   if (!level) return null;
   const unlocked = outcome?.unlocked.map((id) => ITEM_BY_ID.get(id)?.name).filter(Boolean) ?? [];
   const nextStar = level.stars.find((t) => result.score < t);
-  const row = (label: string, value: React.ReactNode, strong = false) => (
-    <div className="flex items-baseline justify-between py-2">
-      <dt className="text-base font-bold text-ink-2">{label}</dt>
-      <dd className={`num ${strong ? 'text-[28px] leading-none' : 'text-xl'}`}>{value}</dd>
-    </div>
-  );
+  const won = result.won;
   return (
     <div className="scrim scroll-area pointer-events-auto absolute inset-0 grid place-items-center p-4">
-      <div className="panel float-in relative mt-12 w-full max-w-[380px] px-6 pt-14 pb-6" role="dialog" aria-label={result.won ? 'Level clear' : 'Game over'}>
-        {/* the medal sits on the frame */}
-        <div className="absolute inset-x-0 -top-12 flex items-end justify-center" aria-hidden={!result.won}>
-          {result.won ? [0, 1, 2].map((i) => {
-            const on = i < Math.min(shown, result.stars);
-            return (
-              <span key={`${i}-${on}`} className={on ? 'pop' : ''}>
-                <Star size={i === 1 ? 108 : 82} strokeWidth={1.5} color={on ? '#8a5208' : '#5c361a'} fill={on ? '#ffc43d' : '#b98a52'} className={i === 1 ? '-mx-2' : ''} />
-              </span>
-            );
-          }) : (
-            <span className="grid h-[92px] w-[92px] place-items-center rounded-[26px] bg-[#e44d33] text-paper shadow-[inset_0_-7px_0_rgba(0,0,0,0.2),inset_0_3px_0_rgba(255,255,255,0.3),0_0_0_5px_#5c361a]"><Skull size={52} strokeWidth={2.25} /></span>
+      <div className="panel float-in relative mt-20 w-full max-w-[400px] px-6 pt-20 pb-6" role="dialog" aria-label={won ? 'Level clear' : 'Game over'}>
+        {/* the stars (or a skull) sit on the frame, the ribbon across them */}
+        <div className="absolute inset-x-0 -top-[76px] flex flex-col items-center">
+          {won ? (
+            <div className="flex items-end" role="img" aria-label={`${result.stars} of 3 stars`}>
+              {[0, 1, 2].map((i) => {
+                const on = i < Math.min(shown, result.stars);
+                const big = i === 1;
+                return (
+                  <span key={i} className={`relative grid place-items-center ${big ? '-mx-3 -translate-y-3' : 'translate-y-2'}`}>
+                    <GameIcon name="star-empty" size={big ? 112 : 86} className={i === 0 ? '-rotate-12' : i === 2 ? 'rotate-12' : ''} />
+                    {on && (
+                      <span className="absolute inset-0 grid place-items-center">
+                        <span className="star-in"><GameIcon name="star" size={big ? 112 : 86} className={i === 0 ? '-rotate-12' : i === 2 ? 'rotate-12' : ''} /></span>
+                        <Burst n={12} dist={big ? 90 : 70} />
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="pop grid place-items-center"><GameIcon name="skull" size={104} /></span>
           )}
         </div>
-        <h2 className="text-center text-[36px] leading-none">{result.won ? (level.boss_level ? 'Boss defeated' : 'Level clear') : 'Game over'}</h2>
-        <p className="mt-2 text-center text-lg font-bold text-ink-2">{result.won ? level.name : cause}</p>
-        <dl className="mt-5 divide-y-2 divide-line border-y-2 border-line">
-          {row('Score', result.score.toLocaleString(), true)}
-          {row('Time', `${(result.timeMs / 1000).toFixed(1)}s`)}
-          {outcome && outcome.coins > 0 && row('Coins earned', <Coin n={outcome.coins} />)}
-        </dl>
-        <div className="mt-3 space-y-1 text-center text-[15px] font-bold text-ink-2 empty:hidden">
-          {outcome?.newBest && result.won && <p>New best score.</p>}
-          {result.won && nextStar !== undefined && <p>Score {nextStar.toLocaleString()} for the next star.</p>}
-          {unlocked.length > 0 && <p className="text-leaf-deep">Unlocked {unlocked.join(', ')}.</p>}
-          {outcome?.rejected && <p className="text-brick">Not saved online: {outcome.rejected}</p>}
+        <div className="absolute inset-x-0 top-5 flex justify-center">
+          <h2 className={`ribbon ${won ? 'ribbon-green' : ''} text-[28px]`}>{won ? (level.boss_level ? 'Boss defeated!' : 'Level clear!') : 'Not this time'}</h2>
         </div>
+        <p className="mt-6 text-center text-lg font-bold text-ink-2">{won ? `${level.world}-${level.index} ${level.name}` : cause}</p>
+        <div className="well relative mt-4 rounded-[20px] px-4 py-3 text-center">
+          <p className="text-sm font-bold text-ink-3">Score</p>
+          <p className="num text-[44px] leading-none"><CountUp to={result.score} delay={won ? 300 : 0} /></p>
+          {outcome?.newBest && won && <span className="stamp absolute top-2 right-2 rounded-lg bg-brick px-2 py-1 font-display text-sm text-paper shadow-[0_3px_0_#8f2413]">New best!</span>}
+          <p className="mt-1 text-[15px] font-bold text-ink-2">{(result.timeMs / 1000).toFixed(1)}s{won && nextStar !== undefined ? ` · ${nextStar.toLocaleString()} for the next star` : ''}</p>
+        </div>
+        {(outcome && outcome.coins > 0) || unlocked.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {outcome && outcome.coins > 0 && (
+              <span className="pop relative flex h-12 items-center gap-2 rounded-full bg-[#fff0c2] pr-4 pl-1.5 shadow-[inset_0_0_0_2px_#ffc43d]" style={{ animationDelay: '0.9s' }}>
+                <span className="relative"><GameIcon name="coin" size={38} /><Burst n={8} dist={46} delay={0.9} colors={['#ffc43d', '#ffe07a', '#fff6e1']} /></span>
+                <span className="num text-[22px]">+<CountUp to={outcome.coins} delay={900} ms={600} /></span>
+              </span>
+            )}
+            {unlocked.length > 0 && <span className="pop display flex min-h-12 items-center gap-2 rounded-full bg-[#d5edbb] px-4 text-base text-leaf-deep" style={{ animationDelay: '1.1s' }}><GameIcon name="gift" size={28} />Unlocked {unlocked.join(', ')}</span>}
+          </div>
+        ) : null}
+        {outcome?.rejected && <p className="mt-3 text-center text-[15px] font-bold text-brick">Not saved online: {outcome.rejected}</p>}
         <div className="mt-5 grid gap-3">
-          {result.won && onNext && <button className="btn btn-primary min-h-[58px] text-xl" onClick={next} autoFocus>Next level</button>}
-          <div className={result.won ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
-            <button className={`btn text-base ${result.won ? '' : 'btn-primary min-h-[58px] text-xl'}`} onClick={onRetry} autoFocus={!result.won}>{result.won ? 'Play again' : 'Try again'}</button>
-            <button className="btn text-base" onClick={onLevels}>All levels</button>
+          {won && onNext && (
+            <button className="btn btn-primary btn-hero min-h-[64px]" onClick={next} autoFocus>
+              <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}>Next level<Play size={22} fill="#fff" stroke="#1d5a1b" strokeWidth={3} /></span>
+            </button>
+          )}
+          {!won && (
+            <button className="btn btn-primary btn-hero min-h-[64px]" onClick={onRetry} autoFocus>
+              <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><RotateCcw size={24} stroke="#1d5a1b" strokeWidth={3.5} />Try again</span>
+            </button>
+          )}
+          <div className={won ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
+            {won && <button className="btn text-base" onClick={onRetry}><RotateCcw size={19} strokeWidth={2.75} />Play again</button>}
+            <button className="btn text-base" onClick={onLevels}><LayoutGrid size={19} strokeWidth={2.75} />All levels</button>
           </div>
         </div>
       </div>

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fromIdx } from '../game/board.ts';
 import { GRID, SIZE, type Tile, type Vec } from '../game/types.ts';
 import type { Theme } from '../game/themes.ts';
 import { laserOn, type GameState } from '../game/engine.ts';
 import { arrowTexture, patternTexture } from './textures.ts';
+import { Floor, Walls } from './Floor.tsx';
+import { ball, CLAY, hash, Kit, lumpy, model } from './clay.ts';
 
 const PORTAL_COLORS = ['#22d3ee', '#f0abfc', '#fde047', '#86efac'];
 
@@ -39,11 +40,9 @@ function Instanced({ cells, geometry, material, y = 0, scaleY = 1, cast = true }
   return <instancedMesh ref={ref} args={[geometry, material, cells.length]} castShadow={cast} receiveShadow />;
 }
 
-const boxGeo = new RoundedBoxGeometry(0.96, 1, 0.96, 3, 0.1);
-const capGeo = new RoundedBoxGeometry(0.9, 0.2, 0.9, 3, 0.08);
 const planeGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
 
-export function Board({ state, theme }: { state: () => GameState; theme: Theme }) {
+export function Board({ state, theme, quality }: { state: () => GameState; theme: Theme; quality: 'high' | 'low' }) {
   const s0 = state();
   const tiles = s0.tiles;
   const walls = useCells(tiles, 'wall');
@@ -55,8 +54,6 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
   const portals = useCells(tiles, 'portal');
 
   const mats = useMemo(() => ({
-    wall: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wall).lerp(new THREE.Color(theme.art.boardB), theme.metal ? 0 : 0.25), roughness: theme.metal ? 0.38 : 0.8, metalness: theme.metal ? 0.25 : 0 }),
-    cap: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wallTop).lerp(new THREE.Color(theme.wall), theme.metal ? 0 : 0.35), roughness: theme.metal ? 0.45 : 0.7, metalness: theme.metal ? 0.15 : 0 }),
     pit: new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
     ice: new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', emissive: '#0ea5e9', emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.8, map: patternTexture('ice', '#bae6fd', '#ffffff') }),
   }), [theme]);
@@ -64,9 +61,9 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
 
   return (
     <group>
-      <Instanced cells={walls} geometry={boxGeo} material={mats.wall} y={-0.05} scaleY={0.9} />
-      <Instanced cells={walls} geometry={capGeo} material={mats.cap} y={0.47} />
-      <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-0.485} cast={false} />
+      <Floor tiles={tiles} theme={theme} quality={quality} />
+      <Walls cells={walls} theme={theme} quality={quality} />
+      <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-0.98} cast={false} />
       <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.47} cast={false} />
       {lasers.length > 0 && <Lasers cells={lasers} state={state} />}
       {arrows.map((c) => (
@@ -136,14 +133,11 @@ function PortalTile({ pos, color }: { pos: Vec; color: string }) {
   });
   return (
     <group position={[pos.x, -0.5, pos.z]}>
-      {/* a sunken whirlpool: bevelled stone rim, a spinning spiral, motes drawn into it */}
-      <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <torusGeometry args={[0.38, 0.08, 12, 32]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.55} />
-      </mesh>
-      <mesh position={[0, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.38, 0.03, 8, 32]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} />
+      {/* a whirlpool in a ring of stones, with motes drawn into it */}
+      <mesh geometry={stoneRing()} material={CLAY} castShadow receiveShadow />
+      <mesh position={[0, 0.035, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.36, 0.022, 8, 32]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.4} />
       </mesh>
       <mesh ref={swirl} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.34, 32]} />
@@ -161,6 +155,15 @@ function PortalTile({ pos, color }: { pos: Vec; color: string }) {
     </group>
   );
 }
+
+const stoneRing = () => model('stone-ring', () => {
+  const k = new Kit();
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2;
+    k.add(lumpy(ball(0.085, 10, 8), 0.12, i), i % 3 ? '#9aa2a6' : '#7f8a8c', { p: [Math.cos(a) * 0.42, 0.03, Math.sin(a) * 0.42], s: [1.15 + hash(i, 1) * 0.3, 0.8, 1], r: [0, -a, 0] });
+  }
+  return k.build();
+});
 
 function spiralTexture(color: string): THREE.CanvasTexture {
   const S = 128;

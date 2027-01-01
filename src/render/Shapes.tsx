@@ -15,7 +15,6 @@ import { gulp, makeSkinMaterials, SnakeTrail, type SnakeFrame } from './Snake.ts
 import { ClayHead, type HeadVariant } from './ClayHead.tsx';
 import { patternTexture } from './textures.ts';
 import { HatModel } from './Hats.tsx';
-import { dragonArmour } from './Dragon.tsx';
 import { bandMul, clay, geo, glow as glowMat, matte as matteMat, merge, pillow, wedge, withBand } from './models/clay.ts';
 import { lookFor, type Look } from './models/looks.ts';
 import { CuteHead, DragonHead, MechHead, PhoenixHead } from './models/Heads.tsx';
@@ -78,7 +77,7 @@ const SEG_GEO: Record<Exclude<Seg, 'tube'>, THREE.BufferGeometry> = {
 
 function attachGeo(a: Attach): THREE.BufferGeometry {
   switch (a) {
-    case 'armour': return dragonArmour();
+    case 'armour': return PLATE_GEO();
     case 'spines': {
       // a chunky bevelled dorsal plate, leaning back a little
       const g = new RoundedBoxGeometry(0.16, 0.44, 0.52, 3, 0.07);

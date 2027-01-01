@@ -5,174 +5,25 @@ import * as THREE from 'three';
 import type { Theme } from '../game/themes.ts';
 import type { Enemy, EnemyKind, Pickup, PowerKind } from '../game/types.ts';
 import type { GameState } from '../game/engine.ts';
+import { CLAY } from './clay.ts';
+import { castle, type RoofStyle } from './People.tsx';
 
-const corners: [number, number][] = [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]];
+const ROOF: Record<Theme['castleStyle'], RoofStyle> = { classic: 'cone', gothic: 'spike', arabian: 'dome', ice: 'crystal', volcanic: 'spike' };
 
-// ---------------------------------------------------------------- the castle (original design, 5 styles)
-
+/** The castle the snake hunts, in the world's colours. */
 export function CastleModel({ theme }: { theme: Theme }) {
-  const style = theme.castleStyle;
-  const isIce = style === 'ice';
-  const base = isIce
-    ? { color: theme.castleBase, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.85 }
-    : { color: theme.castleBase, roughness: 0.8, metalness: 0.1 };
-  const roof = isIce
-    ? { color: theme.castleRoof, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.85 }
-    : { color: theme.castleRoof, roughness: 0.6, metalness: 0.1 };
-  const glowMat = (i: number) => <meshStandardMaterial color={theme.castleAccent} emissive={theme.castleAccent} emissiveIntensity={i} />;
   return (
-    <group>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[0.7, 0.7, 0.7]} />
-        <meshStandardMaterial {...base} />
+    <group position={[0, -0.42, 0]}>
+      <mesh geometry={castle(theme.castleBase, theme.castleRoof, theme.castleAccent, ROOF[theme.castleStyle])} material={CLAY} castShadow receiveShadow />
+      {/* a warm light in the gate */}
+      <mesh position={[0, 0.13, 0.378]}>
+        <planeGeometry args={[0.1, 0.17]} />
+        <meshStandardMaterial color="#ffd27a" emissive="#ffb13d" emissiveIntensity={1.4} />
       </mesh>
-      {/* door and windows */}
-      <mesh position={[0, -0.15, 0.351]}>
-        <planeGeometry args={[0.2, 0.3]} />
-        <meshStandardMaterial color="#1f1305" />
-      </mesh>
-      {style === 'classic' && (
-        <>
-          {corners.map(([x, z], i) => (
-            <group key={i} position={[x, 0.2, z]}>
-              <mesh castShadow>
-                <cylinderGeometry args={[0.17, 0.17, 0.9, 8]} />
-                <meshStandardMaterial {...roof} />
-              </mesh>
-              <mesh position={[0, 0.55, 0]}>
-                <coneGeometry args={[0.22, 0.45, 8]} />
-                <meshStandardMaterial {...roof} />
-              </mesh>
-            </group>
-          ))}
-          <mesh position={[0, 0.85, 0]}>
-            <boxGeometry args={[0.05, 0.7, 0.05]} />
-            <meshStandardMaterial color="#fff" />
-          </mesh>
-          <Flag color={theme.castleRoof} />
-          <mesh position={[0, 1.3, 0]}>
-            <sphereGeometry args={[0.09, 16, 16]} />
-            {glowMat(1)}
-          </mesh>
-        </>
-      )}
-      {style === 'gothic' && (
-        <>
-          {corners.map(([x, z], i) => (
-            <group key={i} position={[x, 0.3, z]}>
-              <mesh castShadow>
-                <cylinderGeometry args={[0.13, 0.13, 1.1, 6]} />
-                <meshStandardMaterial {...base} />
-              </mesh>
-              <mesh position={[0, 0.75, 0]}>
-                <coneGeometry args={[0.2, 0.6, 6]} />
-                <meshStandardMaterial {...roof} />
-              </mesh>
-            </group>
-          ))}
-          <mesh position={[0, 0.6, 0]}>
-            <coneGeometry args={[0.3, 0.9, 4]} />
-            <meshStandardMaterial {...roof} />
-          </mesh>
-          <mesh position={[0, 1.2, 0]}>
-            <sphereGeometry args={[0.12, 16, 16]} />
-            {glowMat(1.5)}
-          </mesh>
-        </>
-      )}
-      {style === 'arabian' && (
-        <>
-          {corners.map(([x, z], i) => (
-            <group key={i} position={[x, 0.15, z]}>
-              <mesh castShadow>
-                <cylinderGeometry args={[0.17, 0.17, 0.8, 8]} />
-                <meshStandardMaterial {...base} />
-              </mesh>
-              <mesh position={[0, 0.55, 0]}>
-                <sphereGeometry args={[0.22, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                <meshStandardMaterial {...roof} />
-              </mesh>
-            </group>
-          ))}
-          <mesh position={[0, 0.4, 0]}>
-            <sphereGeometry args={[0.35, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshStandardMaterial {...roof} />
-          </mesh>
-          <mesh position={[0, 0.8, 0]}>
-            <coneGeometry args={[0.05, 0.3, 6]} />
-            <meshStandardMaterial color={theme.castleAccent} />
-          </mesh>
-          <mesh position={[0, 1.05, 0]}>
-            <sphereGeometry args={[0.06, 16, 16]} />
-            {glowMat(1.5)}
-          </mesh>
-        </>
-      )}
-      {style === 'ice' && (
-        <>
-          {corners.map(([x, z], i) => (
-            <mesh key={i} position={[x, 0.4, z]} castShadow>
-              <octahedronGeometry args={[0.3, 0]} />
-              <meshStandardMaterial {...roof} flatShading />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.5, 0]} castShadow>
-            <coneGeometry args={[0.4, 1.1, 4]} />
-            <meshStandardMaterial {...roof} flatShading />
-          </mesh>
-          <mesh position={[0, 0.1, 0]}>
-            <sphereGeometry args={[0.15, 16, 16]} />
-            <meshStandardMaterial color={theme.castleAccent} emissive={theme.castleAccent} emissiveIntensity={1.5} transparent opacity={0.8} />
-          </mesh>
-        </>
-      )}
-      {style === 'volcanic' && (
-        <>
-          {corners.map(([x, z], i) => (
-            <group key={i} position={[x, 0.15, z]}>
-              <mesh castShadow>
-                <cylinderGeometry args={[0.2, 0.15, 0.7, 5]} />
-                <meshStandardMaterial {...base} flatShading />
-              </mesh>
-              <mesh position={[0, 0.45, 0]}>
-                <coneGeometry args={[0.25, 0.5, 4]} />
-                <meshStandardMaterial {...roof} flatShading />
-              </mesh>
-              <mesh position={[0, 0.7, 0]}>
-                <sphereGeometry args={[0.07, 8, 8]} />
-                {glowMat(2)}
-              </mesh>
-            </group>
-          ))}
-          <mesh position={[0, 0.3, 0]} castShadow>
-            <coneGeometry args={[0.4, 0.8, 4]} />
-            <meshStandardMaterial {...base} flatShading />
-          </mesh>
-          <mesh position={[0, 0.7, 0]}>
-            <sphereGeometry args={[0.12, 16, 16]} />
-            {glowMat(2)}
-          </mesh>
-        </>
-      )}
-      <pointLight position={[0, 1, 0]} intensity={0.6} color={theme.castleAccent} distance={5} />
+      <pointLight position={[0, 0.5, 0.7]} intensity={0.5} color="#ffc46b" distance={2.5} />
     </group>
   );
 }
-
-function Flag({ color }: { color: string }) {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame((s) => {
-    if (ref.current) ref.current.rotation.y = Math.sin(s.clock.elapsedTime * 4) * 0.25;
-  });
-  return (
-    <mesh ref={ref} position={[0.2, 1.1, 0]}>
-      <planeGeometry args={[0.35, 0.25]} />
-      <meshStandardMaterial color={color} side={THREE.DoubleSide} />
-    </mesh>
-  );
-}
-
-// ---------------------------------------------------------------- people (see models/People.tsx)
 
 function GhostModel({ color }: { color: string }) {
   const ref = useRef<THREE.Group>(null);
@@ -217,6 +68,8 @@ function personAct(st: GameState, e: Enemy, kind: EnemyKind, x: number, z: numbe
   if (afraid && dist < 4.5) return 'flee';
   return st.time - (e.movedAt ?? -1000) < 420 ? 'walk' : 'idle';
 }
+/** The knights' tunic per world, where the theme's own colour doesn't suit. */
+const KNIGHT: Partial<Record<Theme['id'], string>> = { VALLEY: '#4a7fb5' };
 
 export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossIndex }: { id: number; kind: EnemyKind; state: () => GameState; theme: Theme; bossIndex: number }) {
   const ref = useRef<THREE.Group>(null);
@@ -251,14 +104,14 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
   const getAct = useMemo(() => () => act.current, []);
   return (
     <group ref={ref}>
-      {kind === 'knight' && <PersonModel kind="knight" act={getAct} seed={id} tunic={theme.humanBody} />}
+      {kind === 'knight' && <PersonModel kind="knight" act={getAct} seed={id} tunic={KNIGHT[theme.id] ?? theme.humanBody} />}
       {kind === 'villager' && <PersonModel kind={VILLAGERS[id % VILLAGERS.length] as PersonKind} act={getAct} seed={id} />}
       {kind === 'guard' && <PersonModel kind="guard" act={getAct} seed={id} />}
       {kind === 'chaser' && <PersonModel kind="traveller" act={getAct} seed={id} angry glowEyes="#f87171" />}
       {kind === 'ghost' && <GhostModel color={theme.glow ?? '#a7f3d0'} />}
       {kind === 'boss' && (
         <group scale={1.7}>
-          <PersonModel kind={bossIndex % 2 ? 'guard' : 'knight'} act={getAct} seed={id} angry crown tunic={theme.humanBody} />
+          <PersonModel kind={bossIndex % 2 ? 'guard' : 'knight'} act={getAct} seed={id} angry crown tunic={KNIGHT[theme.id] ?? theme.humanBody} />
         </group>
       )}
       {(kind === 'chaser' || kind === 'guard') && (

@@ -6,7 +6,8 @@ import { DAILY_REWARDS } from '../shared/catalog.ts';
 import { LEVELS } from '../game/levels.ts';
 import { rename, resetPassword, signInEmail, signInGoogle, signOut } from '../state/auth.ts';
 import { play } from '../audio/sfx.ts';
-import { Coin, Screen, StarIcon, Tabs, Toggle } from './common.tsx';
+import { Burst, Coin, Screen, StarIcon, Tabs, Toggle } from './common.tsx';
+import { GameIcon, TROPHY_PAINT } from './icons.tsx';
 import { Award, CalendarCheck, Castle, Check, Crown, Flame, Gem, Link, Medal, Shield, Shirt, Sparkles, Star, Trophy, Users, UtensilsCrossed } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -42,15 +43,16 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
 
   const value = (n: number) => <span className="num flex shrink-0 items-center gap-1.5 text-lg">{n.toLocaleString()}{board === 'stars' && <StarIcon size={18} />}</span>;
   const row = (e: { rank: number; name: string; value: number; me?: boolean }) => (
-    <li key={e.rank + e.name} className={`flex min-h-[54px] items-center gap-4 px-3 ${e.me ? 'rounded-2xl bg-[#d5edbb]' : 'border-b-2 border-line last:border-0'}`}>
-      <span className="num w-10 shrink-0 text-center text-lg text-ink-3">{e.rank}</span>
+    <li key={e.rank + e.name} className={`flex min-h-[58px] items-center gap-3 rounded-2xl px-3 ${e.me ? 'bg-[#d5edbb] shadow-[inset_0_0_0_2px_#62c24a]' : 'odd:bg-well/60'}`}>
+      <span className="num w-9 shrink-0 text-center text-lg text-ink-3">{e.rank}</span>
+      <Avatar name={e.name} />
       <span className="grow truncate text-lg font-bold">{e.name}{e.me ? ' (you)' : ''}</span>
       {value(e.value)}
     </li>
   );
   const top = data?.entries.slice(0, 3) ?? [];
   return (
-    <Screen title="Leaderboard" onBack={onBack}>
+    <Screen title="Leaderboard" icon="trophy" onBack={onBack}>
       <div className="flex shrink-0 flex-wrap items-center gap-3 px-3 pb-3 sm:px-5">
         <Tabs<Board>
           value={board}
@@ -67,26 +69,36 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
         {!online && !error && <p className="well mb-3 rounded-2xl px-4 py-3 text-base">You're playing offline, so your scores aren't on the board yet.</p>}
         {error && (
           <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
-            <Trophy size={52} strokeWidth={1.75} className="text-wood" />
-            <p className="display text-2xl">The board is out of reach</p>
+            <GameIcon name="trophy" size={72} className="opacity-80 grayscale-[0.4]" />
+            <p className="display mt-2 text-2xl">The board is out of reach</p>
             <p className="max-w-[36ch] text-base text-ink-2">{error}. Your stars and scores are safe on this device.</p>
           </div>
         )}
-        {!data && !error && <div aria-label="Loading" className="space-y-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="well h-[54px] rounded-2xl" />)}</div>}
-        {data && data.entries.length === 0 && <p className="px-4 py-14 text-center text-lg text-ink-2">No scores yet. Clear a level and take first place.</p>}
+        {!data && !error && <div aria-label="Loading" role="status" className="space-y-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="well shine-sweep h-[58px] rounded-2xl" style={{ opacity: 1 - i * 0.12 }} />)}</div>}
+        {data && data.entries.length === 0 && (
+          <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+            <GameIcon name="crown" size={64} />
+            <p className="display mt-1 text-2xl">First place is empty</p>
+            <p className="text-base text-ink-2">Clear a level and take it.</p>
+          </div>
+        )}
         {top.length > 0 && (
           // the podium: second, first, third
           <ol className="mx-auto mb-4 grid max-w-[520px] grid-cols-3 items-end gap-2" aria-label="Top three">
             {[1, 0, 2].map((i) => {
               const e = top[i];
               if (!e) return <li key={i} />;
-              const paint = ['#ffc43d', '#c9d2d6', '#e39a5c'][i]!;
+              const paint = [TROPHY_PAINT.gold, TROPHY_PAINT.silver, TROPHY_PAINT.bronze][i]!;
               return (
-                <li key={i} className="min-w-0 text-center" style={{ order: [1, 0, 2].indexOf(i) }}>
-                  <p className="display truncate px-1 text-lg leading-tight">{e.name}</p>
+                <li key={i} className="float-in min-w-0 text-center" style={{ order: [1, 0, 2].indexOf(i), animationDelay: `${[0.16, 0.08, 0.24][i]}s` }}>
+                  <div className="flex flex-col items-center">
+                    {i === 0 && <GameIcon name="crown" size={34} className="-mb-2" />}
+                    <Avatar name={e.name} size={i === 0 ? 56 : 46} ring={paint.base} />
+                  </div>
+                  <p className="display mt-1 truncate px-1 text-lg leading-tight">{e.name}</p>
                   {e.me && <p className="text-sm font-bold text-leaf-deep">You</p>}
-                  <div className="mt-2 flex flex-col items-center rounded-t-[18px] pt-3" style={{ background: paint, height: [132, 100, 80][i], boxShadow: 'inset 0 6px 0 rgba(255,255,255,0.35)' }}>
-                    <span className="num text-[34px] leading-none">{i + 1}</span>
+                  <div className="mt-2 flex flex-col items-center rounded-t-[18px] pt-3" style={{ background: `linear-gradient(180deg, ${paint.top}, ${paint.base} 45%)`, height: [128, 96, 78][i], boxShadow: `inset 0 4px 0 rgba(255,255,255,0.45), inset 0 -8px 0 rgba(0,0,0,0.08), 0 4px 0 ${paint.edge}` }}>
+                    <span className="num text-[34px] leading-none" style={{ color: paint.edge }}>{i + 1}</span>
                     <span className="mt-1">{value(e.value)}</span>
                   </div>
                 </li>
@@ -102,6 +114,30 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** A medal: gold with a ribbon once earned, a dull clay disc before. */
+function MedalBadge({ icon: Icon, done, size = 60 }: { icon: LucideIcon; done: boolean; size?: number }) {
+  return (
+    <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }} aria-hidden>
+      {done && (
+        <svg viewBox="0 0 60 60" className="absolute inset-0 overflow-visible">
+          <path d="M18 34L10 58L19 53L24 60L30 40Z" fill="#e44d33" />
+          <path d="M42 34L50 58L41 53L36 60L30 40Z" fill="#4aa8e8" />
+        </svg>
+      )}
+      <span
+        className="relative grid place-items-center rounded-full"
+        style={{
+          width: size * 0.86, height: size * 0.86, color: done ? '#7a4306' : '#a08660',
+          background: done ? 'radial-gradient(circle at 35% 28%, #fff3c4 0%, #ffc43d 45%, #e59c17 100%)' : 'radial-gradient(circle at 35% 28%, #fbf1dc 0%, #e8d6b0 60%)',
+          boxShadow: done ? 'inset 0 0 0 3px #ffd867, inset 0 -5px 0 rgba(140,70,0,0.35), 0 4px 0 #b86e08' : 'inset 0 -4px 0 rgba(120,90,40,0.18), 0 3px 0 #c9a873',
+        }}
+      >
+        <Icon size={size * 0.4} strokeWidth={2.5} />
+      </span>
+    </span>
+  );
+}
+
 export function Trophies({ onBack }: { onBack: () => void }) {
   const { progress } = useApp();
   const got = ACHIEVEMENTS.filter((a) => progress.achievements.includes(a.id)).length;
@@ -109,28 +145,36 @@ export function Trophies({ onBack }: { onBack: () => void }) {
     ['Stars', `${totalStars(progress)} of ${LEVELS.length * 3}`], ['Levels cleared', `${levelsCleared(progress)} of ${LEVELS.length}`],
     ['Castles eaten', progress.stats.castles.toLocaleString()], ['Best combo', `${progress.stats.bestCombo}x`],
   ];
+  // earned first, then the rest by reward
+  const list = [...ACHIEVEMENTS].sort((a, b) => Number(progress.achievements.includes(b.id)) - Number(progress.achievements.includes(a.id)) || a.coins - b.coins);
   return (
-    <Screen wide title="Trophies" onBack={onBack} right={<span className="num flex items-center gap-2 text-lg"><Trophy size={20} strokeWidth={2.5} className="text-honey-deep" />{got}<span className="text-ink-3">of {ACHIEVEMENTS.length}</span></span>}>
+    <Screen wide title="Trophies" icon="medal" onBack={onBack} right={<span className="num flex items-center gap-2 text-lg"><GameIcon name="trophy" size={26} />{got}<span className="text-ink-3">of {ACHIEVEMENTS.length}</span></span>}>
       <div className="scroll-area grow px-3 pb-5 sm:px-5">
-        <dl className="well grid grid-cols-2 gap-y-3 rounded-[20px] px-2 py-4 sm:grid-cols-4">
-          {facts.map(([k, v]) => (
-            <div key={k} className="flex flex-col-reverse px-3"><dt className="text-[15px] font-bold text-ink-3">{k}</dt><dd className="num text-2xl leading-tight">{v}</dd></div>
-          ))}
-        </dl>
-        <ul className="mt-5 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-          {ACHIEVEMENTS.map((a) => {
+        <div className="well rounded-[20px] px-4 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="display text-lg">Cabinet</p>
+            <p className="num text-base text-ink-2">{Math.round((got / ACHIEVEMENTS.length) * 100)}%</p>
+          </div>
+          <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={ACHIEVEMENTS.length} aria-valuenow={got} aria-label="Trophies earned">
+            <div className="h-full rounded-full" style={{ width: `${(got / ACHIEVEMENTS.length) * 100}%`, background: 'linear-gradient(#ffe07a, #ffc43d 60%)', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.12)' }} />
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-y-3 sm:grid-cols-4">
+            {facts.map(([k, v]) => (
+              <div key={k} className="flex flex-col-reverse"><dt className="text-[15px] font-bold text-ink-3">{k}</dt><dd className="num text-2xl leading-tight">{v}</dd></div>
+            ))}
+          </dl>
+        </div>
+        <ul className="stagger mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((a) => {
             const done = progress.achievements.includes(a.id);
-            const Icon = achIcon(a.id);
             return (
-              <li key={a.id} className="flex items-center gap-3.5 border-b-2 border-line py-3">
-                <span className={`grid h-[54px] w-[54px] shrink-0 place-items-center rounded-[17px] ${done ? 'bg-honey text-[#5a3404]' : 'bg-well text-[#a08660]'}`} style={{ boxShadow: `inset 0 -5px 0 ${done ? 'rgba(160,90,0,0.35)' : 'rgba(120,90,40,0.14)'}${done ? ', inset 0 3px 0 rgba(255,255,255,0.4)' : ''}` }}>
-                  <Icon size={26} strokeWidth={2.25} />
-                </span>
+              <li key={a.id} className={`flex items-center gap-3.5 rounded-[20px] p-3 ${done ? 'bg-[#fff0c2] shadow-[inset_0_0_0_2px_#ffd867,0_4px_0_#e8b64a]' : 'tile'}`}>
+                <MedalBadge icon={achIcon(a.id)} done={done} />
                 <div className="min-w-0 grow">
                   <p className="display text-lg leading-tight">{a.name}</p>
                   <p className="text-[15px] leading-snug text-ink-2">{a.desc}</p>
                 </div>
-                {done ? <Check size={22} strokeWidth={3.5} className="shrink-0 text-leaf-deep" aria-label="Earned" /> : <Coin n={a.coins} className="shrink-0 text-base" />}
+                {done ? <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-leaf text-[#0f2e0c]" aria-label="Earned"><Check size={19} strokeWidth={3.5} /></span> : <Coin n={a.coins} className="shrink-0 text-base" />}
               </li>
             );
           })}
@@ -147,35 +191,52 @@ export function DailyReward({ onClose }: { onClose: () => void }) {
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const next = can ? (progress.daily.last === yesterday ? streak + 1 : 1) : streak;
   const [got, setGot] = useState<number | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
-    <div className="scrim pointer-events-auto absolute inset-0 z-30 grid place-items-center p-4" onClick={onClose}>
-      <div className="panel float-in w-full max-w-[480px] p-5 sm:p-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Daily reward">
-        <h2 className="text-center text-[32px] leading-none">Daily reward</h2>
-        <p className="mt-2 text-center text-base text-balance text-ink-2">Play every day and it grows. Miss a day and it starts over.</p>
-        {/* a week of blocks; the seventh is the big one */}
-        <ol className="mt-5 grid grid-cols-4 gap-2.5">
+    <div className="scrim pointer-events-auto absolute inset-0 z-30 grid place-items-center overflow-y-auto p-4" onClick={onClose}>
+      <div className="panel float-in relative mt-8 w-full max-w-[480px] px-5 pt-11 pb-4 sm:px-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Daily reward">
+        <div className="absolute inset-x-0 -top-7 flex justify-center"><h2 className="ribbon text-[28px]">Daily reward</h2></div>
+        <p className="text-center text-base text-balance text-ink-2">Come back every day and it grows. Miss a day and it starts over.</p>
+        {/* a week of blocks; the seventh is the chest */}
+        <ol className="stagger mt-5 grid grid-cols-4 gap-2.5">
           {DAILY_REWARDS.map((c, i) => {
             const day = i + 1;
             const at = Math.min(7, next);
             const taken = day < at || (day === at && (!can || got !== null));
             const today = day === at && !taken;
+            const chest = day === 7;
             return (
               <li
                 key={i}
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-[18px] py-3 ${day === 7 ? 'col-span-2' : ''} ${today ? 'bg-honey' : taken ? 'bg-[#d5edbb]' : 'bg-well'}`}
-                style={{ boxShadow: today ? 'inset 0 -5px 0 rgba(160,90,0,0.35), 0 0 0 4px #3b2415' : 'inset 0 -5px 0 rgba(120,90,40,0.16)' }}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[18px] pt-2 pb-2.5 ${chest ? 'col-span-2' : ''}`}
+                style={{
+                  background: today ? 'linear-gradient(#ffe285, #ffc43d 60%)' : taken ? '#d5edbb' : chest ? '#fff0c2' : 'var(--color-well)',
+                  boxShadow: today ? 'inset 0 -5px 0 rgba(160,90,0,0.35), 0 0 0 4px #3b2415, 0 0 0 8px rgba(255,196,61,0.35)' : 'inset 0 -5px 0 rgba(120,90,40,0.16)',
+                }}
+                aria-label={`Day ${day}: ${c} coins${taken ? ', collected' : today ? ', today' : ''}`}
               >
                 <span className="text-sm font-bold text-ink-2">{today ? 'Today' : `Day ${day}`}</span>
-                {taken ? <Check size={28} strokeWidth={3.5} className="text-leaf-deep" aria-label={`${c} coins, collected`} /> : <Coin n={c} className={day === 7 ? 'text-[26px]' : 'text-xl'} />}
+                <span className={`relative grid place-items-center ${today ? 'breathe' : ''}`}>
+                  <GameIcon name={chest ? 'chest' : 'coin'} size={chest ? 52 : 34} className={taken ? 'opacity-45' : ''} />
+                  {taken && <span className="absolute inset-0 grid place-items-center"><span className="grid h-7 w-7 place-items-center rounded-full bg-leaf text-[#0f2e0c] shadow-[0_0_0_3px_#d5edbb]"><Check size={17} strokeWidth={3.5} /></span></span>}
+                </span>
+                <span className="num text-base">{c}</span>
               </li>
             );
           })}
         </ol>
         {got !== null ? (
-          <p className="pop display mt-6 flex min-h-[58px] items-center justify-center gap-2 text-2xl">You got <Coin n={got} /></p>
+          <p className="relative mt-6 flex min-h-[64px] items-center justify-center gap-2">
+            <Burst n={16} dist={110} />
+            <span className="pop display flex items-center gap-2 text-[28px]">+<Coin n={got} size={40} /></span>
+          </p>
         ) : can ? (
           <button
-            className="btn btn-gold mt-6 min-h-[58px] w-full text-xl"
+            className="btn btn-gold btn-hero mt-6 min-h-[64px] w-full text-[24px]"
             autoFocus
             onClick={async () => {
               const c = await claimDailyReward();
@@ -188,9 +249,9 @@ export function DailyReward({ onClose }: { onClose: () => void }) {
             Claim <Coin n={DAILY_REWARDS[Math.min(7, next) - 1]!} />
           </button>
         ) : (
-          <p className="mt-6 text-center text-lg font-bold">Claimed. Day {Math.min(7, streak + 1)} opens tomorrow.</p>
+          <p className="mt-6 flex items-center justify-center gap-2 text-center text-lg font-bold"><CalendarCheck size={22} strokeWidth={2.5} className="text-leaf-deep" />Claimed. Day {Math.min(7, streak + 1)} opens tomorrow.</p>
         )}
-        <button className="btn btn-plain mt-2 w-full text-base" onClick={onClose}>Close</button>
+        <button className="btn btn-plain mt-2 w-full text-base" onClick={onClose} autoFocus={!can}>Close</button>
       </div>
     </div>
   );
@@ -210,6 +271,16 @@ export function Profile({ onBack }: { onBack: () => void }) {
       <div className="scroll-area grow space-y-7 px-3 pt-1 pb-6 sm:px-5">
         <section>
           <div className="tile p-4 sm:p-5">
+            <div className="mb-4 flex items-center gap-4">
+              <Avatar name={account.name ?? 'Guest'} size={64} ring={account.status === 'signed-in' ? '#62c24a' : '#e2cda3'} />
+              <div className="min-w-0">
+                <p className="display truncate text-[24px] leading-tight">{account.name ?? (online ? 'Guest' : 'Player')}</p>
+                <p className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-bold ${account.status === 'signed-in' ? 'bg-[#d5edbb] text-leaf-deep' : 'bg-well text-ink-2'}`}>
+                  <span className={`h-2 w-2 rounded-full ${account.status === 'signed-in' ? 'bg-leaf-deep' : account.status === 'error' ? 'bg-brick' : 'bg-ink-3'}`} aria-hidden />
+                  {account.status === 'signed-in' ? 'Google account' : account.status === 'guest' ? 'Guest' : account.status === 'connecting' ? 'Connecting' : account.status === 'error' ? 'Not saving online' : 'Offline'}
+                </p>
+              </div>
+            </div>
             <p className="text-base">
               {account.status === 'signed-in' && <>Signed in{account.email ? <> as <b>{account.email}</b></> : null}. Your progress is saved online.</>}
               {account.status === 'guest' && <>Playing as a guest. Sign in to buy skins and keep everything on any device. What you've earned so far comes with you.</>}
@@ -291,8 +362,9 @@ export function GoogleButton({ label = 'Continue with Google', onDone }: { label
   const [busy, setBusy] = useState(false);
   return (
     <button
-      className="btn min-h-[54px] w-full text-lg"
+      className="btn min-h-[56px] w-full text-lg"
       disabled={busy}
+      aria-busy={busy}
       onClick={async () => {
         setBusy(true);
         const ok = await signInGoogle();
@@ -319,6 +391,7 @@ export function SignInPrompt() {
   return (
     <div className="scrim pointer-events-auto absolute inset-0 z-50 grid place-items-center p-4" onClick={close}>
       <div className="panel float-in w-full max-w-[420px] p-6 text-center sm:p-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sign in">
+        <GameIcon name="bag" size={64} className="mx-auto mb-3" />
         <h2 className="text-[26px] leading-tight text-balance">{signInPrompt}</h2>
         <p className="mt-3 text-base text-ink-2">
           Skins, coins, stars and trophies follow your Google account to any device.
@@ -329,5 +402,17 @@ export function SignInPrompt() {
         <button className="btn btn-plain mt-2 w-full text-base" onClick={close}>Not now</button>
       </div>
     </div>
+  );
+}
+
+const AVATAR = ['#62c24a', '#4aa8e8', '#e0609f', '#f7ad2b', '#e44d33', '#18a98f', '#8b6cf0', '#ff8a3c'];
+/** A round badge with the player's first letter, in a colour picked from their name. */
+export function Avatar({ name, size = 38, ring }: { name: string; size?: number; ring?: string }) {
+  const h = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const c = AVATAR[h % AVATAR.length]!;
+  return (
+    <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-display text-white" style={{ width: size, height: size, fontSize: size * 0.46, background: `radial-gradient(circle at 35% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 60%)`, boxShadow: `inset 0 -${size * 0.08}px 0 rgba(0,0,0,0.18)${ring ? `, 0 0 0 3px ${ring}` : ''}`, WebkitTextStroke: `${size * 0.05}px rgba(0,0,0,0.25)`, paintOrder: 'stroke fill' }}>
+      {(name.trim()[0] ?? '?').toUpperCase()}
+    </span>
   );
 }
