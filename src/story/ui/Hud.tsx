@@ -7,13 +7,14 @@ import type { AbilityKind } from '../../game/engine.ts';
 import { ArtImage, Portrait } from './Portrait.tsx';
 import { eggIcon } from '../art.ts';
 import { ABILITY_ICON } from './icons.ts';
+import { GameIcon } from '../../ui/icons.tsx';
 
 /** "12/33" with an egg: the egg counter, as a chip. Clickable when given onClick (opens the Nest). */
 export function EggCounter({ n, onClick, className = '' }: { n: number; onClick?: () => void; className?: string }) {
   const label = `${n} of ${EGG_TOTAL} dragon eggs rescued`;
   const body = (
     <>
-      <ArtImage d={eggIcon(false, '#fff6e1')} size={26} className="bg-transparent" />
+      <GameIcon name="egg" size={26} />
       <span className="num">{n}<span className="text-ink-3">/{EGG_TOTAL}</span></span>
     </>
   );
@@ -83,12 +84,12 @@ export function AbilityButton({ session, dpad }: { session: Session; dpad: boole
   }, [session, kind]);
   if (!kind) return null;
   const a = ABILITIES[kind];
-  const Icon = ABILITY_ICON[kind];
+  const icon = ABILITY_ICON[kind];
   const armed = kind === 'hop' && s.time < s.hopUntil;
   const left = s.abilityCharges;
   return (
     <button
-      className={`pointer-events-auto absolute ${dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-16 min-w-16 cursor-pointer flex-col items-center justify-center rounded-[20px] px-2 ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'outline-4 outline-offset-2 outline-ink' : ''}`}
+      className={`pointer-events-auto absolute ${dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-[72px] w-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'outline-4 outline-offset-2 outline-ink' : ''}`}
       style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       onPointerDown={(e) => {
         e.preventDefault();
@@ -98,8 +99,9 @@ export function AbilityButton({ session, dpad }: { session: Session; dpad: boole
       aria-label={`${a.name}: ${a.desc} ${left > 0 ? (armed ? 'Armed.' : 'Ready.') : 'Used.'} Key: Space or F.`}
       title={`${a.name} (Space / F): ${a.desc}`}
     >
-      <Icon aria-hidden size={24} strokeWidth={2.5} />
-      <span className="text-[13px] leading-tight font-extrabold">{armed ? 'Armed' : left > 0 ? a.name.split(' ')[0] : 'Used'}</span>
+      <GameIcon name={icon} size={30} />
+      <span className="text-[13px] leading-none font-extrabold">{armed ? 'Armed' : left > 0 ? a.name.split(' ')[0] : 'Used'}</span>
+      {left > 0 && <span className="badge-dot" aria-hidden>{left}</span>}
     </button>
   );
 }
