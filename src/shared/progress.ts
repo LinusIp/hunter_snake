@@ -7,9 +7,10 @@ import {
   BUNDLES, FREE_ITEMS, ITEM_BY_ID, bundlePrice, dailyReward, levelReward, priceToday, type ItemKind,
 } from './catalog.ts';
 import { CUTSCENE_IDS } from '../story/data.ts';
+import { featDone } from '../game/feats.ts';
 import { challengeResult, localDay, newHabit, nextStreak, questProgress, sanitizeHabit, type Habit, type HabitOutcome } from './habits.ts';
 
-export interface LevelRecord { stars: number; best: number; bestTimeMs: number; clears: number }
+export interface LevelRecord { stars: number; best: number; bestTimeMs: number; clears: number; /** hidden challenge done (game/feats.ts) */ feat?: boolean }
 export interface Stats {
   castles: number; hunted: number; foes: number; gems: number; bossesBeaten: number[]; bestCombo: number;
   flawlessBoss: boolean; runs: number; wins: number; coinsEarned: number; bestScore: number;
@@ -58,6 +59,20 @@ export const isUnlocked = (p: Progress, levelId: number): boolean => levelId ===
 
 export interface Achievement { id: string; name: string; desc: string; icon: string; coins: number; test: (p: Progress) => boolean }
 
+// ------------------------------------------------------------------ mastery
+
+export type Badge = 'bronze' | 'silver' | 'gold';
+const WORLD_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+export const FEAT_COINS = 40;
+export const featCount = (p: Progress): number => Object.values(p.levels).filter((l) => l.feat).length;
+/** Bronze: every level cleared. Silver: all 30 stars. Gold: all ten hidden challenges too. */
+export function worldBadge(p: Progress, world: number): Badge | null {
+  const recs = Array.from({ length: 10 }, (_, i) => p.levels[String((world - 1) * 10 + i + 1)]);
+  if (recs.some((l) => !l || l.stars < 1)) return null;
+  if (recs.some((l) => l!.stars < 3)) return 'bronze';
+  return recs.every((l) => l!.feat) ? 'gold' : 'silver';
+}
+
 const cleared = (p: Progress, id: number) => (p.levels[String(id)]?.stars ?? 0) > 0;
 const worldDone = (w: number) => (p: Progress) => cleared(p, w * 10);
 
@@ -81,6 +96,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'hunt250', name: 'Apex Predator', desc: 'Catch 250 villagers', icon: '🦖', coins: 400, test: (p) => p.stats.hunted >= 250 },
   { id: 'foes25', name: 'Hunter Hunter', desc: 'Eat 25 hunters while raging', icon: '🔥', coins: 200, test: (p) => p.stats.foes >= 25 },
   { id: 'gems100', name: 'Gem Collector', desc: 'Collect 100 gems', icon: '💎', coins: 200, test: (p) => p.stats.gems >= 100 },
+  { id: 'feats10', name: 'Show-off', desc: 'Complete 10 hidden challenges', icon: '🎯', coins: 150, test: (p) => featCount(p) >= 10 },
+  { id: 'feats50', name: 'Trick Artist', desc: 'Complete 50 hidden challenges', icon: '🎪', coins: 600, test: (p) => featCount(p) >= 50 },
+  { id: 'goldbadge', name: 'World Master', desc: 'Earn a gold badge in any world', icon: '🥇', coins: 400, test: (p) => WORLD_IDS.some((w) => worldBadge(p, w) === 'gold') },
   { id: 'combo3', name: 'Combo!', desc: 'Reach a x3 combo', icon: '🔗', coins: 50, test: (p) => p.stats.bestCombo >= 3 },
   { id: 'combo5', name: 'Combo Master', desc: 'Reach a x5 combo', icon: '⛓️', coins: 200, test: (p) => p.stats.bestCombo >= 5 },
   { id: 'flawlessboss', name: 'Untouchable', desc: 'Beat a boss without getting hit', icon: '🛡️', coins: 300, test: (p) => p.stats.flawlessBoss },
@@ -125,7 +143,7 @@ export function checkAchievements(p: Progress): Achievement[] {
 
 // ------------------------------------------------------------------ level results
 
-export interface ResultOutcome { coins: number; newBest: boolean; prevStars: number; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome }
+export interface ResultOutcome { coins: number; newBest: boolean; prevStars: number; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; /** the level's hidden challenge, done for the first time */ feat: boolean }
 
 export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: number): ResultOutcome {
   const key = String(r.levelId);
@@ -135,6 +153,7 @@ export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: 
   const unlocked: string[] = [];
   let coins = 0;
   let newBest = false;
+  const feat = !prev?.feat && featDone(r.levelId, r);
   if (r.won) {
     p.stats.wins++;
     p.stats.bestScore = Math.max(p.stats.bestScore, r.score);
@@ -146,8 +165,9 @@ export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: 
       best: Math.max(prev?.best ?? 0, r.score),
       bestTimeMs: prev?.bestTimeMs ? Math.min(prev.bestTimeMs, r.timeMs) : r.timeMs,
       clears: (prev?.clears ?? 0) + 1,
+      ...(prev?.feat || feat ? { feat: true } : {}),
     };
-    coins = levelReward(r.stars, prevStars, true, bossLevel);
+    coins = levelReward(r.stars, prevStars, true, bossLevel) + (feat ? FEAT_COINS : 0);
     p.coins += coins;
     p.stats.coinsEarned += coins;
     const item = UNLOCK_BY_LEVEL.get(r.levelId);
@@ -162,7 +182,7 @@ export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: 
     const u = UNLOCK_BY_ACHIEVEMENT.get(a.id);
     if (u) unlocked.push(u);
   }
-  return { coins, newBest, prevStars, achievements, unlocked, habits };
+  return { coins, newBest, prevStars, achievements, unlocked, habits, feat };
 }
 
 function countRun(p: Progress, r: RunResult): void {
@@ -187,7 +207,7 @@ export function applyChallenge(p: Progress, r: RunResult, day: string, now: numb
   const habits = questProgress(p, r, { fresh: false, challenge: true }, now);
   const achievements = checkAchievements(p);
   const unlocked = achievements.flatMap((a) => UNLOCK_BY_ACHIEVEMENT.get(a.id) ?? []);
-  return { coins: c.coins, newBest: c.newBest, prevStars, achievements, unlocked, habits };
+  return { coins: c.coins, newBest: c.newBest, prevStars, achievements, unlocked, habits, feat: false };
 }
 
 // ------------------------------------------------------------------ market
@@ -273,7 +293,7 @@ export function sanitize(input: unknown, maxLevel: number): Progress {
     for (const [k, l] of Object.entries(o.levels)) {
       const id = Number(k);
       if (!Number.isInteger(id) || id < 1 || id > maxLevel || !l || typeof l !== 'object') continue;
-      p.levels[String(id)] = { stars: num(l.stars, 3), best: num(l.best, 10_000_000), bestTimeMs: num(l.bestTimeMs, 86_400_000), clears: num(l.clears, 1_000_000) };
+      p.levels[String(id)] = { stars: num(l.stars, 3), best: num(l.best, 10_000_000), bestTimeMs: num(l.bestTimeMs, 86_400_000), clears: num(l.clears, 1_000_000), ...(l.feat === true ? { feat: true } : {}) };
     }
   }
   if (o.stats && typeof o.stats === 'object') {

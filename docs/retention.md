@@ -19,7 +19,7 @@ feels like a punishment.
 |---|---|---|
 | 1 | Daily quests, forgiving streak with shields, daily challenge with its own leaderboard | Rules, server and tests done; screens with the UI agent |
 | 2 | "Next up" card; egg incubator and baby dragon companion (uses egg shards) | Rules, server, tests and a plain nest screen done; the card and the 3D companion to come |
-| 3 | Mastery: hidden challenge per level, badge per world | Planned |
+| 3 | Mastery: hidden challenge per level, badge per world | Rules, server and tests done; screens with the UI agent |
 | 4 | Weekly event with its quest line and an earned skin; events rotate and return | Planned |
 | 5 | Opt-in daily reminder (Web Push), at most one a day | Planned |
 
@@ -54,6 +54,15 @@ five shards are worth 300 coins. Nothing is random.
 
 **Next up** (`src/shared/next-up.ts`). `nextUp(progress, now)` gives the three goals closest to done: an egg, the next
 evolution, a quest, the nearest star, a skin. Playing the next level is always one of them.
+
+## Stage 3: the rules
+
+**Hidden challenges** (`src/game/feats.ts`). Every level has one: beat a time, reach a 4x combo, or don't get hit. It
+shows once the level is cleared, pays 40 coins once, and can be stumbled on in a first run. The times are half as long
+again as the test bot's, and the bot manages all 110.
+
+**World badges.** `worldBadge(progress, world)`: bronze for clearing all ten levels, silver for all 30 stars, gold for
+all ten hidden challenges as well.
 
 ## Data
 

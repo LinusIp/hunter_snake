@@ -182,7 +182,7 @@ export function adoptServerProgress(r: ApiProgressResponse): void {
   setProgress(p);
 }
 
-export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; rejected?: string }
+export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; feat: boolean; rejected?: string }
 
 export async function finishLevel(r: RunResult): Promise<FinishOutcome> {
   const boss = !!findLevel(r.levelId)?.boss_level;

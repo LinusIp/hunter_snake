@@ -123,7 +123,7 @@ export function capMigrated(input: unknown): Progress {
   for (const l of LEVELS) {
     const rec = local.levels[String(l.id)];
     if (!rec || rec.stars <= 0 || !isUnlocked(p, l.id)) break;
-    p.levels[String(l.id)] = { stars: Math.min(3, rec.stars), best: Math.min(rec.best, l.maxScore), bestTimeMs: Math.max(rec.bestTimeMs, l.minTimeMs), clears: Math.min(rec.clears, 500) };
+    p.levels[String(l.id)] = { stars: Math.min(3, rec.stars), best: Math.min(rec.best, l.maxScore), bestTimeMs: Math.max(rec.bestTimeMs, l.minTimeMs), clears: Math.min(rec.clears, 500), ...(rec.feat ? { feat: true } : {}) };
   }
   p.stats = { ...local.stats, bestScore: Math.min(local.stats.bestScore, 500_000) };
   p.coins = Math.min(local.coins, 3000);
