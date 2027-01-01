@@ -1,7 +1,9 @@
 /**
- * Shaped skins: they change the snake's silhouette and add animated parts (wings that flap faster at speed,
- * scarves in the wind, orbiting moons, turning wheels, arcing sparks...). Everything is procedural and
- * instanced. Reduced motion shows a still pose; low quality drops the per-segment animation and extras.
+ * The snake's body for every skin. Soft clay blocks with a darker underside band, tapering to a thin tail that
+ * ends in a tip; a head with character; and the skin's own parts (wings that beat with the speed, gold plates,
+ * glowing joints, scarves, moons, wheels, sparks...). The dragon, phoenix, mecha and default snake match the
+ * concept art in docs/concepts (see src/render/models). Everything is procedural and instanced; reduced motion
+ * shows a still pose, low quality drops the per-block animation and the particles.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -10,11 +12,17 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { HatItem, ShapeId, SkinItem, TrailItem } from '../shared/catalog.ts';
 import type { Dir, Vec } from '../game/types.ts';
 import { gulp, makeSkinMaterials, SnakeTrail, type SnakeFrame } from './Snake.tsx';
-import { SnakeTube, type TubeStyle } from './Tube.ts';
 import { ClayHead, type HeadVariant } from './ClayHead.tsx';
 import { patternTexture } from './textures.ts';
 import { HatModel } from './Hats.tsx';
-import { dragonArmour, DragonWings } from './Dragon.tsx';
+import { dragonArmour } from './Dragon.tsx';
+import { bandMul, clay, geo, glow as glowMat, matte as matteMat, merge, pillow, wedge, withBand } from './models/clay.ts';
+import { lookFor, type Look } from './models/looks.ts';
+import { CuteHead, DragonHead, MechHead, PhoenixHead } from './models/Heads.tsx';
+import { BatWings, FeatherWings } from './models/Wings.tsx';
+import { blockScrews, chamferBox } from './models/mech.ts';
+import { featherGeo } from './models/feathers.ts';
+import { emberFlake } from './models/sprites.ts';
 
 type Seg = 'tube' | 'box' | 'sphere' | 'octa' | 'rock' | 'wagon' | 'vertebra' | 'capsule';
 type Attach = 'armour' | 'spines' | 'feathers' | 'plates' | 'ribs' | 'fins' | 'wheels' | 'thorns';
@@ -33,11 +41,11 @@ interface ShapeDef {
 }
 
 const CLASSIC_SHAPE: ShapeDef = { seg: 'box', attach: 'spines', tailWag: true };
-const TUBE_ATTACH = new THREE.Matrix4().makeScale(0.75, 0.75, 0.75).setPosition(0, 0.34, 0);
+const PLAIN_SHAPE: ShapeDef = { seg: 'box', tailWag: true };
 
 export const SHAPES: Record<ShapeId, ShapeDef> = {
   dragon: { seg: 'box', attach: 'armour', wings: { kind: 'bat', size: 1 }, extras: ['embers'], tailWag: true },
-  phoenix: { seg: 'box', attach: 'feathers', wings: { kind: 'feather', size: 1.55 }, extras: ['embers'], shimmer: true },
+  phoenix: { seg: 'box', wings: { kind: 'feather', size: 1.55 }, extras: ['embers'] },
   mech: { seg: 'wagon', attach: 'plates', shimmer: true },
   crystal: { seg: 'octa', shimmer: true },
   skeleton: { seg: 'vertebra', attach: 'ribs', tailWag: true },
@@ -158,13 +166,11 @@ const MAX = 220;
 const WHEEL_OFFSET = new THREE.Matrix4().makeTranslation(0, -0.33, 0);
 const SPIN = new THREE.Matrix4();
 const SHRINK = new THREE.Matrix4();
-const HULL_SCALE = new THREE.Matrix4().makeScale(1.07, 1.07, 1.07);
-const HULL_M = new THREE.Matrix4();
+const OFFSET = new THREE.Matrix4();
 const BLOB_M = new THREE.Matrix4();
-const JOINT_GEO = new RoundedBoxGeometry(0.7, 0.7, 0.5, 2, 0.08);
 const BLOB_GEO = new THREE.CircleGeometry(0.55, 24).rotateX(-Math.PI / 2);
 let blobMat: THREE.MeshBasicMaterial | null = null;
-const getBlobMat = () => (blobMat ??= new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: '#000000', opacity: 0.35 }));
+const getBlobMat = () => (blobMat ??= new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: '#000000', opacity: 0.32 }));
 
 function blobTexture(): THREE.Texture {
   const c = document.createElement('canvas');
@@ -179,10 +185,13 @@ function blobTexture(): THREE.Texture {
 }
 const DIR_ANGLE: Record<Dir, number> = { UP: 0, RIGHT: -Math.PI / 2, DOWN: Math.PI, LEFT: Math.PI / 2 };
 
-interface Pose {
+export interface Pose {
   x: Float32Array;
   z: Float32Array;
+  y: Float32Array;
   yaw: Float32Array;
+  /** per-block scale (the taper and the gulp) */
+  s: Float32Array;
   n: number;
   t: number;
   flap: number;
@@ -217,12 +226,73 @@ function tubeColor(skin: SkinItem, t: () => number): (u: number, i: number, out:
   };
 }
 
-export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
-  const def = skin.shape ? SHAPES[skin.shape] : CLASSIC_SHAPE;
-  const tube = def.seg === 'tube';
+/** The concept skins take their colours from their look; the others keep their catalog pattern. */
+const CONCEPT = new Set(['dragon', 'phoenix', 'mech']);
+const isConcept = (skin: SkinItem) => (skin.shape ? CONCEPT.has(skin.shape) : skin.id === 'classic');
+
+/** Shared block geometry for a look: soft pillowy clay blocks, or chamfered armour for the mech. */
+function blockGeo(look: Look, seg: Seg): THREE.BufferGeometry {
+  const [w, h, l] = look.block;
+  if (look.face === 'mech') return geo(`blk-mech-${w}-${h}-${l}`, () => chamferBox(w, h, l, 0.15, 0.04));
+  if (seg !== 'box' && seg !== 'wagon') return SEG_GEO[seg as Exclude<Seg, 'tube'>];
+  return geo(`blk-${w}-${h}-${l}`, () => pillow(new RoundedBoxGeometry(w, h, l, 6, Math.min(w, h) * 0.27), 0.05));
+}
+function jointGeo(look: Look): THREE.BufferGeometry {
+  const [w, h] = look.block;
+  if (look.face === 'mech') return geo(`jnt-mech-${h}`, () => new THREE.CylinderGeometry(h * 0.36, h * 0.36, 0.6, 20).rotateX(Math.PI / 2));
+  return geo(`jnt-${w}-${h}`, () => new RoundedBoxGeometry(w * 0.8, h * 0.8, 0.6, 3, 0.14));
+}
+const PLATE_GEO = () => geo('gold-plate', () => pillow(new RoundedBoxGeometry(0.54, 0.17, 0.5, 4, 0.065), 0.14).translate(0, 0.03, 0));
+const RING_GEO = () => geo('mech-ring', () => new THREE.TorusGeometry(0.3, 0.045, 10, 36));
+const SPIKE_GEO = () =>
+  geo('tail-spike', () => {
+    const cone = new THREE.ConeGeometry(0.26, 0.62, 24, 1).rotateX(Math.PI / 2).translate(0, 0, 0.36);
+    const collar = new THREE.TorusGeometry(0.22, 0.06, 10, 24).translate(0, 0, 0.06);
+    return merge([cone.toNonIndexed(), collar.toNonIndexed()]);
+  });
+const NUB_GEO = () => geo('tail-nub', () => new THREE.SphereGeometry(0.3, 20, 14).scale(1, 0.85, 1.3).translate(0, 0, 0.18));
+const MECH_TIP_GEO = () => geo('tail-mech', () => wedge(0.5, 0.36, 0.56, 0.06, 0.55, 0.45, 2).rotateY(Math.PI).translate(0, 0, 0.3));
+const MECH_TIP_GLOW = () => geo('tail-mech-glow', () => new THREE.BoxGeometry(0.16, 0.1, 0.06).translate(0, 0.02, 0.58));
+
+export interface ShapedProps {
+  frame: () => SnakeFrame;
+  skin: SkinItem;
+  hat?: HatItem | null;
+  trail?: TrailItem | null;
+  alwaysTrail?: boolean;
+  /** Evolution stage 0..3 (hatchling, horned snake, winged drake, dragon). Leave out for the skin as sold. */
+  stage?: number;
+  /** Override the skin's look (the evolution palette). */
+  look?: Look;
+}
+
+export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look: lookProp }: ShapedProps) {
+  // the default snake is plain cubes, as in the concept art; the other classic skins keep their spines
+  const def = skin.shape ? SHAPES[skin.shape] : skin.id === 'classic' ? PLAIN_SHAPE : CLASSIC_SHAPE;
+  const look = useMemo(() => lookProp ?? lookFor(skin), [lookProp, skin]);
+  const concept = isConcept(skin) || !!lookProp;
+  const evo = stage !== undefined ? Math.max(0, Math.min(3, stage)) : null;
+  const st = evo ?? 3;
+  const face = evo !== null && evo < 1.5 ? 'cute' : look.face;
+  const low = frame().low ?? false;
+  const calm = !!alwaysTrail;
+  const [bw, bh, bl] = look.block;
+  const bandAt = -bh / 2 + bh * (look.face === 'phoenix' ? 0.5 : 0.36);
+
   const mats = useMemo(() => {
     const m = makeSkinMaterials(skin);
-    if (tube) m.body.vertexColors = true;
+    const mul = bandMul(look.top, look.band);
+    if (concept) {
+      // plain clay in the look's colours (the block colours come per instance)
+      m.body.dispose();
+      m.head.dispose();
+      m.body = clay({ color: '#ffffff', low, band: mul, bandAt, roughness: look.face === 'mech' ? 0.42 : 0.62, metalness: look.face === 'mech' ? 0.55 : 0, sheen: look.face === 'mech' ? 0 : 0.55 });
+      const headBand = face === 'cute' || face === 'phoenix';
+      m.head = clay({ color: look.head, low, band: headBand ? bandMul(look.head, look.band) : null, bandAt: face === 'cute' ? -0.2 : -0.1, roughness: look.face === 'mech' ? 0.42 : 0.62, metalness: look.face === 'mech' ? 0.45 : 0 });
+    } else {
+      withBand(m.body, mul, bandAt, 0.035);
+      if (face === 'cute') withBand(m.head, bandMul(look.head, look.band), -0.2, 0.035);
+    }
     if (def.opacity) {
       for (const x of [m.body, m.head]) {
         x.transparent = true;
@@ -235,64 +305,44 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
       m.head.flatShading = true;
     }
     return m;
-  }, [skin, def, tube]);
+  }, [skin, def, look, concept, low, bandAt, face]);
   const accentMat = useMemo(() => {
-    const glow = skin.shape === 'mech' || skin.shape === 'phoenix' || skin.shape === 'eel';
-    if (def.attach === 'armour') return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+    const glowing = skin.shape === 'mech' || skin.shape === 'eel';
+    if (def.attach === 'armour') return clay({ color: look.plate ?? '#c39a45', roughness: 0.42, metalness: 0.35, sheen: 0.3, low });
     const plates = def.attach === 'spines';
-    return new THREE.MeshStandardMaterial({ color: plates ? new THREE.Color(skin.body).lerp(new THREE.Color(skin.accent), 0.35).offsetHSL(0, 0, -0.04) : skin.accent, roughness: 0.55, metalness: skin.shape === 'train' || skin.shape === 'mech' ? 0.6 : 0, emissive: glow ? skin.accent : '#000000', emissiveIntensity: glow ? 0.8 : 0 });
-  }, [skin, def]);
-  const body3d = useMemo(() => (tube ? new SnakeTube() : null), [tube]);
+    return new THREE.MeshStandardMaterial({ color: plates ? new THREE.Color(skin.body).lerp(new THREE.Color(skin.accent), 0.35).offsetHSL(0, 0, -0.04) : skin.accent, roughness: 0.55, metalness: skin.shape === 'train' || skin.shape === 'mech' ? 0.6 : 0, emissive: glowing ? skin.accent : '#000000', emissiveIntensity: glowing ? 0.8 : 0 });
+  }, [skin, def, look, low]);
+  const tailMat = useMemo(() => {
+    if (look.tail === 'spike') return clay({ color: look.tailColor, roughness: 0.42, metalness: 0.35, low });
+    if (look.tail === 'mech') return clay({ color: look.tailColor, roughness: 0.42, metalness: 0.5, low });
+    if (look.tail === 'round') return clay({ color: look.top, low, band: bandMul(look.top, look.band), bandAt: -0.06 });
+    return null;
+  }, [look, low]);
+  const jointMat = useMemo(() => (look.face === 'mech' && concept ? clay({ color: '#1f2226', roughness: 0.4, metalness: 0.6, low }) : null), [look, concept, low]);
   const segColor = useMemo(() => tubeColor(skin, () => pose.current.t), [skin]);
   useEffect(() => () => {
     mats.dispose();
     accentMat.dispose();
-    body3d?.dispose();
-  }, [mats, accentMat, body3d]);
+    tailMat?.dispose();
+    jointMat?.dispose();
+  }, [mats, accentMat, tailMat, jointMat]);
 
-  const pose = useRef<Pose>({ x: new Float32Array(MAX), z: new Float32Array(MAX), yaw: new Float32Array(MAX), n: 0, t: 0, flap: 0, travel: 0, f: null });
+  const pose = useRef<Pose>({ x: new Float32Array(MAX), z: new Float32Array(MAX), y: new Float32Array(MAX), yaw: new Float32Array(MAX), s: new Float32Array(MAX), n: 0, t: 0, flap: 0, travel: 0, f: null });
   const body = useRef<THREE.InstancedMesh>(null);
-  const tubeMesh = useRef<THREE.Mesh>(null);
   const att = useRef<THREE.InstancedMesh>(null);
-  const hull = useRef<THREE.InstancedMesh>(null);
   const blobs = useRef<THREE.InstancedMesh>(null);
   const joints = useRef<THREE.InstancedMesh>(null);
-  const hullMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(skin.body).multiplyScalar(0.25), side: THREE.BackSide }), [skin]);
-  useEffect(() => () => hullMat.dispose(), [hullMat]);
+  const rings = useRef<THREE.InstancedMesh>(null);
+  const screws = useRef<THREE.InstancedMesh>(null);
+  const tailTip = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const neck = useRef<THREE.Group>(null);
   const yawRef = useRef(0);
   const lean = useRef(0);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color() }), []);
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color(), top: new THREE.Color(look.top), alt: new THREE.Color(look.alt), red: new THREE.Color('#ff3b2f') }), [look]);
   const tail = useRef(new THREE.Vector3());
-  const style = useMemo<TubeStyle>(() => {
-    const f = () => pose.current.f;
-    const bellyBase = new THREE.Color(skin.pattern === 'galaxy' || skin.pattern === 'neon' ? skin.accent : skin.body).lerp(new THREE.Color('#fff4dc'), 0.6);
-    return {
-      color: tubeColor(skin, () => pose.current.t),
-      belly: bellyBase,
-      bellyAmount: skin.pattern === 'metal' || skin.pattern === 'galaxy' || skin.pattern === 'holo' ? 0.25 : 0.75,
-      radius: 0.4,
-      bulge: (i) => {
-        const fr = f();
-        return fr ? gulp(fr, i) : 0;
-      },
-      squash: (u) => {
-        const fr = f();
-        if (!fr || fr.still || fr.low) return 1;
-        const t = pose.current.t;
-        if (def.squash) return 1 + Math.sin(t * 7 - u * 14) * 0.13;
-        if (def.wobble) return 1 + Math.sin(t * 13 - u * 20) * 0.07;
-        return 1;
-      },
-      floor: -0.5,
-      lift: (u) => {
-        if (!def.float) return 0;
-        const fr = f();
-        return 0.22 + (fr?.still ? 0 : Math.sin(pose.current.t * 2 - u * 6) * 0.1);
-      },
-    };
-  }, [skin, def]);
+  const mech = look.face === 'mech' && concept;
+  const plates = def.attach === 'armour' && st >= 0.8;
 
   useFrame((state, delta) => {
     const f = frame();
@@ -324,105 +374,123 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
     while (d < -Math.PI) d += Math.PI * 2;
     yawRef.current += d * Math.min(1, delta * 16);
     lean.current += ((still ? 0 : Math.max(-0.35, Math.min(0.35, d * 0.5))) - lean.current) * Math.min(1, delta * 10);
-    P.yaw[0] = yawRef.current;
-    const moving = f.alive && (f.t < 1 || alwaysTrail);
-    P.flap += delta * (still ? 0 : f.fast ? 22 : moving ? 11 : 4);
+    P.yaw[0] = n > 1 && calm ? (P.yaw[1] as number) : yawRef.current;
+    const moving = f.alive && (f.t < 1 || calm);
+    P.flap += delta * (still ? 0 : f.fast ? 20 : moving ? 10 : 4);
     P.travel += delta * (moving && !still ? (f.fast ? 9 : 5) : 0);
     const visible = !f.invincible || Math.floor(t * 12) % 2 === 0;
+    const hit = still ? 0 : Math.max(0, 1 - f.hitAge * 2.5);
 
-    // gentle slither: the body sways sideways, the tail wags
-    if (anim && n > 2) {
+    // the taper: full-size blocks, then a smooth run down to a thin tail
+    const thin = look.thin + (1 - look.thin) * Math.max(0, (6 - n) / 10);
+    const tailLen = Math.min(11, Math.max(2, (n - 1) * 0.72));
+    for (let i = 1; i < n; i++) {
+      const k = n - 1 - i;
+      P.s[i] = (thin + (1 - thin) * Math.pow(Math.min(1, k / tailLen), 0.85)) * (1 + gulp(f, i));
+    }
+
+    // body wave: a sideways slither and a soft rise and fall that runs down the body; on the pedestal, a slow sway
+    if (!still && n > 2) {
       for (let i = 1; i < n; i++) {
         const yaw = P.yaw[i] as number;
-        let side = Math.sin(t * 5 - i * 0.55) * 0.07 * Math.min(1, i / 3);
-        if (def.tailWag !== false && i >= n - 3) side += Math.sin(t * 8) * 0.1 * (i - (n - 4));
+        const k = Math.min(1, i / 3);
+        let side = f.low ? 0 : calm ? Math.sin(t * 1.6 - i * 0.5) * 0.09 * k : Math.sin(t * 5 - i * 0.55) * 0.07 * k;
+        if (def.tailWag !== false && i >= n - 3 && !f.low) side += Math.sin(t * (calm ? 3 : 8)) * 0.1 * (i - (n - 4));
+        side += hit * Math.sin(t * 60 + i) * 0.06;
         P.x[i] = (P.x[i] as number) + Math.cos(yaw) * side;
         P.z[i] = (P.z[i] as number) - Math.sin(yaw) * side;
       }
     }
 
+    const mesh = body.current;
+    if (!mesh) return;
     const am = att.current;
     let a = 0;
-    if (tube && body3d) {
-      body3d.update(P.x, P.z, n, style);
-      if (tubeMesh.current) tubeMesh.current.visible = visible;
-      if (am && def.attach) {
-        for (let i = 1; i < n - 1; i++) {
-          if (def.attach === 'spines' && i % 2 === 0) continue;
-          const base = Math.max(0.5, 0.9 - i * 0.012) * (1 + gulp(f, i));
-          tmp.e.set(0, P.yaw[i] as number, 0);
-          tmp.q.setFromEuler(tmp.e);
-          tmp.p.set(P.x[i] as number, -0.5 + 0.02 + (def.float ? 0.22 : 0), P.z[i] as number);
-          tmp.m.compose(tmp.p, tmp.q, tmp.s.set(base, base, base));
-          tmp.m.multiply(TUBE_ATTACH);
-          am.setMatrixAt(a++, tmp.m);
-        }
-      }
-      if (n > 1) tail.current.set(P.x[n - 1] as number, -0.2, P.z[n - 1] as number);
-    } else {
-      const mesh = body.current;
-      if (!mesh) return;
-      for (let i = 1; i < n; i++) {
-        const yaw = P.yaw[i] as number;
-        const y = f.alive ? 0 : -0.15;
-        const base = Math.max(0.58, 0.96 - i * 0.012) * (i === n - 1 ? 0.75 : 1) * (1 + gulp(f, i));
-        tmp.e.set(0, yaw, 0);
-        tmp.q.setFromEuler(tmp.e);
-        tmp.p.set(P.x[i] as number, y + (anim ? Math.sin(t * 8 - i * 0.7) * 0.03 : 0), P.z[i] as number);
-        tmp.s.set(base, base, base);
-        tmp.m.compose(tmp.p, tmp.q, tmp.s);
-        mesh.setMatrixAt(i - 1, tmp.m);
-        const c = skin.shape === 'mech' || skin.shape === 'train' || skin.shape === 'crystal' || skin.shape === 'golem' || skin.shape === 'skeleton'
-          ? tmp.c.set(skin.pattern === 'solid' || skin.pattern === 'metal' || skin.pattern === 'ice' || skin.pattern === 'glow' ? (i % 2 && skin.shape === 'mech' ? skin.head : skin.body) : '#ffffff')
+    for (let i = 1; i < n; i++) {
+      const yaw = P.yaw[i] as number;
+      const s = P.s[i] as number;
+      const wave = anim ? Math.sin(t * (calm ? 2.2 : 8) - i * 0.7) * (calm ? 0.04 : 0.025) : 0;
+      const y = -0.5 + (bh / 2) * s + 0.02 + wave * s + (f.alive ? 0 : -0.1) + (def.float ? 0.22 + (anim ? Math.sin(t * 2 - i * 0.4) * 0.1 : 0) : 0);
+      P.y[i] = y;
+      tmp.e.set(anim && !calm ? Math.cos(t * 8 - i * 0.7) * 0.05 : 0, yaw, 0);
+      tmp.q.setFromEuler(tmp.e);
+      tmp.p.set(P.x[i] as number, y, P.z[i] as number);
+      if (anim && (def.squash || def.wobble)) {
+        const k = Math.sin(t * (def.squash ? 7 : 13) - i * 0.8) * (def.squash ? 0.12 : 0.07);
+        tmp.s.set(s * (1 - k * 0.6), s * (1 + k), s * (1 - k * 0.6));
+      } else tmp.s.set(s, s, s);
+      // small tail blocks stay long enough to keep the chain closed on the grid
+      tmp.s.z = tmp.s.z + (1 - Math.min(1, tmp.s.z)) * 0.55;
+      tmp.m.compose(tmp.p, tmp.q, tmp.s);
+      mesh.setMatrixAt(i - 1, tmp.m);
+      const c = concept
+        ? tmp.c.copy(i % 2 ? tmp.alt : tmp.top)
+        : skin.shape === 'train' || skin.shape === 'crystal' || skin.shape === 'golem' || skin.shape === 'skeleton'
+          ? tmp.c.set(skin.pattern === 'solid' || skin.pattern === 'metal' || skin.pattern === 'ice' || skin.pattern === 'glow' ? skin.body : '#ffffff')
           : segColor(i / Math.max(1, n - 1), i, tmp.c);
-        if (def.float) tmp.p.y += 0.22 + (anim ? Math.sin(t * 2 - i * 0.4) * 0.1 : 0);
-        if (anim && (def.squash || def.wobble)) {
-          const k = Math.sin(t * (def.squash ? 7 : 13) - i * 0.8) * (def.squash ? 0.12 : 0.07);
-          tmp.s.set(base * (1 - k * 0.6), base * (1 + k), base * (1 - k * 0.6));
-          tmp.m.compose(tmp.p, tmp.q, tmp.s);
-          mesh.setMatrixAt(i - 1, tmp.m);
-        } else if (def.float) {
-          tmp.m.compose(tmp.p, tmp.q, tmp.s);
-          mesh.setMatrixAt(i - 1, tmp.m);
+      if (def.shimmer && anim) c.offsetHSL(Math.sin(t * 2 + i * 0.5) * 0.03, 0, Math.sin(t * 3 + i) * 0.05);
+      if (hit > 0) c.lerp(tmp.red, hit * 0.45 * (Math.floor(t * 14) % 2));
+      mesh.setColorAt(i - 1, c);
+      if (joints.current) {
+        // a smaller block bridges the gap to the one in front, so the body is one chain
+        const gx = (P.x[i - 1] as number) - (P.x[i] as number);
+        const gz = (P.z[i - 1] as number) - (P.z[i] as number);
+        const js = i === 1 ? s : ((P.s[i - 1] as number) + s) / 2;
+        const k = Math.hypot(gx, gz) < 1.5 ? js : 0;
+        const jy = i === 1 ? y : ((P.y[i - 1] as number) + y) / 2;
+        tmp.p.set((P.x[i] as number) + gx / 2, jy, (P.z[i] as number) + gz / 2);
+        tmp.e.set(0, Math.atan2(-gx, -gz), 0);
+        tmp.q.setFromEuler(tmp.e);
+        OFFSET.compose(tmp.p, tmp.q, tmp.s.set(k, k, k && 1));
+        joints.current.setMatrixAt(i - 1, OFFSET);
+        joints.current.setColorAt(i - 1, c);
+        if (rings.current) {
+          rings.current.setMatrixAt(i - 1, OFFSET);
         }
-        if (def.shimmer && anim) c.offsetHSL(Math.sin(t * 2 + i * 0.5) * 0.03, 0, Math.sin(t * 3 + i) * 0.05);
-        mesh.setColorAt(i - 1, c);
-        if (hull.current) {
-          HULL_M.copy(tmp.m).multiply(HULL_SCALE);
-          hull.current.setMatrixAt(i - 1, HULL_M);
-        }
-        if (joints.current) {
-          // a smaller block bridges the gap to the one in front, so the body is one chain
-          const gx = (P.x[i - 1] as number) - (P.x[i] as number);
-          const gz = (P.z[i - 1] as number) - (P.z[i] as number);
-          const k = Math.hypot(gx, gz) < 1.5 ? base : 0;
-          tmp.p.set((P.x[i] as number) + gx / 2, tmp.p.y, (P.z[i] as number) + gz / 2);
-          joints.current.setMatrixAt(i - 1, HULL_M.compose(tmp.p, tmp.q, tmp.s.set(k, k, k && 1.1)));
-          joints.current.setColorAt(i - 1, c);
-        }
-        if (blobs.current) {
-          BLOB_M.makeScale(base * 1.15, 1, base * 1.15).setPosition(P.x[i] as number, -0.485, P.z[i] as number);
-          blobs.current.setMatrixAt(i - 1, BLOB_M);
-        }
-        if (am && def.attach && (i < n - 1 || def.attach === 'armour')) {
-          if (def.attach === 'spines') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(2, n)) * 0.35, 1 - (i / Math.max(2, n)) * 0.2));
-          if (def.attach === 'armour') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(4, n)) * 0.3, 1));
-          if (def.attach === 'wheels') tmp.m.multiply(WHEEL_OFFSET).multiply(SPIN.makeRotationX(P.travel * 2 + i));
-          am.setMatrixAt(a++, tmp.m);
-        }
-        if (i === n - 1) tail.current.set(P.x[i] as number, y + 0.1, P.z[i] as number);
       }
-      mesh.count = Math.max(0, n - 1);
-      mesh.instanceMatrix.needsUpdate = true;
-      if (joints.current?.instanceColor) joints.current.instanceColor.needsUpdate = true;
-      for (const r of [hull.current, blobs.current, joints.current]) {
-        if (!r) continue;
-        r.count = mesh.count;
-        r.instanceMatrix.needsUpdate = true;
-        r.visible = visible;
+      if (screws.current) screws.current.setMatrixAt(i - 1, tmp.m);
+      if (blobs.current) {
+        BLOB_M.makeScale(s * 1.15, 1, s * 1.15).setPosition(P.x[i] as number, -0.485, P.z[i] as number);
+        blobs.current.setMatrixAt(i - 1, BLOB_M);
       }
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.visible = visible;
+      if (am && def.attach && (i < n - 1 || def.attach === 'armour')) {
+        if (def.attach === 'armour') {
+          if (!plates) continue;
+          // one flat gold plate on each block, shrinking towards the tail
+          const u = i / Math.max(2, n - 1);
+          const ps = Math.min(1, st - 0.8) * (1 - u * 0.2);
+          tmp.m.multiply(OFFSET.compose(tmp.p.set(0, bh / 2 - 0.01, -0.02), tmp.q.identity(), tmp.s.set(ps, 1, ps)));
+        }
+        if (def.attach === 'spines') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(2, n)) * 0.35, 1 - (i / Math.max(2, n)) * 0.2));
+        if (def.attach === 'wheels') tmp.m.multiply(WHEEL_OFFSET).multiply(SPIN.makeRotationX(P.travel * 2 + i));
+        am.setMatrixAt(a++, tmp.m);
+      }
+    }
+    // the tail tip sits behind the last block
+    const tt = tailTip.current;
+    if (tt) {
+      tt.visible = visible && n > 1;
+      if (n > 1) {
+        const j = n - 1;
+        const s = P.s[j] as number;
+        const yaw = P.yaw[j] as number;
+        tt.position.set((P.x[j] as number) + Math.sin(yaw) * (bl / 2) * s, P.y[j] as number, (P.z[j] as number) + Math.cos(yaw) * (bl / 2) * s);
+        tt.rotation.set(0, yaw + (anim ? Math.sin(t * (calm ? 3 : 8)) * 0.25 : 0), 0);
+        tt.scale.setScalar(s * (evo !== null ? Math.min(1, 0.4 + st * 0.3) : 1));
+        tail.current.set(tt.position.x, tt.position.y + 0.1, tt.position.z);
+      }
+    } else if (n > 1) tail.current.set(P.x[n - 1] as number, 0.1, P.z[n - 1] as number);
+    const count = Math.max(0, n - 1);
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.visible = visible;
+    for (const r of [blobs.current, joints.current, rings.current, screws.current]) {
+      if (!r) continue;
+      r.count = count;
+      r.instanceMatrix.needsUpdate = true;
+      if (r.instanceColor) r.instanceColor.needsUpdate = true;
+      r.visible = visible;
     }
     if (am) {
       am.count = a;
@@ -430,59 +498,80 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
       am.visible = visible;
     }
 
-    // head + neck anchors
+    // head and neck anchors
     const h = head.current;
     if (h && n) {
       const bite = still ? 0 : Math.max(0, 1 - f.eatAge * 5);
-      const hit = still ? 0 : Math.max(0, 1 - f.hitAge * 2.5);
+      const idle = calm && !still ? Math.sin(t * 1.3) : 0;
       h.position.set(
-        (P.x[0] as number) + Math.sin(t * 70) * 0.09 * hit,
-        (def.float ? 0.22 : 0) + (anim ? Math.sin(t * 8) * 0.025 : 0) - (f.alive ? 0 : 0.12),
+        (P.x[0] as number) + Math.sin(t * 70) * 0.08 * hit,
+        (def.float ? 0.22 : 0) + (anim ? Math.sin(t * (calm ? 2.2 : 8)) * 0.025 : 0) - (f.alive ? 0 : 0.12) + (calm ? 0.1 + idle * 0.05 : 0) + (concept ? 0.04 : 0),
         P.z[0] as number,
       );
-      h.rotation.set(0, yawRef.current, lean.current);
+      h.rotation.set(calm ? -0.12 + idle * 0.05 : 0, yawRef.current + (calm ? Math.sin(t * 0.8) * 0.18 : 0) + hit * Math.sin(t * 50) * 0.12, lean.current + (calm ? Math.sin(t * 1.1) * 0.05 : 0));
       h.scale.set(1 + bite * 0.16, 1 - bite * 0.12, 1 + bite * 0.1);
       h.visible = visible;
     }
     const nk = neck.current;
     if (nk && n > 1) {
-      // the dragon's wings sit one block further back, clear of its head
-      const at = def.wings?.kind === 'bat' && n > 3 ? 2 : 1;
-      nk.position.set(P.x[at] as number, def.float ? 0.2 : tube ? -0.1 : 0, P.z[at] as number);
+      const at = def.wings?.kind === 'bat' && !concept && n > 3 ? 2 : 1;
+      nk.position.set(P.x[at] as number, (P.y[at] as number) ?? 0, P.z[at] as number);
       nk.rotation.y = P.yaw[at] as number;
+      nk.scale.setScalar(P.s[at] as number);
       nk.visible = visible;
     }
   });
 
-  const clay = CLAY_HEADS[(skin.shape ?? 'classic') as ShapeId | 'classic'];
   const getFrame = () => pose.current.f;
+  const clayHead = CLAY_HEADS[(skin.shape ?? 'classic') as ShapeId | 'classic'];
+  const wingSize = evo === null ? 1 : Math.max(0, Math.min(1, (st - 1.5) / 1.5)) * 0.45 + (st >= 2 ? 0.55 : 0);
+  const headTopY = face === 'dragon' ? 0.62 : face === 'phoenix' ? 0.72 : face === 'mech' ? 0.58 : face === 'cute' ? 0.5 : 0.36 + headTop(skin.shape as ShapeId);
+  const segGeo = blockGeo(look, def.seg);
   return (
     <group>
-      {tube && body3d ? (
-        <mesh ref={tubeMesh} geometry={body3d.geometry} material={mats.body} castShadow receiveShadow frustumCulled={false} />
-      ) : (
-        <>
-          <instancedMesh ref={body} args={[SEG_GEO[def.seg as Exclude<Seg, 'tube'>], mats.body, MAX]} castShadow receiveShadow frustumCulled={false} />
-          {/* a thin dark outline and a soft contact shadow, so the snake pops off the board */}
-          {!def.opacity && <instancedMesh ref={hull} args={[SEG_GEO[def.seg as Exclude<Seg, 'tube'>], hullMat, MAX]} frustumCulled={false} />}
-          {def.seg === 'box' && !def.opacity && <instancedMesh ref={joints} args={[JOINT_GEO, mats.body, MAX]} receiveShadow frustumCulled={false} />}
-          <instancedMesh ref={blobs} args={[BLOB_GEO, getBlobMat(), MAX]} frustumCulled={false} renderOrder={1} />
-        </>
+      <instancedMesh ref={body} args={[segGeo, mats.body, MAX]} castShadow receiveShadow frustumCulled={false} />
+      {(def.seg === 'box' || mech) && !def.opacity && <instancedMesh ref={joints} args={[jointGeo(look), jointMat ?? mats.body, MAX]} receiveShadow frustumCulled={false} />}
+      {mech && <instancedMesh ref={rings} args={[RING_GEO(), glowMat(look.iris, 2.2), MAX]} frustumCulled={false} />}
+      {mech && <instancedMesh ref={screws} args={[geo(`mech-screws-${bw}`, () => blockScrews(bw, bh, bl)), matteMat('#24272a', 0.35, 0.8), MAX]} frustumCulled={false} />}
+      <instancedMesh ref={blobs} args={[BLOB_GEO, getBlobMat(), MAX]} frustumCulled={false} renderOrder={1} />
+      {def.attach && !mech && <instancedMesh ref={att} args={[def.attach === 'armour' ? PLATE_GEO() : getAttach(def.attach), accentMat, MAX]} castShadow frustumCulled={false} />}
+      {look.tail !== 'none' && (
+        <group ref={tailTip}>
+          {look.tail === 'spike' && tailMat && <mesh geometry={SPIKE_GEO()} material={tailMat} castShadow />}
+          {look.tail === 'round' && tailMat && <mesh geometry={NUB_GEO()} material={tailMat} castShadow />}
+          {look.tail === 'mech' && tailMat && (
+            <>
+              <mesh geometry={MECH_TIP_GEO()} material={tailMat} castShadow />
+              <mesh geometry={MECH_TIP_GLOW()} material={glowMat(look.iris, 2.4)} />
+            </>
+          )}
+          {look.tail === 'flame' && <FlameTail frame={getFrame} low={low} />}
+        </group>
       )}
-      {def.attach && <instancedMesh ref={att} args={[getAttach(def.attach), accentMat, MAX]} castShadow frustumCulled={false} />}
       <group ref={head}>
-        {clay ? <ClayHead skin={skin} material={mats.head} frame={getFrame} variant={clay} blocky={!tube} outline={def.opacity ? undefined : hullMat} /> : <ShapedHead skin={skin} mats={mats} accent={accentMat} pose={pose} />}
+        {face === 'dragon' && <DragonHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} horns={evo === null ? 1 : st >= 2.5 ? 1 : 0.6} fierce={evo === null ? 1 : Math.min(1, st - 1)} />}
+        {face === 'cute' && <CuteHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} nubs={evo !== null && st >= 0.6 ? Math.min(1, st) : 0} brows={evo !== null && st >= 0.9} />}
+        {face === 'phoenix' && <PhoenixHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
+        {face === 'mech' && <MechHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
+        {face === 'keep' && (clayHead ? <ClayHead skin={skin} material={mats.head} frame={getFrame} variant={clayHead} blocky /> : <ShapedHead skin={skin} mats={mats} accent={accentMat} pose={pose} />)}
         {hat && (
-          <group position={[0, 0.36 + headTop(skin.shape as ShapeId), 0.02]}>
+          <group position={[0, headTopY, 0.02]}>
             <HatModel hat={hat} />
           </group>
         )}
         {def.extras?.includes('moons') && <Moons pose={pose} color={skin.accent} />}
         {def.extras?.includes('scarf') && <Scarf pose={pose} color={skin.accent} />}
-        {def.extras?.includes('embers') && <Breath pose={pose} color={skin.shape === 'unicorn' ? '#f0abfc' : '#fb923c'} />}
+        {def.extras?.includes('embers') && face !== 'dragon' && face !== 'phoenix' && <Breath pose={pose} color={skin.shape === 'unicorn' ? '#f0abfc' : '#fb923c'} />}
         {def.extras?.includes('smoke') && <Smoke pose={pose} />}
       </group>
-      <group ref={neck}>{def.wings && (def.wings.kind === 'bat' ? <DragonWings pose={pose} calm={alwaysTrail} /> : <Wings pose={pose} kind={def.wings.kind} size={def.wings.size} color={skin.accent} color2={skin.body} />)}</group>
+      <group ref={neck}>
+        {def.wings && wingSize > 0.01 && (def.wings.kind === 'bat'
+          ? <BatWings pose={pose} calm={calm} low={low} size={wingSize} />
+          : def.wings.kind === 'feather'
+            ? <FeatherWings pose={pose} calm={calm} low={low} />
+            : <Wings pose={pose} kind={def.wings.kind} size={def.wings.size} color={skin.accent} color2={skin.body} />)}
+      </group>
+      {skin.shape === 'phoenix' && <EmberCloud pose={pose} />}
       {def.extras?.includes('sparks') && <Sparks pose={pose} color={skin.accent} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={alwaysTrail} />}
     </group>
@@ -490,6 +579,89 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
 }
 
 const headTop = (s: ShapeId): number => (s === 'train' ? 0.35 : s === 'mech' ? 0.05 : s === 'dragon' ? 0.05 : 0);
+
+/** The phoenix's tail: a fan of flame feathers that flickers. */
+function FlameTail({ frame, low }: { frame: () => SnakeFrame | null; low: boolean }) {
+  const g = useRef<THREE.Group>(null);
+  const geoA = useMemo(() => featherGeo(0.75, 0.24, ['#e0401c', '#f57a22', '#ffd04f']), []);
+  const geoB = useMemo(() => featherGeo(0.6, 0.2, ['#f06020', '#ffa534', '#fff0a0']), []);
+  const mat = useMemo(() => {
+    const m = clay({ vertexColors: true, emissive: '#ff7a1a', emissiveIntensity: 0.3, low });
+    m.side = THREE.DoubleSide;
+    return m;
+  }, [low]);
+  useEffect(() => () => mat.dispose(), [mat]);
+  useFrame((s) => {
+    const f = frame();
+    if (!g.current || f?.still) return;
+    const t = s.clock.elapsedTime;
+    g.current.children.forEach((c, i) => {
+      c.rotation.z = (i - 2) * 0.42 + Math.sin(t * 9 + i * 1.7) * 0.08;
+    });
+  });
+  return (
+    <group ref={g} position={[0, 0.05, 0.1]} rotation={[Math.PI / 2 - 0.25, 0, 0]}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh key={i} geometry={i % 2 ? geoB : geoA} material={mat} rotation={[0, 0, (i - 2) * 0.42]} />
+      ))}
+    </group>
+  );
+}
+
+/** Embers drifting up off the phoenix's back. */
+function EmberCloud({ pose }: { pose: React.RefObject<Pose> }) {
+  const N = 40;
+  const data = useMemo(() => {
+    const pos = new Float32Array(N * 3).fill(-99);
+    const col = new Float32Array(N * 3);
+    const life = new Float32Array(N);
+    const vel = new Float32Array(N * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return { pos, col, life, vel, g, acc: 0, next: 0 };
+  }, []);
+  const mat = useMemo(() => new THREE.PointsMaterial({ size: 0.3, map: emberFlake(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), []);
+  useEffect(() => () => {
+    data.g.dispose();
+    mat.dispose();
+  }, [data, mat]);
+  const ref = useRef<THREE.Points>(null);
+  const c = useMemo(() => new THREE.Color(), []);
+  useFrame((_, dt) => {
+    const P = pose.current;
+    const pts = ref.current;
+    if (!P?.f || !pts) return;
+    const off = !!P.f.still || !!P.f.low;
+    pts.visible = !off;
+    if (off || P.n < 2) return;
+    const D = data;
+    D.acc += dt * 26;
+    while (D.acc >= 1) {
+      D.acc -= 1;
+      const i = D.next;
+      D.next = (D.next + 1) % N;
+      const k = 1 + Math.floor(Math.random() * (P.n - 1));
+      D.pos.set([(P.x[k] as number) + (Math.random() - 0.5) * 0.9, (P.y[k] as number) + 0.2 + Math.random() * 0.3, (P.z[k] as number) + (Math.random() - 0.5) * 0.9], i * 3);
+      D.vel.set([(Math.random() - 0.5) * 0.3, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3], i * 3);
+      D.life[i] = 1;
+      c.setHSL(0.05 + Math.random() * 0.06, 1, 0.5);
+      D.col.set([c.r, c.g, c.b], i * 3);
+    }
+    for (let i = 0; i < N; i++) {
+      const l = D.life[i] as number;
+      if (l <= 0) continue;
+      D.life[i] = l - dt * 0.8;
+      for (let k = 0; k < 3; k++) D.pos[i * 3 + k] = (D.pos[i * 3 + k] as number) + (D.vel[i * 3 + k] as number) * dt;
+      D.pos[i * 3] = (D.pos[i * 3] as number) + Math.sin(P.t * 3 + i) * dt * 0.2;
+      for (let k = 0; k < 3; k++) D.col[i * 3 + k] = (D.col[i * 3 + k] as number) * (1 - dt * 1.1);
+      if ((D.life[i] as number) <= 0) D.pos[i * 3 + 1] = -99;
+    }
+    (D.g.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (D.g.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+  });
+  return <points ref={ref} geometry={data.g} material={mat} frustumCulled={false} />;
+}
 
 // ------------------------------------------------------------------ heads
 

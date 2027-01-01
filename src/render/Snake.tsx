@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { HatItem, SkinItem, TrailItem } from '../shared/catalog.ts';
+import type { SkinItem, TrailItem } from '../shared/catalog.ts';
 import type { Dir, Vec } from '../game/types.ts';
 import { patternTexture, spriteTexture } from './textures.ts';
-import { ShapedSnake } from './Shapes.tsx';
+import { ShapedSnake, type ShapedProps } from './Shapes.tsx';
 
 export interface SnakeFrame {
   segments: Vec[];
@@ -119,7 +119,11 @@ export function gulp(f: SnakeFrame, i: number): number {
   return Math.exp(-(d * d) / 2) * 0.28;
 }
 
-export function SnakeBody(props: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
+/**
+ * The player's snake. `stage` (0..3) shows an evolution stage instead of the finished skin: hatchling snake,
+ * horned snake, winged drake, full dragon (see models/Evolution.tsx).
+ */
+export function SnakeBody(props: ShapedProps) {
   return <ShapedSnake {...props} />;
 }
 

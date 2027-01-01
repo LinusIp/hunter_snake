@@ -1,0 +1,44 @@
+// Renders the model lab views and puts each one next to its concept art.
+// Usage: node scripts/models.mjs [outdir] [name=query ...]   (needs `npm run dev` on :5173)
+// With no views given it renders the standard set into docs/screenshots/models.
+import { chromium } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const [out = 'docs/screenshots/models', ...args] = process.argv.slice(2);
+const BASE = process.env.LAB ?? 'http://localhost:5173/src/render/models/lab.html';
+const STANDARD = [
+  ['dragon-side', 'm=dragon&view=side&n=14', '01-dragon-sheet'],
+  ['dragon-three', 'm=dragon&view=three&n=9', '01-dragon-sheet'],
+  ['dragon-front', 'm=dragon&view=front&n=5', '01-dragon-sheet'],
+  ['dragon-hunt', 'm=dragon&view=three&n=9&mouth=1&rage=1', '01-dragon-sheet'],
+  ['dragon-breath', 'm=dragon&view=three&n=9&eat=1', '01-dragon-sheet'],
+  ['lime-three', 'm=lime&view=three&n=7', '02-overall-style'],
+  ['phoenix-three', 'm=phoenix&view=three&n=12', '03-phoenix'],
+  ['phoenix-front', 'm=phoenix&view=front&n=5', '03-phoenix'],
+  ['mech-three', 'm=mech&view=three&n=12', '04-mech-serpent'],
+  ['mech-faces', 'm=mech&view=front&n=4&eat=1', '04-mech-serpent'],
+  ['people', 'm=people', '07-villagers-knights'],
+  ['people-flee', 'm=people&act=flee', '07-villagers-knights'],
+  ['apple', 'm=apple', '02-overall-style'],
+  ['evolution', 'm=evo', '01-dragon-sheet'],
+];
+const views = args.length ? args.map((a) => { const [n, qs, c] = a.split('|'); return [n, qs, c]; }) : STANDARD;
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1024, height: 1024 }, deviceScaleFactor: 1 });
+const logs = [];
+page.on('console', (m) => m.type() === 'error' && logs.push(m.text()));
+page.on('pageerror', (e) => logs.push(e.message));
+for (const [name, qs, concept] of views) {
+  await page.goto(`${BASE}?${qs}`);
+  await page.waitForTimeout(Number(process.env.WAIT ?? 3500));
+  const shot = `${out}/${name}.png`;
+  await page.screenshot({ path: shot });
+  if (concept && !process.env.NOPAIR) {
+    execFileSync('python3', ['-I', 'scripts/pair.py', `docs/concepts/${concept}.webp`, shot, `${out}/${name}-vs-concept.webp`]);
+  }
+  console.log('ok', name);
+}
+if (logs.length) console.log(logs.slice(0, 20).join('\n'));
+await browser.close();
