@@ -570,6 +570,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       <group ref={head}>
         {face === 'dragon' && <DragonHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} horns={EP ? EP.horns : 1} fierce={EP ? EP.fierce : 1} goldHorns={EP?.goldHorns} smoke={EP?.smoke} />}
         {face === 'cute' && <CuteHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} nubs={EP ? EP.nubs : 0} brows={!!EP?.brows} />}
+        {face === 'cute' && skin.shape && <CuteExtras shape={skin.shape} mat={mats.head} pose={pose} />}
         {EP?.eggTooth && <mesh geometry={EGG_TOOTH()} material={gloss('#fffaf0')} position={[0, 0.2, -0.5]} />}
         {!!EP?.frill && <Frill color={look.band} rib={look.plate ?? '#c39a45'} frame={getFrame} />}
         {EP?.crown && <Crown />}
@@ -599,6 +600,60 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       {trail && <SnakeTrail trail={trail} source={tail} always={alwaysTrail} />}
     </group>
   );
+}
+
+/** What a shaped skin adds on top of the cute cube head: a unicorn's horn and mane, a bee's antennae, plush ears, a cactus flower. */
+function CuteExtras({ shape, mat, pose }: { shape: ShapeId; mat: THREE.Material; pose: React.RefObject<Pose> }) {
+  switch (shape) {
+    case 'unicorn':
+      return (
+        <group position={[0, 0.5, 0]}>
+          <mesh position={[0, 0.2, -0.22]} rotation={[-0.35, 0, 0]} castShadow>
+            <coneGeometry args={[0.09, 0.5, 16]} />
+            <meshStandardMaterial color="#fde68a" emissive="#f0abfc" emissiveIntensity={0.35} roughness={0.35} />
+          </mesh>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <mesh key={i} position={[0, 0.02 - i * 0.05, 0.02 + i * 0.13]} rotation={[0.9, 0, 0]} castShadow>
+              <capsuleGeometry args={[0.07, 0.2, 4, 10]} />
+              <meshStandardMaterial color={`hsl(${i * 60}, 80%, 70%)`} roughness={0.6} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case 'bee':
+      return (
+        <group position={[0, 0.12, 0]}>
+          <Antennae pose={pose} />
+        </group>
+      );
+    case 'plush':
+      return (
+        <>
+          {[1, -1].map((k) => (
+            <mesh key={k} position={[0.3 * k, 0.5, 0.08]} scale={[1, 0.8, 0.6]} material={mat} castShadow>
+              <sphereGeometry args={[0.17, 16, 12]} />
+            </mesh>
+          ))}
+        </>
+      );
+    case 'cactus':
+      return (
+        <group position={[0.18, 0.52, 0.05]}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <mesh key={i} position={[Math.cos(i * 1.26) * 0.1, 0, Math.sin(i * 1.26) * 0.1]} scale={[1, 0.45, 1]}>
+              <sphereGeometry args={[0.09, 10, 8]} />
+              <meshStandardMaterial color="#f472b6" roughness={0.6} />
+            </mesh>
+          ))}
+          <mesh>
+            <sphereGeometry args={[0.065, 10, 8]} />
+            <meshStandardMaterial color="#fde047" roughness={0.5} />
+          </mesh>
+        </group>
+      );
+    default:
+      return null;
+  }
 }
 
 const headTop = (s: ShapeId): number => (s === 'train' ? 0.35 : s === 'mech' ? 0.05 : s === 'dragon' ? 0.05 : 0);
