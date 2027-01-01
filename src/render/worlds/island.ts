@@ -143,9 +143,9 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
     const cx = -(GRID + st.reach * 0.55 + 1.2);
     const cz = -(GRID + 1.0);
     // a river winds down the left side from a pond at the back and leaves over the front edge; otherwise a round lake
-    const riverX = (z: number) => -(GRID + 2.6) + Math.sin(z * 0.33 + 1) * 0.7;
+    const riverX = (z: number) => -(GRID + 2.2) + Math.sin(z * 0.3 + 1) * 0.45;
     const lc = st.lake.river
-      ? cells.filter((c) => c.d >= 2 && c.x < -GRID && (Math.abs(c.x - riverX(c.z)) <= 0.6 || Math.hypot(c.x - cx, c.z - cz) < 1.6))
+      ? cells.filter((c) => c.d >= 2 && c.x < -GRID && (Math.abs(c.x - riverX(c.z)) <= 0.6 || Math.hypot(c.x + GRID + 3, c.z - (GRID + 1)) < 1.6))
       : cells.filter((c) => c.d >= 2 && Math.hypot(c.x - cx, c.z - cz) < 2.4);
     for (const c of lc) {
       c.water = true;
@@ -157,9 +157,9 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
     let best = -1;
     for (const c of lc) {
       const dx = st.lake.river ? 0 : Math.abs(c.x) >= Math.abs(c.z) ? Math.sign(c.x) : 0;
-      const dz = st.lake.river ? 1 : dx === 0 ? Math.sign(c.z) : 0;
+      const dz = st.lake.river ? -1 : dx === 0 ? Math.sign(c.z) : 0;
       if (!map.has(key(c.x + dx, c.z + dz))) {
-        const score = st.lake.river ? c.z : Math.abs(c.x) + Math.abs(c.z);
+        const score = st.lake.river ? -c.z : Math.abs(c.x) + Math.abs(c.z);
         if (score > best) {
           best = score;
           lip = { x: c.x, z: c.z, dx, dz };
