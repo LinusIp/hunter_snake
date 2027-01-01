@@ -6,7 +6,8 @@ import type { LevelDef } from '../game/types.ts';
 import { Counter, Logo, SkinSwatch } from './common.tsx';
 import { GameIcon, type IconName } from './icons.tsx';
 import { EGG_TOTAL } from '../story/logic.ts';
-import { TodayCard } from './Today.tsx';
+import { NextUpCard, TodayCard } from './Today.tsx';
+import type { Goal } from '../shared/next-up.ts';
 import { Play, Settings, UserRound } from 'lucide-react';
 
 /** The title card: the logo over the living world, and one thing to do. */
@@ -38,8 +39,8 @@ export function TitleScreen({ onStart }: { onStart: () => void }) {
 type Dest = 'market' | 'board' | 'trophies' | 'daily' | 'levels' | 'profile' | 'nest';
 
 /** The main menu: the snake is the hero in the middle of the scene, the controls sit beside it. */
-export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContinue }: {
-  skin: SkinItem; continueLevel: LevelDef | null; dailyReady: boolean; eggs: number; onGo: (d: Dest) => void; onContinue: (id: number) => void;
+export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContinue, onGoal }: {
+  skin: SkinItem; continueLevel: LevelDef | null; dailyReady: boolean; eggs: number; onGo: (d: Dest) => void; onContinue: (id: number) => void; onGoal: (g: Goal) => void;
 }) {
   const { progress, account } = useApp();
   const name = account.status === 'signed-in' || account.status === 'guest' ? account.name ?? 'Guest' : account.status === 'connecting' ? 'Connecting…' : 'Playing offline';
@@ -61,11 +62,12 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
         </div>
       </div>
 
+      <div className="absolute top-20 right-6 hidden lg:block"><NextUpCard onGoal={onGoal} /></div>
       <div className="float-in flex grow flex-col justify-between sm:w-[440px] sm:justify-center sm:gap-8 lg:ml-[4vw]">
         <Logo className="mt-4 text-center text-[clamp(50px,15vw,64px)] sm:mt-0 sm:text-left sm:text-[76px]" />
         <div className="stagger flex flex-col gap-3">
-          <TodayCard onOpen={() => onGo('daily')} onChallenge={onContinue} />
-          <button className="chip on-scene lift flex h-12 items-center gap-2.5 self-center rounded-full pr-4 pl-2 sm:self-start" onClick={() => onGo('market')} aria-label={`Skin: ${skin.name}. Change skin`}>
+          <TodayCard onOpen={() => onGo('daily')} onChallenge={onContinue} onGoal={onGoal} />
+          <button className="chip on-scene lift hidden h-12 items-center gap-2.5 self-start rounded-full pr-4 pl-2 sm:flex" onClick={() => onGo('market')} aria-label={`Skin: ${skin.name}. Change skin`}>
             <span className="well grid h-9 place-items-center rounded-full px-2"><SkinSwatch skin={skin} size={24} /></span>
             <span className="display">{skin.name}</span>
             <span className="text-sm font-bold text-ink-3">Change</span>
