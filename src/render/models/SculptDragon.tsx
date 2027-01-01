@@ -8,6 +8,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
+import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
+import { crest, earFans, featherClay, featherWing, tailPlume, wingArm } from './plumage.ts';
+import { frostTexture, iceCrest, iceHorn, iceMat, icePlate, iceSpike } from './crystals.ts';
 import type { Dir, Vec } from '../../game/types.ts';
 import { damp, shared } from './clay.ts';
 import { softDot } from './sprites.ts';
@@ -67,12 +70,14 @@ interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** width and height */ 
 export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const M = useMemo(() => {
     const clay = sculptClay(spec.clay, { low });
-    const chain = sculptClay(spec.clay, { low, bend: true });
+    const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
     const tex = eyeTexture(spec.eye);
-    const web = sculptClay(spec.web, { low, roughness: 0.7 });
+    const web = sculptClay(spec.web, { low, roughness: spec.ice ? 0.35 : 0.7, map: spec.ice ? frostTexture() : undefined });
     web.side = THREE.DoubleSide;
     return {
+      feather: featherClay(spec.feathers ?? ['#fff', '#fff', '#fff'], spec.particles === 'embers' ? 0.2 : 0.08, low),
+      arm: featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low),
       clay, chain, lid, web,
       horn: sculptClay(spec.horn, { low, roughness: 0.42 }),
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
@@ -100,6 +105,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   const lids = useRef<THREE.Group[]>([]);
   const wings = useRef<THREE.Group>(null);
   const sides = useRef<THREE.Group[]>([]);
+  const cloud = useRef<CloudPose>({ x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX), n: 0, t: 0, f: null });
   const R = useRef(newReaction());
   const S = useRef({ yaw: 0, lean: 0, flap: 0, amp: 0.2, f: null as SnakeFrame | null, first: true });
   const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, l: 1, bx: 0, by: 0 })), []);
@@ -121,6 +127,16 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     if (spine) count = layOnSpine(spine, links, tmp, anim ? t : 0);
     else count = layOnPath(f, links, tmp, anim ? t : 0, st, dt, hit, gulp);
 
+    const C = cloud.current;
+    C.n = count;
+    C.t = t;
+    C.f = f;
+    for (let i = 0; i < count; i++) {
+      C.x[i] = links[i]!.p.x;
+      C.y[i] = links[i]!.p.y;
+      C.z[i] = links[i]!.p.z;
+    }
+
     // ---- blocks, plates, spike
     const B = blocks.current;
     const A = plates.current;
@@ -140,7 +156,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s.set(k.w, k.w, Math.min(k.w, k.l))));
     }
     for (const m of [B, A]) {
-      m.count = count;
+      m.count = m === A && spec.feathers ? 0 : count;
       m.instanceMatrix.needsUpdate = true;
       m.visible = visible;
     }
@@ -163,7 +179,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         tmp.v.set(0, 0, 0.5 * k.l).applyQuaternion(k.q);
         spike.current.position.copy(k.p).add(tmp.v);
         spike.current.quaternion.copy(k.q);
-        spike.current.scale.setScalar(Math.max(0.27, k.w * 1.5));
+        spike.current.scale.setScalar(spec.feathers ? 0.85 : Math.max(0.27, k.w * 1.5));
       }
     }
 
@@ -179,7 +195,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         h.position.set((tmp.px[0] as number) + Math.sin(t * 70) * 0.08 * hit, 0.27 + (anim ? Math.sin(t * 7) * 0.02 : 0) - (f.alive ? 0 : 0.15), tmp.pz[0] as number);
         h.rotation.set(-r.open * 0.12, st.yaw + hit * Math.sin(t * 50) * 0.12, st.lean, 'YXZ');
       }
-      h.scale.set(1 + bite * 0.1, 1 - bite * 0.1, 1 + bite * 0.06);
+      const big = (spine && spec.feathers ? 1.22 : 1);
+      h.scale.set(big * (1 + bite * 0.1), big * (1 - bite * 0.1), big * (1 + bite * 0.06));
       h.visible = visible;
       const inf = skull.current?.morphTargetInfluences;
       if (inf) {
@@ -207,7 +224,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       const beat = Math.sin(st.flap) * st.amp;
       sides.current.forEach((g) => {
         if (!g) return;
-        g.rotation.set(busy ? 0.35 : 0, busy ? -0.55 - Math.cos(st.flap) * st.amp * 0.4 : spine ? -0.86 : -1.02, (busy ? -0.2 : spine ? -0.24 : 0.36) + beat - hit * 0.4, 'YXZ');
+        g.rotation.set(busy ? 0.35 : 0, busy ? -0.55 - Math.cos(st.flap) * st.amp * 0.4 : spec.feathers ? -0.5 : spine ? -0.86 : -1.02, (busy ? -0.2 : spine ? -0.24 : 0.36) + beat - hit * 0.4, 'YXZ');
       });
     }
   });
@@ -216,15 +233,15 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   return (
     <group>
       <instancedMesh ref={blocks} args={[blockGeo, M.chain, MAX]} castShadow receiveShadow frustumCulled={false} />
-      <instancedMesh ref={plates} args={[parts.body.plate, M.plate, MAX]} castShadow receiveShadow frustumCulled={false} />
+      <instancedMesh ref={plates} visible={!spec.feathers} args={[spec.ice ? icePlate() : parts.body.plate, spec.ice ? iceMat() : M.plate, MAX]} castShadow receiveShadow frustumCulled={false} />
       <instancedMesh ref={contact} args={[CONTACT, contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
       {trail && <SnakeTrail trail={trail} source={tail} always={calm} />}
-      <mesh ref={spike} geometry={parts.body.spike} material={M.plate} castShadow receiveShadow />
+      <mesh ref={spike} geometry={spec.feathers ? tailPlume() : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow />
       <group ref={headRef}>
         <mesh ref={(m) => { skull.current = m; m?.updateMorphTargets(); }} geometry={parts.head.head} material={M.clay} castShadow receiveShadow />
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
-            {parts.head.horn && <mesh geometry={parts.head.horn} material={M.horn} castShadow receiveShadow />}
+            {parts.head.horn && (!spec.feathers || spec.horned) && <mesh geometry={spec.ice ? iceHorn() : parts.head.horn} material={spec.ice ? iceMat() : M.horn} position={spec.horned ? [0.02, -0.02, -0.06] : [0, 0, 0]} rotation={spec.horned ? [-0.32, 0, -0.06] : [0, 0, 0]} scale={spec.horned ? 1.2 : 1} castShadow receiveShadow />}
             <mesh geometry={eyeBall()} material={M.eye} position={E.p} scale={E.r} rotation={[0, E.yaw, 0]} receiveShadow />
             <group position={E.p} scale={[E.r[0] * 1.05, E.r[1] * 1.05, E.r[2] * 1.05]}>
               <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[1.25, 0, 0]}>
@@ -233,15 +250,23 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
             </group>
           </group>
         ))}
-        {!low && <Burst frame={() => S.current.f} at={[0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
+        {spec.feathers && (
+          <>
+            <mesh geometry={crest(!!spec.horned)} material={M.feather} castShadow />
+            <mesh geometry={earFans()} material={M.feather} castShadow />
+          </>
+        )}
+        {spec.ice && <mesh geometry={iceCrest()} material={iceMat()} castShadow />}
+        {!low && <Burst frame={() => S.current.f} at={spec.feathers ? [0, -0.26, -0.8] : [0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
         {children}
       </group>
+      {spec.particles && !low && <FloatCloud pose={cloud} kind={spec.particles} />}
       <group ref={wings}>
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
-            <group position={[0.42, 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={0.94}>
-              <mesh geometry={parts.wing.bones} material={M.bone} castShadow receiveShadow />
-              <mesh geometry={parts.wing.membrane} material={M.web} castShadow receiveShadow />
+            <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={0.94}>
+              <mesh geometry={spec.feathers ? wingArm() : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} castShadow receiveShadow />
+              <mesh geometry={spec.feathers ? featherWing() : parts.wing.membrane} material={spec.feathers ? M.feather : M.web} castShadow receiveShadow />
             </group>
           </group>
         ))}
@@ -251,6 +276,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
 }
 const CONTACT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const contactMat = () => shared('dragon-contact', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#1a0e06', opacity: 0.45 }));
+const UP = new THREE.Vector3(0, 1, 0);
 const INV = new THREE.Quaternion();
 /** How much each block leans into its neighbours, so a turning body closes up into wedges instead of gapping. */
 function bendBlocks(links: Link[], n: number, T: Tmp): void {
@@ -282,6 +308,8 @@ function layOnSpine(S: Spine, links: Link[], T: Tmp, t: number): number {
     const u = (s + w / 2) / total;
     S.curve.getPointAt(u, k.p);
     S.curve.getTangentAt(u, T.z).normalize(); // away from the head = the block's +z
+    // where the body lies down, it settles onto its belly
+    back.lerp(UP, 0.75 * Math.max(0, 1 - Math.abs(T.z.y) * 1.4));
     T.x.crossVectors(back, T.z).normalize();
     back.crossVectors(T.z, T.x).normalize();
     k.q.setFromRotationMatrix(T.m.makeBasis(T.x, back, T.z));

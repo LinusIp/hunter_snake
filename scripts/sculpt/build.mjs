@@ -3,6 +3,7 @@ import { mesh } from './sdf.mjs';
 import { writeGlb } from './write.mjs';
 import * as C from './crimson-head.mjs';
 import * as B from './body.mjs';
+import * as F from './phoenix-head.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -14,7 +15,7 @@ function jawed(m, H) {
   for (let i = 0; i < P.length; i += 3) m.morph2.set(H.browMove(P[i], P[i + 1], P[i + 2]), i);
   const a = 0.5;
   for (let i = 0; i < P.length; i += 3) {
-    const w = H.jaw(P[i + 1], P[i + 2]);
+    const w = H.jaw(P[i + 1], P[i + 2], P[i]);
     if (!w) continue;
     const y = P[i + 1] - H.HINGE[0];
     const z = P[i + 2] - H.HINGE[1];
@@ -36,6 +37,10 @@ PARTS.body = () => writeGlb(`${OUT}/body.glb`, {
 PARTS['bat-wing'] = () => writeGlb(`${OUT}/bat-wing.glb`, {
   bones: { ...mesh(B.bones, { ...B.WING_BOX, cell: 0.016, paint: B.bonePaint }), keep: 0.25, error: 0.002 },
   membrane: mesh(B.membrane, { ...B.WING_BOX, cell: 0.016 }),
+});
+PARTS['phoenix-head'] = () => writeGlb(`${OUT}/phoenix-head.glb`, {
+  head: { ...jawed(mesh(F.head, { ...F.BOX, cell: CELL, paint: F.paint }), F), keep: 0.28, error: 0.0012 },
+  horn: mesh(C.horn, { ...C.HORN_BOX, cell: CELL, paint: C.hornPaint }),
 });
 const want = process.argv.slice(2);
 await Promise.all(Object.entries(PARTS).filter(([k]) => !want.length || want.includes(k)).map(([, f]) => f()));

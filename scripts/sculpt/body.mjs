@@ -62,7 +62,7 @@ export const bonePaint = (x, y, z) => {
   const out = ss(0.5, 0.95, Math.hypot(x - K[0], y - K[1]));
   const lead = chain(x, y, z, S[1]) < 0.03 ? ss(0.1, 0.25, Math.hypot(x - K[0], y - K[1])) : 0;
   const shoulder = ss(0.45, 0.1, Math.hypot(x, y)) * 0.6;
-  return [Math.max(out, lead, shoulder) * ss(0.1, 0.15, claw), ball(x, y, z) > 0 && ball(x, y, z) < 0.02 ? 0.25 : 0, 0];
+  return [Math.max(out, lead, shoulder) * ss(0.1, 0.15, claw), ball(x, y, z) > 0 && ball(x, y, z) < 0.02 ? 0.25 : 0, ss(0.012, 0, ball(x, y, z))];
 };
 /** the web: the fan between neighbouring struts, its free edge scalloped towards the knuckle */
 const inFan = (x, y) => {
