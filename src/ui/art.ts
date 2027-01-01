@@ -23,4 +23,5 @@ export const ART = {
   logo: url('logo'),
   splash: url('splash') ? { landscape: url('splash')!, portrait: url('splash-portrait') ?? url('splash')! } : undefined,
   pedestal: url('shop-pedestal'),
+  shopRoom: url('shop-room'),
 };

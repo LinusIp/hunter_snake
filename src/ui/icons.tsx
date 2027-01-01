@@ -60,8 +60,8 @@ function draw(name: IconName, u: string): { defs: [string, Paint][]; body: React
           <>
             <Part d="M24 5a19 19 0 1 0 0.01 0Z" paint={P.gold!} id={g('a')} depth={3.2} />
             <circle cx="24" cy="24" r="12.5" fill="none" stroke="#b86e08" strokeWidth="2" opacity="0.55" />
-            <rect x="18.5" y="18.5" width="11" height="11" rx="3" fill="#c98210" />
-            <rect x="18.5" y="17.5" width="11" height="11" rx="3" fill="#ffd867" />
+            <path d="M15.5 30.5V20.5L19.8 24.5L24 17L28.2 24.5L32.5 20.5V30.5Z" fill="#b86e08" strokeLinejoin="round" stroke="#b86e08" strokeWidth="1.6" transform="translate(0 1.4)" />
+            <path d="M15.5 30.5V20.5L19.8 24.5L24 17L28.2 24.5L32.5 20.5V30.5Z" fill="#ffe285" strokeLinejoin="round" stroke="#d8900f" strokeWidth="1.6" />
             <path d="M12 15a14 14 0 0 1 9-6" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.7" />
           </>
         ),

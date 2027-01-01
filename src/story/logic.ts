@@ -13,15 +13,18 @@ import { levelLines, type LevelLines } from './lines.ts';
 
 const stars = (p: Progress, levelId: number): number => p.levels[String(levelId)]?.stars ?? 0;
 
-export const eggFound = (p: Progress, e: EggDef): boolean => stars(p, e.levelId) >= e.stars;
+/** Rescued in its level, or brought home with egg shards. */
+export const eggFound = (p: Progress, e: EggDef): boolean => stars(p, e.levelId) >= e.stars || p.habit.nest.found.includes(e.id);
 export const eggsFound = (p: Progress): EggDef[] => EGGS.filter((e) => eggFound(p, e));
 export const eggCount = (p: Progress): number => eggsFound(p).length;
 export const EGG_TOTAL = EGGS.length;
 export const eggsOfWorld = (world: number): EggDef[] => EGGS.filter((e) => e.world === world);
 export const eggsOnLevel = (levelId: number): EggDef[] => EGGS.filter((e) => e.levelId === levelId);
 
-/** A world's hatchling hatches once all three of its eggs are home. */
-export const hatched = (p: Progress, world: number): boolean => eggsOfWorld(world).every((e) => eggFound(p, e));
+/** All three of a world's eggs are home, so the clutch can go in the nest (shared/nest.ts). */
+export const clutchHome = (p: Progress, world: number): boolean => eggsOfWorld(world).every((e) => eggFound(p, e));
+/** The world's hatchling is out. */
+export const hatched = (p: Progress, world: number): boolean => p.habit.nest.hatched.includes(world);
 export const hatchlings = (p: Progress): Hatchling[] => HATCHLINGS.filter((h) => hatched(p, h.world));
 
 /** Evolution stage, 0..6, from bosses beaten. */
@@ -65,8 +68,8 @@ export function worldCardBefore(p: Progress, levelId: number): WorldCard | null 
 export const introPending = (p: Progress): boolean => !seen(p, 'intro');
 
 /**
- * Cutscenes to play after a level result has been applied, in order: evolution, then hatching (as a short scene),
- * then the ending. `before` is the progress before the run.
+ * Cutscenes to play after a level result has been applied, in order: evolution, then the ending. (Hatching happens in
+ * the nest, which plays hatchCutscene itself.) `before` is the progress before the run.
  */
 export function cutscenesAfter(before: Progress, after: Progress): Cutscene[] {
   const out: Cutscene[] = [];
@@ -75,9 +78,6 @@ export function cutscenesAfter(before: Progress, after: Progress): Cutscene[] {
   for (let s = s0 + 1; s <= s1; s++) {
     if (s === 6) continue; // the Guardian form is revealed by the ending
     if (!seen(after, `evolve:${s}`)) out.push(evolutionCutscene(s));
-  }
-  for (const h of HATCHLINGS) {
-    if (!hatched(before, h.world) && hatched(after, h.world) && !seen(after, `hatch:${h.world}`)) out.push(hatchCutscene(h));
   }
   if (stars(after, 110) > 0 && !seen(after, 'ending')) out.push(endingFor(after));
   return out;

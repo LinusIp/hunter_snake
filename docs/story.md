@@ -106,8 +106,11 @@ set level, which makes recovery part of the save and keeps it honest on the serv
 | Egg C, "the golden egg" | Level 8 of the world | Clear it with **3 stars** |
 
 The HUD and level select show an **egg counter** (🥚 12/33). The **Egg Gallery**, the Nest, reached from the menu,
-shows the 33 sockets grouped by world. A world's three eggs **hatch** into that world's baby dragon once all
-three are home:
+shows the 33 sockets grouped by world. Once a world's three eggs are all home, the clutch goes **in the nest** to
+warm. It takes four hours, or three level clears, or a mix of both; only one clutch warms at a time (rules:
+`docs/retention.md`). Saffra says: "Snug in the nest. Keep them warm, little one: play a little, rest a little,
+and they'll hatch." When it's warm, the player **hatches** it in the Nest. That plays a short scene, and out comes
+the world's baby dragon, who can then follow Ember as a companion (looks only):
 
 | World | Hatchling | Look |
 | --- | --- | --- |
@@ -123,7 +126,7 @@ three are home:
 | 10 | **Tick** | bronze, with a tail like a spring |
 | 11 | **Luna** | silver, with a crescent mark |
 
-Hatched allies appear in the gallery and in the ending. Each one also unlocks a **cosmetic**, proposed as a
+Hatched allies appear in the gallery, can follow the snake, and appear in the ending. Each one also unlocks a **cosmetic**, proposed as a
 "buddy" that rides on the snake's back or a matching trail, in the catalog under `unlock: { type: 'story', ... }`.
 That needs the catalog owner; until it lands, allies live in the gallery only.
 

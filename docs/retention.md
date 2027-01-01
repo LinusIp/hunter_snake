@@ -18,7 +18,7 @@ feels like a punishment.
 | Stage | What | State |
 |---|---|---|
 | 1 | Daily quests, forgiving streak with shields, daily challenge with its own leaderboard | Rules, server and tests done; screens with the UI agent |
-| 2 | "Next up" card; egg incubator and baby dragon companion (uses egg shards) | Planned |
+| 2 | "Next up" card; egg incubator and baby dragon companion (uses egg shards) | Rules, server, tests and a plain nest screen done; the card and the 3D companion to come |
 | 3 | Mastery: hidden challenge per level, badge per world | Planned |
 | 4 | Weekly event with its quest line and an earned skin; events rotate and return | Planned |
 | 5 | Opt-in daily reminder (Web Push), at most one a day | Planned |
@@ -41,9 +41,24 @@ be held.
 seed for everyone, story powers off. First clear 80 coins, each star 20 once a day. It has its own leaderboard and gives
 no campaign stars. The server takes only the day's own level, or the one that was on when the run began.
 
+## Stage 2: the rules
+
+**Incubator** (`src/shared/nest.ts`). When a world's three eggs are home, its clutch can go in the nest. It warms for
+four hours, or three level clears, or a mix: waiting and playing both work. One clutch at a time. A warm clutch waits
+as long as it takes; hatching it plays the story's little scene.
+
+**Companion.** A hatchling can follow the snake. Looks only: no perk, so the leaderboards stay fair.
+
+**Egg shards.** Five bring home a missing egg the player picks, from a world already reached. Once all 33 eggs are home,
+five shards are worth 300 coins. Nothing is random.
+
+**Next up** (`src/shared/next-up.ts`). `nextUp(progress, now)` gives the three goals closest to done: an egg, the next
+evolution, a quest, the nearest star, a skin. Playing the next level is always one of them.
+
 ## Data
 
 - `progress.habit`: time zone, day, quests, swap used, full days, shards, shields, challenge best.
 - Table `daily_scores(day, uid, score, time_ms, at)`, created on first use.
-- API: `POST /api/reroll {index}`, `GET /api/leaderboard?board=daily[&day=YYYY-MM-DD]`, and `habits` in the
+- `progress.habit.nest`: what is warming, who has hatched, eggs found with shards, the companion.
+- API: `POST /api/nest {do: warm|hatch|companion|shards, ...}`, `POST /api/reroll {index}`, `GET /api/leaderboard?board=daily[&day=YYYY-MM-DD]`, and `habits` in the
   `POST /api/result` reply (which quests just finished).

@@ -11,6 +11,8 @@ import {
 } from '../shared/progress.ts';
 import { challengeDay, challengeIdFor, challengeLevel, isChallenge } from '../game/challenge.ts';
 import { CHALLENGE_AFTER, migratedHabit, rerollQuest, rollDay, setTimeZone } from '../shared/habits.ts';
+import { NEST_ERRORS, nestAction, type NestAction } from '../shared/nest.ts';
+import { clutchHome } from '../story/logic.ts';
 import { dayKey } from '../shared/catalog.ts';
 import { checkName, checkRun, defaultName, readRun, serverStars } from '../shared/validate.ts';
 
@@ -138,6 +140,11 @@ export function capMigrated(input: unknown): Progress {
   }
   p.daily = local.daily;
   p.habit = migratedHabit(local.habit);
+  // hatchlings are for looks only, but they need their eggs
+  const nest = p.habit.nest;
+  nest.hatched = nest.hatched.filter((w) => clutchHome(p, w));
+  if (nest.warming && !clutchHome(p, nest.warming.world)) nest.warming = null;
+  if (!nest.hatched.includes(nest.companion)) nest.companion = 0;
   p.story = local.story;
   // achievements are re-earned from the capped progress (no coins for re-earning)
   const coins = p.coins;
@@ -282,6 +289,14 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
     case 'POST reroll': {
       // one free swap a day
       if (!rerollQuest(progress, Number(body.index), now)) return fail("You've already swapped a quest today.", 409);
+      await savePlayer(db, a.uid, progress, now);
+      return json({ progress });
+    }
+
+    case 'POST nest': {
+      // warm a clutch, hatch it, pick a companion, or trade shards for an egg
+      const r = nestAction(progress, body as unknown as NestAction, now);
+      if (!r.ok) return fail(NEST_ERRORS[r.error], 409);
       await savePlayer(db, a.uid, progress, now);
       return json({ progress });
     }

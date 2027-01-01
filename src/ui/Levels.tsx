@@ -184,7 +184,7 @@ export function PreLevel({ level, onPlay }: { level: LevelDef; onPlay: (id: numb
             </li>
           ))}
         </ol>
-        <div className="mt-4 hidden sm:block"><MiniMap level={level} skin={(ITEM_BY_ID.get(progress.equipped.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem} /></div>
+        <div className="mx-auto mt-4 hidden w-full max-w-[200px] sm:block [@media(max-height:760px)]:!hidden"><MiniMap level={level} skin={(ITEM_BY_ID.get(progress.equipped.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem} /></div>
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="In this level">
           {mechanicBadges(level).filter(([, t]) => t !== 'Power-ups').map(([Icon, label]) => (
             <li key={label} className="chip flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-bold"><Icon size={16} strokeWidth={2.5} className="shrink-0 text-wood" />{label}</li>

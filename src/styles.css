@@ -257,3 +257,71 @@ h1, h2, h3, .display, .btn, [role='tab'] { font-family: var(--font-display); fon
 .dark .tab-on { background: linear-gradient(180deg, #4b527f, #363c63); color: #fff; box-shadow: 0 3px 0 #11142a, 0 6px 10px -6px rgba(0, 0, 0, 0.5); }
 .dark .tab-off { color: #b9b4d6; }
 .dark .tab-off:hover { background: rgba(60, 66, 101, 0.6); }
+
+
+@layer components {
+/* ---- the gold title on a dark chip, on every screen (docs/concepts/09) */
+.title-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 0 16px 2px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #4a3224, #2b1b12);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 4px 0 #1a0f08, 0 10px 16px -8px rgba(0, 0, 0, 0.55);
+}
+.title-chip > span {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff6c2 0%, #ffd23f 48%, #f29a0c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #6b3a00);
+}
+@media (min-width: 640px) { .title-chip { min-height: 52px; padding: 0 20px 2px; } .title-chip > span { font-size: 30px; } }
+
+/* glass: the dark rounded panel of the shop and overlays on a lit backdrop */
+.glass {
+  background: linear-gradient(180deg, rgba(38, 30, 34, 0.78), rgba(22, 17, 22, 0.84));
+  border: 1px solid rgba(255, 236, 200, 0.12);
+  border-radius: 28px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+}
+@supports (backdrop-filter: blur(8px)) { .glass { backdrop-filter: blur(14px) saturate(1.1); background: linear-gradient(180deg, rgba(38, 30, 34, 0.62), rgba(22, 17, 22, 0.74)); } }
+.glass-btn {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #4d4146, #2c2327);
+  color: #fff6e1;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), 0 4px 0 #120c0e, 0 10px 16px -8px rgba(0, 0, 0, 0.6);
+  transition: transform var(--t-quick) var(--ease), box-shadow var(--t-quick) var(--ease);
+}
+.glass-btn:active { transform: translateY(3px); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.12), 0 1px 0 #120c0e; transition-duration: var(--t-press); }
+@media (hover: hover) and (pointer: fine) { .glass-btn:hover { transform: translateY(-2px); } }
+
+/* a shop card (docs/concepts/09): rarity frame, rarity-tinted body, a gold glow when chosen */
+.scard {
+  --r: #a3acb8;
+  --rd: #4b5360;
+  position: relative;
+  border-radius: 20px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--r) 46%, #241d22) 0%, color-mix(in srgb, var(--rd) 55%, #161116) 100%);
+  box-shadow: inset 0 0 0 2.5px var(--r), inset 0 4px 0 2.5px color-mix(in srgb, var(--r) 45%, #fff), 0 5px 0 #0d090b, 0 12px 18px -10px rgba(0, 0, 0, 0.7);
+  transition: transform var(--t-quick) var(--ease), box-shadow var(--t-quick) var(--ease);
+}
+.scard[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #ffd23f, inset 0 4px 0 3px #fff3b0, 0 0 0 2px #ffb300, 0 0 24px 4px rgba(255, 190, 40, 0.7), 0 5px 0 2px #0d090b; }
+.price-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 5px; border-radius: 99px; background: rgba(10, 7, 9, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); color: #fff; font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+.gold-pill-on { background: linear-gradient(180deg, #ffe285, #ffc43d 60%) !important; color: #3a2206 !important; box-shadow: 0 3px 0 #b86e08; }
+}
+@keyframes flicker { 0%, 100% { opacity: 1; transform: scale(1); } 30% { opacity: 0.86; transform: scale(0.97); } 60% { opacity: 0.95; transform: scale(1.02); } }
+.fire-glow { animation: flicker 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fire-glow { animation: none; } }
+.reduced-motion .fire-glow { animation: none; }
+

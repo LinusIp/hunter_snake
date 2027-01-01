@@ -3,7 +3,8 @@
 **Idea: everything on screen is a clay toy from the same box.** The 3D world is soft clay tiles floating in a sunny sky
 (`docs/concepts/02-overall-style.webp`). The interface is made of the same stuff: cream card, a wooden frame, and chunky
 clay blocks that are lit from above and press down into a lip. The shop is the one exception: a dark velvet stage inside the
-same wooden frame, where the item stands on a lit pedestal (`docs/concepts/08-shop-screen.webp`).
+fire-lit stone room behind a dark glass panel, where the item stands on a stone pedestal with a gold ring
+(`docs/concepts/09-shop-screen-v2.webp`, which replaced 08).
 ART.md covers the 3D side; this file covers the interface. `docs/ui-assets.md` lists the Tripo pictures that can replace
 the drawn icons.
 
@@ -36,8 +37,9 @@ the drawn icons.
 | `brick` | `#b8351f` | danger, hearts, bosses, the "new" dot |
 | `night` / `night-2` / `night-line` | `#1d2136` / `#2a2f4a` / `#3c4265` | the shop stage |
 
-Rarity paints: common `#d6bd8c`, rare `#4aa8e8`, epic `#e0609f`, legendary `#f7ad2b`, mythic `#e44d33`, exotic `#18a98f`.
-On the shop stage a rarity is the card's frame, its inner glow and the pedestal's ring of light.
+Rarity paints in the interface (`RARITY_UI` in common.tsx, from concept 09): common gray `#a3acb8`, rare blue `#3d9bf5`,
+epic purple `#a466f5`, legendary gold `#ffc43d`, mythic pink `#f45fa8`, exotic teal `#1fc4a6`. In the shop a rarity is
+the card's frame and the tint of its body; the chosen card gets a gold glow.
 
 ## Type
 - **Fredoka 700**: the logo, as chunky letters with a dark outline and an extruded lower edge, each tipped a little.
@@ -57,11 +59,14 @@ On the shop stage a rarity is the card's frame, its inner glow and the pedestal'
 | `.chip`, `.tile`, `.well`, `.scrim` | small raised pill, card on paper, inset area, dialog backdrop |
 | `.btn` + `.btn-primary` / `.btn-gold` / `.btn-blue` / `.btn-red` / `.btn-plain` | clay buttons; add `.btn-hero` for the one big action on a screen |
 | `.ribbon`, `.ribbon-green` | a title ribbon across the top edge of a dialog |
-| `.rcard` with `--r: <rarity colour>` | a rarity card on the shop stage; `aria-pressed='true'` lights it |
+| `.title-chip` / `TitleChip` | the gold title on a dark chip; every `Screen` uses it |
+| `.glass`, `.glass-btn` | the shop's dark glass panel and its round dark buttons |
+| `.scard` with `--r`, `--rd` | a shop card: rarity frame and tint; `aria-pressed='true'` gives the gold glow |
+| `.price-chip`, `.gold-pill-on` | a dark price pill with a coin; the active filter pill in gold |
 | `.badge-dot` | the red "something new" dot on a button |
 | `Screen` | a full screen: framed board, back button, title, optional `icon` and `dark` |
 | `GameIcon name=…` | clay icons: coin, star, heart, gem, key, lock, gift, trophy, crown, skull, medal, chest, egg, power-ups |
-| `Counter`, `Coin`, `Stars`, `WorldEmblem`, `Avatar` | top-bar counters, coin amounts, star rows, world medallions, player badges |
+| `Counter` (pass `onClick` to make it a button), `Coin`, `Stars`, `WorldEmblem`, `Avatar` | top-bar counters, coin amounts, star rows, world medallions, player badges |
 | `Burst`, `CountUp` | reward particles and a counting number (both still under reduced motion) |
 
 ## Motion

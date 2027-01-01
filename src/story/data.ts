@@ -277,6 +277,9 @@ export const ENDING: Cutscene = {
   ],
 };
 
+/** Saffra, when a world's three rescued eggs go in the nest to warm. */
+export const NEST_LINE: Line = { who: 'saffra', text: 'Snug in the nest. Keep them warm, little one: play a little, rest a little, and they\'ll hatch.' };
+
 /** Shown after the ending when the clutch isn't complete. */
 export const MISSING_EGGS_LINE: Line = { who: 'saffra', text: 'Some eggs are still out there. The golden ones hide where the best hunters win.' };
 
