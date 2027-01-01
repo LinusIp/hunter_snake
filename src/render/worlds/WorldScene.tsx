@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GRID, SIZE } from '../../game/types.ts';
 import type { Theme } from '../../game/themes.ts';
 import { Kit, rng, type Built } from './kit.ts';
-import { buildIsland, lakeGeometry, layoutIsland, type AnimSpec, type LandCell, type WorldCtx, type WorldStyle } from './island.ts';
+import { buildIsland, inFront, lakeGeometry, layoutIsland, type AnimSpec, type LandCell, type WorldCtx, type WorldStyle } from './island.ts';
 import { fallMaterial, kitMaterials, rayMaterial, waterMaterial, withClock, worldTime } from './materials.ts';
 import { moodKey, useWorldMood } from './mood.ts';
 import { styleFor } from './index.ts';
@@ -57,7 +57,7 @@ export function buildWorld(theme: Theme, style: WorldStyle, low: boolean, damage
     k, far, r, mood: { damage, restored }, ruin, restored, low, cells,
     take: (minD, maxD, o = {}) => {
       const size = o.size ?? 1;
-      const cand = cells.filter((c) => !c.used && !!o.water === c.water && !c.raised && c.d >= minD && c.d <= maxD && (!o.back || c.z < -GRID + 1) && fits(c, size, minD));
+      const cand = cells.filter((c) => !c.used && !!o.water === c.water && !c.raised && !inFront(c.x, c.z) && c.d >= minD && c.d <= maxD && (!o.back || c.z < -GRID + 1) && fits(c, size, minD));
       if (!cand.length) return o.back ? ctx.take(minD, maxD, { ...o, back: false }) : null;
       const c = cand[Math.floor(r() * cand.length)] as LandCell;
       for (let dz = 0; dz < size; dz++) for (let dx = 0; dx < size; dx++) (map.get(`${c.x + dx},${c.z + dz}`) as LandCell).used = true;
