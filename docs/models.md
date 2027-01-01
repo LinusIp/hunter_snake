@@ -13,6 +13,9 @@ alternating shades, packed along the path with no gaps, and a cube head with a f
 original look and it must stay that way: no underside band, no connectors, no pillow shapes. Check all of them at
 once with `lab.html?m=plain&from=0` (then 24, 48, 72, 96).
 
+**Hatchlings** (`Hatchling.tsx`): `<Hatchling world={1..11} still? hop? />`, the rescued baby dragons of `src/story/data.ts`. It stands
+on its origin, about one unit tall, facing -z. See them with `lab.html?m=hatch` (`&world=`, `&yaw=`, `&hop=1`).
+
 Compare any model with its concept:
 
 - Procedural models: `node scripts/models.mjs` writes `docs/screenshots/models/*-vs-concept.webp`.

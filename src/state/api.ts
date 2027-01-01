@@ -39,11 +39,27 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-const post = <T>(path: string, data: unknown) => call<T>(path, { method: 'POST', body: JSON.stringify(data) });
+/**
+ * Requests that change the save go one at a time. Each one loads the whole save, changes it and writes it back, so two
+ * at once (a win, and a story scene marked as seen) could undo each other.
+ */
+let last: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  waiting++;
+  const mine = last.then(run).finally(() => waiting--);
+  last = mine.catch(() => undefined);
+  return mine;
+}
+/** Whether a change to the save is still on its way. */
+export const saving = (): boolean => waiting > 0;
+
+const WAIT_MS = 20_000; // one request that hangs must not hold up the rest
+const post = <T>(path: string, data: unknown) => inTurn(() => call<T>(path, { method: 'POST', body: JSON.stringify(data), signal: AbortSignal.timeout(WAIT_MS) }));
 
 export const api = {
   health: () => call<{ ok: boolean }>('health'),
-  me: () => call<MeResponse>('me'),
+  me: () => inTurn(() => call<MeResponse>('me', { signal: AbortSignal.timeout(WAIT_MS) })),
   migrate: (progress: Progress) => post<MeResponse>('migrate', { progress }),
   result: (r: RunResult) => post<ApiProgressResponse>('result', r),
   buy: (b: { itemId?: string; bundleId?: string }) => post<ApiProgressResponse>('buy', b),

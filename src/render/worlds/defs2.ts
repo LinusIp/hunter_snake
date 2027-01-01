@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GRID, type ThemeId } from '../../game/types.ts';
 import { hash, noise2, tone, type Kit } from './kit.ts';
-import type { WorldCtx, WorldStyle } from './island.ts';
+import { inFront, type WorldCtx, type WorldStyle } from './island.ts';
 import * as P from './props.ts';
 import { bloom, cloud, cloudSea, islet, nestState, ransack, ring, scatter, sprinkle } from './common.ts';
 import { capTile, flagTile, iceTile, lavaTile, panelTile, plankTile, plateTile, stoneTile, wallSet } from './tiles.ts';
@@ -94,7 +94,7 @@ const DESERT: WorldStyle = {
       const lc = c.lake.cells;
       let n = 0;
       for (const cell of c.cells) {
-        if (n >= 6 || cell.used || cell.water || cell.raised) continue;
+        if (n >= 6 || cell.used || cell.water || cell.raised || inFront(cell.x, cell.z)) continue;
         if (lc.some((w) => Math.abs(w.x - cell.x) + Math.abs(w.z - cell.z) === 1)) {
           cell.used = true;
           const i = n++;

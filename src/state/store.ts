@@ -13,7 +13,7 @@ import {
   type Achievement, type Progress, type RunResult,
 } from '../shared/progress.ts';
 import type { ItemKind } from '../shared/catalog.ts';
-import { api, type ApiProgressResponse } from './api.ts';
+import { api, saving, type ApiProgressResponse } from './api.ts';
 import { setAudio } from '../audio/sfx.ts';
 
 export interface Settings {
@@ -275,7 +275,8 @@ export function equipItem(kind: ItemKind, id: string | null): Promise<boolean> {
   const p = structuredClone(state.progress);
   if (!equip(p, kind, id)) return Promise.resolve(false);
   setProgress(p);
-  if (cloud()) void api.equip(kind, id).catch(() => undefined);
+  // an earlier answer may have put the old look back meanwhile; the last one in line has the final word
+  if (cloud()) void api.equip(kind, id).then((r) => { if (!saving()) adoptServerProgress(r); }).catch(() => undefined);
   return Promise.resolve(true);
 }
 

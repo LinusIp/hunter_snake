@@ -114,6 +114,11 @@ export interface WorldStyle {
 }
 
 const SUPER = 6;
+/**
+ * The band of land in front of the board, between it and the menu and play cameras: only flat things go there
+ * (tiles, flowers, tufts), so nothing hides the snake, its companion or the bottom row.
+ */
+export const inFront = (x: number, z: number): boolean => z > GRID && Math.abs(x) <= 7;
 /** top of the land around the board (the board's tiles top out at -0.5) */
 export const LAND = -0.2;
 
@@ -135,7 +140,7 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
       let top = LAND;
       if (d >= 3 && noise2(x * 0.22, z * 0.22, seed + 7) > 0.64) top = LAND + 0.5;
       else if (d >= 2 && noise2(x * 0.3 + 9, z * 0.3, seed + 3) < 0.26) top = LAND - 0.25;
-      const raised = !(d === 1 && st.rimWall) && hash(x, z, seed + 11) < st.raised * (d === 1 ? 1 : 0.6);
+      const raised = !(d === 1 && st.rimWall) && !inFront(x, z) && hash(x, z, seed + 11) < st.raised * (d === 1 ? 1 : 0.6);
       const c: LandCell = { x, z, top, d, edge: false, water: false, used: false, raised };
       cells.push(c);
       map.set(key(x, z), c);
@@ -212,7 +217,7 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
       if (c.d === 1 && st.rimWall) {
         const corner = Math.abs(c.x) === GRID + 1 && Math.abs(c.z) === GRID + 1;
         const along: 'x' | 'z' = Math.abs(c.z) === GRID + 1 ? 'x' : 'z';
-        const post = corner || (along === 'x' ? c.x : c.z) % 4 === 0;
+        const post = corner || (!inFront(c.x, c.z) && (along === 'x' ? c.x : c.z) % 4 === 0);
         k.defMat = 'clay';
         st.rimWall(k, { along, corner, post }, v);
         k.defMat = 'ground';

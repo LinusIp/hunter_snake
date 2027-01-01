@@ -204,6 +204,7 @@ export function App() {
           resting={resting}
           damage={healed || active === demo ? 0 : damage}
           restored={healed}
+          companion={progress.habit.nest.companion}
           onFrame={active === demo ? undefined : onPlayFrame}
         />
       </div>

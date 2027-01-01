@@ -39,6 +39,17 @@
 - Rebuilt the dragon, default snake, phoenix, mech, all people and castles, the board, and the Valley, Reef and Clockwork worlds after `docs/concepts/`.
 - Low quality draws roughly 150,000 to 450,000 triangles a frame including shadows, measured in a desktop browser. Not yet tried on a real phone.
 
+## Reasons to come back every day (in progress)
+Plan and rules: `docs/retention.md`.
+- Playable: three daily quests, a streak that steps back instead of resetting, a daily challenge with its own leaderboard, the egg incubator, egg shards, the Next up card.
+- Rules, server and tests done, screens to come: a hidden challenge per level, world badges, weekly events.
+- Not started: opt-in reminders (needs a small scheduled Worker).
+
+## New art and fixes (done)
+- All 11 worlds rebuilt as one system (`src/render/worlds/`); each heals as its levels are cleared. Sculpted Dragon and Phoenix; four more dragons are held back in `DRAFTS` (`src/shared/catalog.ts`). Story scenes use the game's own models.
+- The play camera shows every cell on wide windows; the nearest two rows used to be below the screen edge.
+- Changes to the save are sent one at a time, so they can't undo each other. Two devices playing one account at the same moment can still overwrite each other.
+
 ## Deployment
 - Cloudflare Pages project `hunter-snake` (GitHub integration, production branch `main`) and D1 `hunter-snake-db` (bound as `DB`) exist.
 - Waiting on: merge of `claude/hunter-snake-v2` into `main` (needs the user's approval), then Firebase authorized domain `hunter-snake.pages.dev`, then making the repo private.
