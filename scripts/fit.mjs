@@ -10,8 +10,12 @@ const SHEET = process.env.SHEET ?? 'docs/concepts/01-dragon-sheet.webp';
 const CROP = {
   front: [P + 'head-front.png'], side: [P + 'head-side.png'], three: [P + 'head-34.png'],
   'sheet-front': [SHEET, -111, -23, 514], 'sheet-side': [SHEET, 245, -23, 514], 'sheet-three': [SHEET, 615, -23, 514], row: [SHEET, 0, 100, 1029],
+  'sheet-phoenix': ['docs/concepts/03-phoenix.webp'],
+  // a shop card: CARD=column,row
+  'sheet-card': ['docs/concepts/09-shop-screen-v2.webp', ...((c) => [452 + c[0] * 181, 232 + c[1] * 308, 166])((process.env.CARD ?? '0,0').split(',').map(Number))],
 };
 const views = v.length ? v : ['front', 'side', 'three'];
+// node scripts/fit.mjs out.png ... with SHEET=docs/concepts/12-... Q=skin=x_glacier for the other sheet
 for (const w of views) rmSync(`${out}.${w}.png`, { force: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 await Promise.all(views.map(async (view) => {

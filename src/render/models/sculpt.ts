@@ -69,28 +69,29 @@ export interface SculptColors {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; roughness?: number; metalness?: number; sheen?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; roughness?: number; metalness?: number; sheen?: number } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
-  const u = { cTop: { value: new THREE.Color(c.top) }, cUnder: { value: new THREE.Color(c.under) }, cCavity: { value: new THREE.Color(c.cavity) }, cAccent: { value: new THREE.Color(c.accent ?? c.top) } };
+  const u = { tPaint: { value: o.map ?? null }, cTop: { value: new THREE.Color(c.top) }, cUnder: { value: new THREE.Color(c.under) }, cCavity: { value: new THREE.Color(c.cavity) }, cAccent: { value: new THREE.Color(c.accent ?? c.top) } };
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region;\ntransformed.z *= 1.0 + dot(bend, position.xy);' : '#include <begin_vertex>\nvRegion = region;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region; vClayP = position;\ntransformed.z *= 1.0 + dot(bend, position.xy);' : '#include <begin_vertex>\nvRegion = region; vClayP = position;');
     if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec2 bend;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r);
         clayC = mix(clayC, cCavity, vRegion.g);
+        ${o.map ? 'clayC *= texture2D(tPaint, vClayP.xy * 0.62 + 0.3).rgb;' : ''}
         float occ = vRegion.a;
         // light bouncing inside a crease keeps the clay's own colour: darken towards a saturated shade
         clayC *= mix(clayC * 0.75 + 0.12, vec3(1.0), smoothstep(0.05, 0.78, occ));
         diffuseColor.rgb *= clayC;`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;');
   };
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}`;
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}`;
   return m;
 }
 
@@ -138,14 +139,14 @@ export function eyeTexture(p: EyePaint): THREE.Texture {
   ir.addColorStop(1, p.iris[0]);
   oval(R * 0.9, R * 0.96, ir);
   g.filter = 'blur(6px)';
-  oval(R * 0.66, R * 0.72, p.rim);
+  if (p.slit) oval(R * 0.66, R * 0.72, p.rim);
   g.filter = 'blur(2px)';
   const ir2 = g.createLinearGradient(0, C - R * 0.6, 0, C + R * 0.7);
   ir2.addColorStop(0, p.iris[1]);
   ir2.addColorStop(1, p.iris[0]);
-  oval(R * 0.58, R * 0.64, ir2);
+  if (p.slit) oval(R * 0.58, R * 0.64, ir2);
   if (p.slit) oval(R * 0.3, R * 0.68, p.pupil);
-  else oval(R * 0.62, R * 0.68, p.pupil);
+  else oval(R * 0.5, R * 0.56, p.pupil);
   g.filter = 'blur(2px)';
   g.fillStyle = 'rgba(255,255,255,0.95)';
   g.beginPath();

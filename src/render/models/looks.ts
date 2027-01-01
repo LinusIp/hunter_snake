@@ -36,7 +36,7 @@ export interface Look {
   bone?: string;
   /** see-through wings (ice) */
   wingOpacity?: number;
-  particles?: 'snow' | 'wisps' | 'petals' | 'leaves';
+  particles?: 'snow' | 'wisps' | 'petals' | 'leaves' | 'embers';
   /** how much the eyes glow (shadow) */
   eyeGlow?: number;
 }

@@ -58,3 +58,26 @@ export function emberFlake(): THREE.Texture | null {
   flake = new THREE.CanvasTexture(c);
   return flake;
 }
+
+let snow: THREE.Texture | null = null;
+/** A six-armed snowflake. */
+export function snowFlake(): THREE.Texture | null {
+  if (snow || typeof document === 'undefined') return snow;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.strokeStyle = '#fff';
+  g.lineCap = 'round';
+  g.lineWidth = 3.5;
+  g.translate(32, 32);
+  for (let i = 0; i < 6; i++) {
+    g.rotate(Math.PI / 3);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -28);
+    for (const y of [-13, -21]) { g.moveTo(0, y); g.lineTo(6, y - 6); g.moveTo(0, y); g.lineTo(-6, y - 6); }
+    g.stroke();
+  }
+  snow = new THREE.CanvasTexture(c);
+  return snow;
+}

@@ -1,10 +1,13 @@
 /** The six dragons of the shop: colours sampled from their concept sheets, and where their parts sit. */
 import type { EyePaint, SculptColors } from './sculpt.ts';
+import type { Look } from './looks.ts';
 
 type V3 = [number, number, number];
 export interface DragonSpec {
   head: string;
+  /** the head; and the body, when its shades differ */
   clay: SculptColors;
+  body?: SculptColors;
   horn: SculptColors;
   plate: SculptColors;
   bone: SculptColors;
@@ -12,6 +15,15 @@ export interface DragonSpec {
   eye: EyePaint;
   eyeAt: { p: V3; r: V3; yaw: number };
   breath: string[];
+  /** ice horns, crest, plates and spike, and frosted webs */
+  ice?: boolean;
+  /** feather wings, crest, ear fans and tail plume instead of the bat's: quill, middle and tip colours */
+  feathers?: [string, string, string];
+  horned?: boolean;
+  blossom?: boolean;
+  /** wing arm colours, root and tip */
+  arm?: [string, string];
+  particles?: Look['particles'];
 }
 export const CRIMSON: DragonSpec = {
   head: 'crimson-head',
@@ -24,4 +36,63 @@ export const CRIMSON: DragonSpec = {
   eyeAt: { p: [0.36, 0.09, -0.275], r: [0.165, 0.18, 0.165], yaw: -0.1 },
   breath: ['#fff6b8', '#ffc233', '#ff7a1a', '#d8361a', '#6b2a1a'],
 };
-export const DRAGONS: Record<string, DragonSpec> = { x_dragon: CRIMSON };
+/** docs/concepts/12-skin-glacier-sheet.webp: the same sculpt in white clay and ice. */
+export const GLACIER: DragonSpec = {
+  ...CRIMSON,
+  clay: { top: '#e9edf8', under: '#8fb1dc', cavity: '#3c4a66' },
+  bone: { top: '#d8e2f4', under: '#cdd9f0', cavity: '#9db8e2', accent: '#8fb6ea' },
+  web: { top: '#ffffff', under: '#ffffff', cavity: '#8fb0e0' },
+  eye: { ball: ['#f4f8ff', '#a9c2e6'], iris: ['#4fb6ff', '#1453b8'], rim: '#0b2c6b', pupil: '#061433', slit: true, size: 0.3 },
+  breath: ['#ffffff', '#dff2ff', '#9fd4ff', '#5f9fe6'],
+  ice: true,
+  particles: 'snow',
+};
+/** docs/concepts/03-phoenix.webp, and the shop cards for the three that share its build. */
+export const PHOENIX: DragonSpec = {
+  ...CRIMSON,
+  head: 'phoenix-head',
+  clay: { top: '#ee7a35', under: '#f6bd4e', cavity: '#5a2410', accent: '#a83a18' },
+  body: { top: '#e2501f', under: '#f5bb45', cavity: '#7a2a0c' },
+  eye: { ball: ['#fff3da', '#d9b98a'], iris: ['#e8862a', '#7a3208'], rim: '#3a1505', pupil: '#1a0803', size: 0.36 },
+  eyeAt: { p: [0.385, 0.1, -0.335], r: [0.175, 0.225, 0.17], yaw: -0.22 },
+  feathers: ['#d8341a', '#f2701f', '#ffc340'],
+  arm: ['#e8622a', '#c42e1c'],
+  breath: ['#fff7c2', '#ffd04a', '#ff8a1a', '#ff4d1a', '#a82c10'],
+  particles: 'embers',
+};
+export const SHADOW: DragonSpec = {
+  ...PHOENIX,
+  clay: { top: '#35323d', under: '#35323d', cavity: '#121016', accent: '#121016' },
+  body: { top: '#34313c', under: '#8a35c8', cavity: '#15121a' },
+  horn: { top: '#3a3641', under: '#2c2933', cavity: '#121016', accent: '#4a4553' },
+  eye: { ball: ['#f3e2ff', '#b98ad0'], iris: ['#ff5fe0', '#8a1fae'], rim: '#3a0850', pupil: '#16041f', size: 0.36 },
+  feathers: ['#2c2935', '#7a2fc0', '#d68aff'],
+  arm: ['#33303b', '#211e28'],
+  breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
+  horned: true,
+  particles: 'wisps',
+};
+export const SAKURA: DragonSpec = {
+  ...PHOENIX,
+  clay: { top: '#f3a3bd', under: '#fbe9e6', cavity: '#7a2c44', accent: '#a82848' },
+  body: { top: '#e27aa0', under: '#f6e6e4', cavity: '#9a4464' },
+  horn: { top: '#eda4b4', under: '#e58fa6', cavity: '#b8607a', accent: '#d9788f' },
+  feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
+  arm: ['#e688a8', '#d4608a'],
+  breath: ['#ffffff', '#ffe0ea', '#ff9fc0', '#e0608f'],
+  horned: true,
+  blossom: true,
+  particles: 'petals',
+};
+export const JADE: DragonSpec = {
+  ...PHOENIX,
+  clay: { top: '#2aa070', under: '#c3bd5a', cavity: '#123c26', accent: '#d9a63e' },
+  body: { top: '#1f8a5c', under: '#6cc98a', cavity: '#b98a30' },
+  horn: { top: '#d09a3e', under: '#c08a32', cavity: '#7a5218', accent: '#e6b85a' },
+  feathers: ['#1d8a5c', '#3fb878', '#b8dc7a'],
+  arm: ['#2a9a68', '#1f7a50'],
+  breath: ['#ffffff', '#e8ffb0', '#7fdc7a', '#2a9a68'],
+  horned: true,
+  particles: 'leaves',
+};
+export const DRAGONS: Record<string, DragonSpec> = { x_dragon: CRIMSON, x_glacier: GLACIER, x_phoenix: PHOENIX, x_shadow: SHADOW, x_sakura: SAKURA, x_jade: JADE };
