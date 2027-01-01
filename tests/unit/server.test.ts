@@ -243,4 +243,18 @@ describe('each day', () => {
     expect((await call('u1', 'GET', 'leaderboard?board=daily&day=2999-01-01')).status).toBe(400);
     expect((await call('u1', 'GET', 'leaderboard?board=daily&day=nonsense')).status).toBe(400);
   });
+
+  it('the nest: refuses a clutch that is not home, then warms and hatches by the server clock', async () => {
+    await call('u1', 'GET', 'me');
+    expect((await call('u1', 'POST', 'nest', { do: 'warm', world: 1 })).status).toBe(409);
+    const local = newProgress();
+    for (let i = 1; i <= 10; i++) local.levels[String(i)] = { stars: 3, best: 500, bestTimeMs: 60_000, clears: 1 };
+    expect((await call('u2', 'POST', 'migrate', { progress: local })).status).toBe(200);
+    expect((await call('u2', 'POST', 'nest', { do: 'warm', world: 1 })).status).toBe(200);
+    expect((await call('u2', 'POST', 'nest', { do: 'hatch' })).status).toBe(409);
+    clock += 4 * 3_600_000;
+    const r = await call('u2', 'POST', 'nest', { do: 'hatch' });
+    expect(r.body.progress.habit.nest).toEqual({ warming: null, hatched: [1], found: [], companion: 1 });
+    expect((await call('u2', 'POST', 'nest', { do: 'junk' })).status).toBe(409);
+  });
 });

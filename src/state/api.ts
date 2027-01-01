@@ -1,6 +1,7 @@
 /** The game server (Cloudflare Pages Functions under /api). */
 import type { Progress, RunResult } from '../shared/progress.ts';
 import type { HabitOutcome } from '../shared/habits.ts';
+import type { NestAction } from '../shared/nest.ts';
 import type { ItemKind } from '../shared/catalog.ts';
 
 export interface ApiProgressResponse {
@@ -49,6 +50,7 @@ export const api = {
   equip: (kind: ItemKind, id: string | null) => post<ApiProgressResponse>('equip', { kind, id }),
   daily: () => post<ApiProgressResponse>('daily', {}),
   reroll: (index: number) => post<ApiProgressResponse>('reroll', { index }),
+  nest: (action: NestAction) => post<ApiProgressResponse>('nest', action),
   story: (seen: string[]) => post<ApiProgressResponse>('story', { seen }),
   rename: (name: string) => post<MeResponse>('name', { name }),
   /** The daily challenge's board; `day` is a UTC date, today by default. */

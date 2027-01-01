@@ -6,6 +6,7 @@
  * follows UTC. A day only ever moves forward, so changing the time zone can't replay one.
  */
 import { dayKey } from './catalog.ts';
+import { EGGS, WORLD_COUNT } from '../story/data.ts';
 
 export type QuestKind = 'castles' | 'villagers' | 'gems' | 'wins' | 'flawless' | 'combo' | 'stars3' | 'score' | 'ability' | 'fresh' | 'challenge';
 /** Easy, medium, hard: one of each a day. Only the hard one gives an egg shard. */
@@ -26,6 +27,17 @@ export interface Habit {
   /** The latest daily challenge cleared, and the best result on it. */
   challenge: { day: string; best: number; stars: number };
   challengeWins: number;
+  nest: Nest;
+}
+/** The incubator (rules in nest.ts). */
+export interface Nest {
+  warming: { world: number; since: number; clears: number } | null;
+  /** Worlds whose hatchling is out, in order. */
+  hatched: number[];
+  /** Eggs brought home with shards, besides those rescued in levels. */
+  found: string[];
+  /** The hatchling that follows the snake (its world), or 0. */
+  companion: number;
 }
 
 export const QUEST_COINS = [40, 60, 90] as const;
@@ -64,7 +76,7 @@ export const questDef = (id: string): QuestDef | undefined => BY_ID.get(id);
 /** What habits need to know about the player; Progress fits it. */
 export interface Player { coins: number; levels: Record<string, { stars: number }>; stats: { coinsEarned: number }; daily: { last: string; streak: number }; habit: Habit }
 
-export const newHabit = (): Habit => ({ tz: 0, day: '', quests: [], rerolled: false, fullDays: 0, shards: 0, shields: 0, challenge: { day: '', best: 0, stars: 0 }, challengeWins: 0 });
+export const newHabit = (): Habit => ({ tz: 0, day: '', quests: [], rerolled: false, fullDays: 0, shards: 0, shields: 0, challenge: { day: '', best: 0, stars: 0 }, challengeWins: 0, nest: { warming: null, hatched: [], found: [], companion: 0 } });
 
 // ------------------------------------------------------------------ days
 
@@ -164,6 +176,7 @@ function pay(p: Player, coins: number): void {
 /** Counts a run towards today's quests. Rewards are paid at once: nothing to claim, so nothing to lose. */
 export function questProgress(p: Player, r: HabitRun, ctx: { fresh: boolean; challenge: boolean }, now: number): HabitOutcome {
   rollDay(p, now);
+  if (r.won && p.habit.nest.warming) p.habit.nest.warming.clears++;
   const out: HabitOutcome = { quests: [], fullDay: false, shield: false };
   for (const q of p.habit.quests) {
     const def = questDef(q.id);
@@ -244,8 +257,19 @@ export function sanitizeHabit(input: unknown): Habit {
   h.challengeWins = int(o.challengeWins, 100_000);
   const c = o.challenge;
   if (c && typeof c === 'object' && isDay(c.day)) h.challenge = { day: c.day, best: int(c.best, 10_000_000), stars: int(c.stars, 3) };
+  const n = o.nest;
+  if (n && typeof n === 'object') {
+    const world = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= WORLD_COUNT;
+    if (Array.isArray(n.hatched)) h.nest.hatched = [...new Set(n.hatched.filter(world))];
+    if (Array.isArray(n.found)) h.nest.found = [...new Set(n.found)].filter((id) => EGGS.some((e) => e.id === id));
+    if (world(n.companion) && h.nest.hatched.includes(n.companion)) h.nest.companion = n.companion;
+    const w = n.warming;
+    if (w && typeof w === 'object' && world(w.world) && !h.nest.hatched.includes(w.world) && typeof w.since === 'number' && Number.isFinite(w.since)) {
+      h.nest.warming = { world: w.world, since: w.since, clears: int(w.clears, 1000) };
+    }
+  }
   return h;
 }
 
 /** A browser's own record can't be trusted with rewards when it moves to an account: start the day afresh. */
-export const migratedHabit = (local: Habit): Habit => ({ ...newHabit(), tz: local.tz, shards: Math.min(local.shards, 5), shields: Math.min(local.shields, 1) });
+export const migratedHabit = (local: Habit): Habit => ({ ...newHabit(), tz: local.tz, shards: Math.min(local.shards, 5), shields: Math.min(local.shields, 1), nest: { ...structuredClone(local.nest), found: local.nest.found.slice(0, 6) } });
