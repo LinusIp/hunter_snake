@@ -35,20 +35,20 @@ const darker = (a: string, k: number) => `#${new THREE.Color(a).multiplyScalar(1
 
 /** The flagship dragon, matched to docs/concepts/01-dragon-sheet.webp. */
 export const DRAGON_LOOK: Look = {
-  top: '#b5392b', alt: '#ad3528', band: '#63191a', head: '#b5392b', face: 'dragon', iris: '#f29a1d',
-  plate: '#c39a45', tail: 'spike', tailColor: '#b98a3e', block: [0.92, 0.88, 0.93], thin: 0.34,
+  top: '#b5392b', alt: '#9c2f25', band: '#63191a', head: '#b5392b', face: 'dragon', iris: '#f29a1d',
+  plate: '#c39a45', tail: 'spike', tailColor: '#b98a3e', block: [0.9, 0.9, 0.9], thin: 0.38,
 };
 
 /** The default snake, matched to docs/concepts/02-overall-style.webp. */
 export const LIME_LOOK: Look = {
   top: '#a9d63c', alt: '#5dbb35', band: '#4f9a2a', head: '#62c23a', face: 'cute', iris: '#141414',
-  tail: 'round', tailColor: '#a9d63c', blush: '#f58a8a', block: [0.9, 0.86, 0.92], thin: 0.5,
+  tail: 'round', tailColor: '#a9d63c', blush: '#f58a8a', block: [0.9, 0.9, 0.9], thin: 0.5,
 };
 
 /** Matched to docs/concepts/03-phoenix.webp: orange tops over golden undersides. */
 export const PHOENIX_LOOK: Look = {
   top: '#f57a2c', alt: '#f58a32', band: '#f8c846', head: '#f7a23a', face: 'phoenix', iris: '#8a3b12',
-  tail: 'flame', tailColor: '#f05a22', block: [0.88, 0.8, 0.92], thin: 0.42,
+  tail: 'flame', tailColor: '#f05a22', block: [0.9, 0.9, 0.9], thin: 0.42,
 };
 
 /** Matched to docs/concepts/04-mech-serpent.webp: gunmetal and teal plates. */
@@ -79,7 +79,7 @@ export function lookFor(skin: SkinItem): Look {
     tail: skin.shape === 'train' || skin.shape === 'golem' || skin.shape === 'crystal' ? 'none' : skin.shape === 'unicorn' || skin.shape === 'cactus' || skin.shape === 'kraken' || skin.shape === 'tiger' ? 'spike' : 'round',
     tailColor: skin.accent,
     blush: light > 0.25 ? '#f58a8a' : undefined,
-    block: [0.9, 0.82, 0.92],
+    block: [0.9, 0.9, 0.9],
     thin: 0.42,
   };
 }

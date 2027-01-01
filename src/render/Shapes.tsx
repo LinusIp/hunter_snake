@@ -236,12 +236,13 @@ function blockGeo(look: Look, seg: Seg): THREE.BufferGeometry {
   const [w, h, l] = look.block;
   if (look.face === 'mech') return geo(`blk-mech-${w}-${h}-${l}`, () => chamferBox(w, h, l, 0.15, 0.04));
   if (seg !== 'box' && seg !== 'wagon') return SEG_GEO[seg as Exclude<Seg, 'tube'>];
-  return geo(`blk-${w}-${h}-${l}`, () => pillow(new RoundedBoxGeometry(w, h, l, 6, Math.min(w, h) * 0.27), 0.05));
+  // crisp bevelled cubes, as in the original game (the user's rule: the snake stays blocky)
+  return geo(`blk-${w}-${h}-${l}`, () => new RoundedBoxGeometry(w, h, l, 4, 0.17));
 }
 function jointGeo(look: Look): THREE.BufferGeometry {
   const [w, h] = look.block;
   if (look.face === 'mech') return geo(`jnt-mech-${h}`, () => new THREE.CylinderGeometry(h * 0.36, h * 0.36, 0.6, 20).rotateX(Math.PI / 2));
-  return geo(`jnt-${w}-${h}`, () => new RoundedBoxGeometry(w * 0.8, h * 0.8, 0.6, 3, 0.14));
+  return geo(`jnt-${w}-${h}`, () => new RoundedBoxGeometry(w * 0.62, h * 0.62, 0.6, 3, 0.1));
 }
 const PLATE_GEO = () => geo('gold-plate', () => pillow(new RoundedBoxGeometry(0.54, 0.17, 0.5, 4, 0.065), 0.14).translate(0, 0.03, 0));
 const RING_GEO = () => geo('mech-ring', () => new THREE.TorusGeometry(0.3, 0.045, 10, 36));

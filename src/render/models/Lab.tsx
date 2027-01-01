@@ -16,7 +16,7 @@ import { ITEM_BY_ID, type SkinItem } from '../../shared/catalog.ts';
 import { SnakeBody, type SnakeFrame } from '../Snake.tsx';
 import { SoftEnvironment } from '../GameScene.tsx';
 import type { Dir, Vec } from '../../game/types.ts';
-import { PersonModel, PEOPLE, type PersonKind } from './People.tsx';
+import { Person, type Act, type Role } from '../People.tsx';
 import { Apple } from './Apple.tsx';
 import { EvolutionLineup } from './Evolution.tsx';
 
@@ -87,14 +87,16 @@ function Snake() {
   return <SnakeBody frame={frame} skin={skin} alwaysTrail={flag('calm')} stage={stage} />;
 }
 
+const PEOPLE: Role[] = ['knight', 'farmer', 'guard', 'woman', 'traveller', 'beret'];
 function People() {
-  const kinds = (q.get('who')?.split(',') as PersonKind[] | undefined) ?? PEOPLE;
-  const act = (q.get('act') ?? 'idle') as 'idle' | 'walk' | 'flee' | 'cower' | 'squash';
+  const kinds = (q.get('who')?.split(',') as Role[] | undefined) ?? PEOPLE;
+  const act = (q.get('act') ?? 'idle') as Act;
+  const get = useMemo(() => () => act, [act]);
   return (
     <group>
       {kinds.map((k, i) => (
         <group key={k} position={[((i % 3) - 1) * 1.5, -0.5 + (i < 3 ? 1.35 : 0), i < 3 ? -1.2 : 0]} rotation={[0, num('yaw', -0.3), 0]}>
-          <PersonModel kind={k} act={act} seed={i} />
+          <Person role={k} act={get} phase={i} />
         </group>
       ))}
     </group>

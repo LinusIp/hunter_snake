@@ -112,8 +112,8 @@ export function BatWings({ pose, calm, low, size = 1, membrane = '#86261f', bone
     const tuck = Math.max(0, 1 - f.hitAge * 2.5) * 0.5;
     sides.current.forEach((g) => {
       if (!g) return;
-      g.rotation.z = 0.05 - a + tuck;
-      g.rotation.y = -0.85 + Math.cos(w) * amp.current * 0.3;
+      g.rotation.z = -0.35 - a + tuck;
+      g.rotation.y = -0.42 + Math.cos(w) * amp.current * 0.3;
     });
   });
   return (

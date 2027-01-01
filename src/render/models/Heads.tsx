@@ -38,9 +38,9 @@ function useReaction(frame: () => SnakeFrame | null, calm?: boolean): React.RefO
 
 const D = {
   cranium: () => geo('d-cranium', () => pillow(new RoundedBoxGeometry(1.1, 0.98, 0.96, 6, 0.4), 0.06)),
-  snout: () => geo('d-snout', () => pillow(wedge(0.82, 0.52, 0.84, 0.24, 0.12, 0.16, 6), 0.08)),
+  snout: () => geo('d-snout', () => pillow(wedge(0.66, 0.46, 0.84, 0.2, 0.16, 0.2, 6), 0.04)),
   nose: () => geo('d-nose', () => new THREE.SphereGeometry(0.5, 28, 18)),
-  jaw: () => geo('d-jaw', () => wedge(0.68, 0.2, 0.74, 0.09, 0.22, 0, 4)),
+  jaw: () => geo('d-jaw', () => wedge(0.58, 0.18, 0.74, 0.08, 0.22, 0, 4)),
   mouth: () => geo('d-mouth', () => new RoundedBoxGeometry(0.6, 0.1, 0.66, 2, 0.04)),
   cheek: () => geo('d-cheek', () => new THREE.SphereGeometry(0.25, 20, 14)),
   brow: () => geo('d-brow', () => pillow(wedge(0.42, 0.2, 0.44, 0.09, 0.15, 0.4, 5), 0.1)),
@@ -82,11 +82,11 @@ export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1,
       {/* skull, cheeks and the long rounded snout */}
       <mesh geometry={D.cranium()} material={mat} position={[0, 0.24, 0.08]} castShadow />
       {[1, -1].map((s) => (
-        <mesh key={s} geometry={D.cheek()} material={mat} position={[0.36 * s, -0.02, -0.12]} scale={[0.9, 0.8, 1.1]} castShadow />
+        <mesh key={s} geometry={D.cheek()} material={mat} position={[0.34 * s, -0.02, -0.1]} scale={[0.8, 0.75, 1.0]} castShadow />
       ))}
       <mesh geometry={D.snout()} material={mat} position={[0, 0.07, -0.68]} castShadow />
       {[1, -1].map((s) => (
-        <mesh key={s} geometry={D.nostril()} material={nostrilMat()} position={[0.13 * s, 0.24, -1.06]} scale={[1.1, 0.7, 0.9]} rotation={[0.9, 0, 0]} />
+        <mesh key={s} geometry={D.nostril()} material={nostrilMat()} position={[0.11 * s, 0.22, -1.06]} scale={[1.1, 0.7, 0.9]} rotation={[0.9, 0, 0]} />
       ))}
       {/* the smile at the corners of the mouth */}
       {[1, -1].map((s) => (
@@ -107,7 +107,7 @@ export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1,
       {[1, -1].map((s, i) => (
         <group key={s} scale={[s, 1, 1]}>
           <group position={[0.27, 0.3, -0.4]} rotation={[0.05, 0.3, 0]}>
-            <Eye r={0.18} iris={look.iris} pupil={0.3} cap={1.15} lid={mat} rest={0.8} narrow={0.5} react={R} glow={0.18} />
+            <Eye r={0.18} iris={look.iris} sclera="#5a2a10" pupil={0.3} cap={1.2} lid={mat} rest={1.45} narrow={0.55} react={R} glow={0.22} />
           </group>
           <group ref={(g) => { if (g) brows.current[i] = g; }} position={[0.24, 0.48, -0.31]} rotation={[0, 0, 0.32]}>
             <mesh geometry={D.brow()} material={mat} rotation={[0.2, 0.2, 0]} castShadow />

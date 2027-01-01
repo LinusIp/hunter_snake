@@ -1,12 +1,11 @@
 import { memo, useMemo, useRef, useState } from 'react';
-import { PersonModel, type Act, type PersonKind } from './models/People.tsx';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Theme } from '../game/themes.ts';
 import type { Enemy, EnemyKind, Pickup, PowerKind } from '../game/types.ts';
 import type { GameState } from '../game/engine.ts';
 import { CLAY } from './clay.ts';
-import { castle, type RoofStyle } from './People.tsx';
+import { castle, Person, type Act, type Role, type RoofStyle } from './People.tsx';
 
 const ROOF: Record<Theme['castleStyle'], RoofStyle> = { classic: 'cone', gothic: 'spike', arabian: 'dome', ice: 'crystal', volcanic: 'spike' };
 
@@ -57,7 +56,7 @@ function GhostModel({ color }: { color: string }) {
   );
 }
 
-const VILLAGERS: PersonKind[] = ['farmer', 'woman', 'beret', 'traveller'];
+const VILLAGERS: Role[] = ['farmer', 'woman', 'beret'];
 
 /** What a person is doing, read every frame from the game state (no re-render). */
 function personAct(st: GameState, e: Enemy, kind: EnemyKind, x: number, z: number): Act {
@@ -104,16 +103,12 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
   const getAct = useMemo(() => () => act.current, []);
   return (
     <group ref={ref}>
-      {kind === 'knight' && <PersonModel kind="knight" act={getAct} seed={id} tunic={KNIGHT[theme.id] ?? theme.humanBody} />}
-      {kind === 'villager' && <PersonModel kind={VILLAGERS[id % VILLAGERS.length] as PersonKind} act={getAct} seed={id} />}
-      {kind === 'guard' && <PersonModel kind="guard" act={getAct} seed={id} />}
-      {kind === 'chaser' && <PersonModel kind="traveller" act={getAct} seed={id} angry glowEyes="#f87171" />}
+      {kind === 'knight' && <Person role="knight" mood="angry" main={KNIGHT[theme.id] ?? theme.humanBody} accent={theme.humanAccent === '#000000' ? '#c8403a' : theme.humanAccent} phase={id} act={getAct} />}
+      {kind === 'villager' && <Person role={VILLAGERS[id % VILLAGERS.length] as Role} phase={id} scale={0.95} act={getAct} />}
+      {kind === 'guard' && <Person role="guard" mood="angry" main="#3f74ad" accent="#2f5c8f" phase={id} act={getAct} />}
+      {kind === 'chaser' && <Person role="traveller" mood="angry" main="#8a4a2c" phase={id} act={getAct} />}
       {kind === 'ghost' && <GhostModel color={theme.glow ?? '#a7f3d0'} />}
-      {kind === 'boss' && (
-        <group scale={1.7}>
-          <PersonModel kind={bossIndex % 2 ? 'guard' : 'knight'} act={getAct} seed={id} angry crown tunic={KNIGHT[theme.id] ?? theme.humanBody} />
-        </group>
-      )}
+      {kind === 'boss' && <Person role="king" mood="angry" main={theme.humanBody} accent={bossIndex % 2 ? '#7a2fa0' : '#b3322e'} scale={1.75} act={getAct} />}
       {(kind === 'chaser' || kind === 'guard') && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.38, 0.46, 24]} />
@@ -128,6 +123,8 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
  * When the snake eats a person, they don't just vanish: a clay copy squashes flat under the snake for half a
  * second. Mount once next to the enemies.
  */
+const squash = (): Act => 'squash';
+
 export function EatenSquash({ state }: { state: () => GameState }) {
   const seen = useRef(new Map<number, { kind: EnemyKind; x: number; z: number }>());
   const [gone, setGone] = useState<{ key: number; kind: EnemyKind; x: number; z: number; at: number }[]>([]);
@@ -156,7 +153,7 @@ export function EatenSquash({ state }: { state: () => GameState }) {
     <>
       {gone.map((g) => (
         <group key={g.key} position={[g.x, -0.5, g.z]}>
-          <PersonModel kind={g.kind === 'villager' ? (VILLAGERS[g.key % VILLAGERS.length] as PersonKind) : g.kind === 'chaser' ? 'traveller' : g.kind === 'guard' ? 'guard' : 'knight'} act="squash" squashAge={() => (performance.now() - g.at) / 1000} />
+          <Person role={g.kind === 'villager' ? (VILLAGERS[g.key % VILLAGERS.length] as Role) : g.kind === 'chaser' ? 'traveller' : g.kind === 'guard' ? 'guard' : g.kind === 'boss' ? 'king' : 'knight'} act={squash} squashAge={() => (performance.now() - g.at) / 1000} />
         </group>
       ))}
     </>
