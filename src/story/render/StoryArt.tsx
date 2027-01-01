@@ -86,13 +86,13 @@ function Capture({ item, onDone }: { item: { key: string; d: Diorama }; onDone: 
     const src = gl.domElement;
     const out = document.createElement('canvas');
     const sq = item.d.square;
-    out.width = sq ? 256 : src.width;
-    out.height = sq ? 256 : src.height;
+    out.width = sq ? 384 : src.width;
+    out.height = sq ? 384 : src.height;
     const ctx = out.getContext('2d');
     if (!ctx) return onDone('');
     if (sq) {
       const side = src.height;
-      ctx.drawImage(src, (src.width - side) / 2, 0, side, side, 0, 0, 256, 256);
+      ctx.drawImage(src, (src.width - side) / 2, 0, side, side, 0, 0, 384, 384);
     } else ctx.drawImage(src, 0, 0);
     onDone(out.toDataURL('image/webp', 0.88));
   });
@@ -116,7 +116,7 @@ export function StoryArtFactory() {
     <div aria-hidden style={{ position: 'fixed', left: -2000, top: 0, width: W, height: H, pointerEvents: 'none' }}>
       <Canvas
         shadows
-        gl={{ preserveDrawingBuffer: true, antialias: true, toneMapping: THREE.NeutralToneMapping }}
+        gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping }}
         dpr={1.5}
         camera={{ fov: 32, near: 0.1, far: 80 }}
         frameloop="always"
