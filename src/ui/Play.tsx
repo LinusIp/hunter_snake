@@ -187,6 +187,11 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
         {session.banner && session.banner.until > performance.now() && <p className="pop display scene-text text-[32px] leading-tight">{session.banner.text}</p>}
       </div>
 
+      {session.countdown <= 0 && s.time < 650 && s.status === 'playing' && (
+        <div className="absolute inset-x-0 top-[24%] flex justify-center">
+          <div className="pop display scene-text text-[110px] leading-none" style={{ color: '#9be27f' }}>Go!</div>
+        </div>
+      )}
       {session.countdown > 0 && (
         <div className="absolute inset-x-0 top-[24%] flex justify-center">
           <div key={count} className="count-anim display scene-text text-[128px] leading-none" style={{ color: count === 1 ? '#9be27f' : count === 2 ? '#ffd867' : '#ff9a80' }} aria-live="assertive">{count}</div>

@@ -27,7 +27,7 @@ export function TitleScreen({ onStart }: { onStart: () => void }) {
     >
       <div className="float-in">
         <Logo className="text-[clamp(54px,17vw,112px)]" />
-        <p className="display mt-5 text-lg text-ink-2 sm:text-xl">Eat castles. Dodge knights. Beat 11 bosses.</p>
+        <p className="chip display mx-auto mt-6 w-fit rounded-full px-5 py-2 text-base text-ink-2 sm:text-lg">Eat castles. Dodge knights. Beat 11 bosses.</p>
       </div>
       <span className="bob display scene-text text-[clamp(26px,7vw,36px)]">Tap to play</span>
     </button>
@@ -68,7 +68,7 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
             <span className="display">{skin.name}</span>
             <span className="text-sm font-bold text-ink-3">Change</span>
           </button>
-          <button className="btn btn-primary btn-hero on-scene min-h-[76px] flex-col gap-0 leading-none" autoFocus onClick={() => onGo('levels')}>
+          <button className="btn btn-primary btn-hero on-scene min-h-[76px] flex-col gap-0 leading-none" onClick={() => onGo('levels')}>
             <span className="text-stroke flex items-center gap-2.5 text-[32px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><Play size={28} fill="#fff" stroke="#1d5a1b" strokeWidth={3} />Play</span>
           </button>
           {continueLevel && (
