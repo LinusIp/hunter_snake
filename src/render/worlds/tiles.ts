@@ -7,7 +7,11 @@ import { hash, tone, type Kit, type Mat } from './kit.ts';
 import type { Nb, TileFn } from './island.ts';
 
 type C = THREE.ColorRepresentation;
-const T = 0.925;
+let T = 0.925;
+/** Tile width (the gap between tiles is 1 - width). Worlds set their own before building tiles. */
+export function setTileWidth(w = 0.925): void {
+  T = w;
+}
 
 function specks(k: Kit, c: C, v: number, n: number, r = 0.06, mat: Mat = 'clay') {
   for (let i = 0; i < n; i++) {
@@ -22,7 +26,7 @@ function specks(k: Kit, c: C, v: number, n: number, r = 0.06, mat: Mat = 'clay')
 export function capTile(body: C, top: C, o: { drip?: boolean; speck?: C; tuft?: C; mat?: Mat } = {}): TileFn {
   return (k, v) => {
     k.box(body, 0, -0.27, 0, T, 0.46, T, { b: 0.09, mat: o.mat });
-    k.box(top, 0, -0.07, 0, T + 0.05, 0.15, T + 0.05, { b: 0.35, mat: o.mat });
+    k.box(top, 0, -0.07, 0, Math.min(T + 0.05, 0.992), 0.15, Math.min(T + 0.05, 0.992), { b: 0.35, mat: o.mat });
     if (o.drip !== false && !k.lite && !k.noDrip)
       for (let i = 0; i < 3; i++) {
         const side = Math.floor(hash(i, Math.floor(v * 991)) * 4);

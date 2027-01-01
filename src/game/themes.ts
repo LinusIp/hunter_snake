@@ -51,7 +51,7 @@ export interface Art {
 export const THEMES: Record<ThemeId, Theme> = {
   VALLEY: {
     id: 'VALLEY', name: 'Green Valley',
-    art: { skyTop: '#f4a98f', skyHorizon: '#e9cde3', boardA: '#a6d85f', boardB: '#95cc50', trim: '#7a5a3a', key: '#ffdcae', keyIntensity: 2.05, fillSky: '#dbe6ff', fillGround: '#c7a777', fillIntensity: 0.72, rim: '#ffab80', rimIntensity: 1.6, exposure: 1.0 },
+    art: { skyTop: '#7fb0f0', skyHorizon: '#fbd5cf', boardA: '#a6d85f', boardB: '#95cc50', trim: '#7a5a3a', key: '#ffdcae', keyIntensity: 2.05, fillSky: '#dbe6ff', fillGround: '#c7a777', fillIntensity: 0.72, rim: '#ffab80', rimIntensity: 1.6, exposure: 1.0 },
     sky: '#f97316', ground: '#9ccf5a', grid: '#a3e635',
     ambientIntensity: 0.9, lightColor: '#ffffff', sunColor: '#ffffff', sunPosition: [-40, 15, -40],
     fogColor: '#fed7aa', fogNear: 18, fogFar: 62, treeColor: '#15803d', hillColor: '#84cc16', prop: 'tree',

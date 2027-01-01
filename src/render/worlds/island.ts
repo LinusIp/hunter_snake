@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GRID } from '../../game/types.ts';
 import { hash, Kit, noise2, tone } from './kit.ts';
+import { setTileWidth } from './tiles.ts';
 import type { WorldMood } from './mood.ts';
 
 export type TileFn = (k: Kit, v: number) => void;
@@ -102,6 +103,8 @@ export interface WorldStyle {
   tileMat?: 'clay' | 'gloss' | 'metal';
   /** floor overlay caustics strength (reef etc.) */
   caustics?: number;
+  /** tile width (default 0.925); wider means thinner, softer gaps */
+  tileW?: number;
   /** vines hanging down the cliff faces */
   vines?: boolean;
   /** a built border on the rim ring (Clockwork's brass wall, Neon's rail...), drawn instead of boulders there */
@@ -191,6 +194,7 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
 export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: LakeInfo | null, seed: number, low: boolean): void {
   const [cliffA, cliffB] = st.cliff;
   // flat land and cliffs only receive shadows
+  setTileWidth(st.tileW);
   k.defMat = 'ground';
   k.lite = low;
   // land tiles

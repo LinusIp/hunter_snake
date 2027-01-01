@@ -2,7 +2,7 @@
  * World styles, one per theme: tiles, island, walls, hero props, backdrop and life. See docs/worlds.md.
  */
 import * as THREE from 'three';
-import type { ThemeId } from '../../game/types.ts';
+import { GRID, type ThemeId } from '../../game/types.ts';
 import { hash, noise2, tone } from './kit.ts';
 import type { WorldCtx, WorldStyle } from './island.ts';
 import * as P from './props.ts';
@@ -15,17 +15,18 @@ import { MORE_STYLES } from './defs2.ts';
 // ================================================================ 1. GREEN VALLEY (concept 02)
 const VALLEY: WorldStyle = {
   tiles: [
-    capTile('#8d5b36', '#a5d466', { tuft: '#7fb548' }),
-    capTile('#8d5b36', '#98ca5c'),
-    stoneTile('#efdaa2', '#e0c68a', { n: 3, side: '#c9a873' }),
-    stoneTile('#bdb5a8', '#a99f91', { n: 5, side: '#8f877c' }),
+    capTile('#8d5b36', '#86bd3c', { tuft: '#5f9a2e' }),
+    capTile('#8d5b36', '#7db536'),
+    stoneTile('#f0dfba', '#e2cca2', { n: 3, side: '#cdb386' }),
+    stoneTile('#b3a8ae', '#a0949c', { n: 5, side: '#8a8088' }),
     // grass with a few tiny daisies and a pebble: decoration only, flat enough never to hide anything
     (k, v) => {
-      capTile('#8d5b36', '#a0d062', { tuft: '#7fb548' })(k, v);
+      capTile('#8d5b36', '#82ba3a', { tuft: '#5f9a2e' })(k, v);
       for (let i = 0; i < 3; i++) k.at(-0.25 + i * 0.22, 0, (i % 2 ? 0.2 : -0.15), i, 0.55, () => P.flower(k, i === 1 ? '#f9a8d4' : '#ffffff', 1));
-      k.ball('#b3ab9f', 0.28, 0.01, 0.28, 0.07, 0.04, 0.06, { seg: 6 });
+      k.ball('#b3a8ae', 0.28, 0.01, 0.28, 0.07, 0.04, 0.06, { seg: 6 });
     },
   ],
+  tileW: 0.972,
   pick: (x, z) => {
     // grass everywhere, with two winding paths of sand, paved here and there with warm grey stone
     const p1 = Math.abs(noise2(x * 0.2 + 3, z * 0.2, 11) - 0.5);
@@ -35,12 +36,12 @@ const VALLEY: WorldStyle = {
     if (hash(x, z, 8) < 0.04) return 3;
     return h < 0.14 ? 4 : h > 0.56 ? 0 : 1;
   },
-  scorch: { tint: '#d8a872', variants: [0, 1, 4] },
-  land: capTile('#8d5b36', '#8fcb50', { tuft: '#6fae3c' }),
-  land2: stoneTile('#efdaa2', '#e0c68a', { n: 3, side: '#c9a873' }),
+  scorch: { tint: '#5c5238', variants: [0, 1, 4] },
+  land: capTile('#8d5b36', '#7db536', { tuft: '#5f9a2e' }),
+  land2: stoneTile('#f0dfba', '#e2cca2', { n: 3, side: '#cdb386' }),
   boulder: (k, v) => {
-    k.box(tone('#b3ab9f', (v - 0.5) * 0.06), 0, 0.2, 0, 0.86, 0.42, 0.86, { b: 0.22 });
-    if (v > 0.4) k.box('#86c24d', 0.12, 0.43, -0.1, 0.42, 0.06, 0.4, { b: 0.4 });
+    k.box(tone('#b3a8ae', (v - 0.5) * 0.06), 0, 0.2, 0, 0.86, 0.42, 0.86, { b: 0.22 });
+    if (v > 0.4) k.box('#7db536', 0.12, 0.43, -0.1, 0.42, 0.06, 0.4, { b: 0.4 });
   },
   raised: 0.16,
   cliff: ['#8d5b36', '#8a7f78'],
@@ -57,8 +58,28 @@ const VALLEY: WorldStyle = {
   dress: (c) => {
     const { k } = c;
     const ruinCastle = c.hurt(900);
-    const cs = c.take(2, 4, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#e7dfd2', roof: '#f0793a', banner: '#c0392b', burnt: ruinCastle }));
+    // the big castle close behind the board on the right, and a dense row of tall pines behind it (the menu view)
+    const back = c.cells.filter((x) => !x.used && !x.water && !x.raised && x.d >= 2 && x.d <= 3 && x.z < -GRID && x.x >= 2 && x.x <= 7);
+    const cs = back.find((x) => {
+      const o = [[1, 0], [0, 1], [1, 1]].map(([dx, dz]) => c.cells.find((y) => y.x === x.x + dx! && y.z === x.z + dz!));
+      return o.every((y) => y && !y.used && !y.water && !y.raised && y.top === x.top);
+    });
+    if (cs) {
+      for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const y = c.cells.find((q) => q.x === cs.x + dx! && q.z === cs.z + dz!);
+        if (y) y.used = true;
+      }
+      k.at(cs.x + 0.5, cs.top, cs.z + 0.5, 0, 1.5, () => P.castle(k, { wall: '#e7dfd2', roof: '#f0793a', banner: '#c0392b', burnt: ruinCastle }));
+    }
+    for (const cell of c.cells) {
+      if (cell.used || cell.water || cell.raised || cell.z >= -GRID || cell.d < 2 || cell.d > 5) continue;
+      if (hash(cell.x, cell.z, 71) > (c.low ? 0.4 : 0.62)) continue;
+      cell.used = true;
+      const i = cell.x * 7 + cell.z;
+      const burnt = c.hurt(500 + i);
+      k.at(cell.x + (hash(i, 1) - 0.5) * 0.3, cell.top, cell.z + (hash(i, 2) - 0.5) * 0.3, hash(i, 3) * 6, 1.2 + hash(i, 4) * 0.5, () =>
+        P.pine(k, { leaf: tone('#3f8f3a', (hash(i, 5) - 0.5) * 0.08), burnt, tiers: 4, nest: burnt ? null : nestState(c, i) }));
+    }
     const wm = c.take(3, 5, { back: true });
     if (wm) {
       k.at(wm.x, wm.top, wm.z, Math.atan2(wm.x, wm.z) + Math.PI, 1, () => P.windmillBody(k, '#f1e4cc', '#d2553a'));
@@ -112,7 +133,7 @@ const VALLEY: WorldStyle = {
   },
   backdrop: (c) => {
     const f = c.far;
-    cloudSea(c, '#f6e4f0', -12, 34);
+    cloudSea(c, '#fff4ea', -12, 34);
     // far mesas with thin waterfalls (concept 10)
     ring(c, 7, 62, 78, (i, x, z) => f.at(x, -16, z, hash(i, 21) * 6, 0.8 + hash(i, 22) * 0.4, () => {
       const h = 10 + hash(i, 23) * 6;
