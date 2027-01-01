@@ -28,6 +28,17 @@ export interface Look {
   block: [number, number, number];
   /** How thin the tail gets (scale of the last block). */
   thin: number;
+  /** Dragon-family extras (the shop's baby-dragon variants). */
+  horn?: 'ridged' | 'curled' | 'crystal' | 'soft';
+  hornColor?: string;
+  crest?: 'crystal' | 'blossom';
+  membrane?: string;
+  bone?: string;
+  /** see-through wings (ice) */
+  wingOpacity?: number;
+  particles?: 'snow' | 'wisps' | 'petals' | 'leaves';
+  /** how much the eyes glow (shadow) */
+  eyeGlow?: number;
 }
 
 const mix = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
@@ -37,6 +48,26 @@ const darker = (a: string, k: number) => `#${new THREE.Color(a).multiplyScalar(1
 export const DRAGON_LOOK: Look = {
   top: '#b5392b', alt: '#9c2f25', band: '#63191a', head: '#b5392b', face: 'dragon', iris: '#f29a1d',
   plate: '#b98c52', tail: 'spike', tailColor: '#a6773f', block: [0.9, 0.9, 0.9], thin: 0.38,
+};
+
+/** The baby-dragon variants of the shop (docs/concepts/09-shop-screen-v2.webp): the dragon model in new colours. */
+export const DRAGON_VARIANTS: Record<string, Look> = {
+  x_glacier: {
+    ...DRAGON_LOOK, top: '#eef5fa', alt: '#dde9f2', band: '#7fb2dd', head: '#f2f7fb', iris: '#3a9fe6', plate: '#a9d9f2', tailColor: '#9fd2f0',
+    horn: 'crystal', hornColor: '#bfe6fb', crest: 'crystal', membrane: '#a8d6f3', bone: '#eaf5fb', wingOpacity: 0.78, particles: 'snow',
+  },
+  x_shadow: {
+    ...DRAGON_LOOK, top: '#2e2a36', alt: '#38323f', band: '#6a3cae', head: '#2e2a36', iris: '#b46cff', plate: '#7a4fd0', tailColor: '#8a5cf0',
+    horn: 'curled', hornColor: '#221e28', membrane: '#4a2a78', bone: '#34303c', particles: 'wisps', eyeGlow: 0.9,
+  },
+  x_sakura: {
+    ...DRAGON_LOOK, top: '#f4bccf', alt: '#f8d3df', band: '#fff2f5', head: '#f6c8d7', iris: '#7a3550', plate: '#f4a2bd', tailColor: '#f3a9c2',
+    horn: 'soft', hornColor: '#fff1f5', crest: 'blossom', membrane: '#f3afc6', bone: '#fff3f6', particles: 'petals',
+  },
+  x_jade: {
+    ...DRAGON_LOOK, top: '#2f9d69', alt: '#27885a', band: '#1d6645', head: '#30a06b', iris: '#f2c23e', plate: '#d9a83e', tailColor: '#d9a83e',
+    horn: 'ridged', hornColor: '#e0b24a', membrane: '#3dab5a', bone: '#d9a83e', particles: 'leaves',
+  },
 };
 
 /** The default snake, matched to docs/concepts/02-overall-style.webp. */
@@ -61,7 +92,7 @@ const FACE_KEEP = new Set(['crystal', 'skeleton', 'train', 'golem', 'ghost']);
 
 /** The look for any skin: the four concept skins are fixed, the rest derive from the catalog colours. */
 export function lookFor(skin: SkinItem): Look {
-  if (skin.shape === 'dragon') return DRAGON_LOOK;
+  if (skin.shape === 'dragon') return DRAGON_VARIANTS[skin.id] ?? DRAGON_LOOK;
   if (skin.shape === 'phoenix') return PHOENIX_LOOK;
   if (skin.shape === 'mech') return MECH_LOOK;
   if (skin.id === 'classic') return LIME_LOOK;

@@ -11,7 +11,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { SnakeFrame } from '../Snake.tsx';
-import { clay, geo, gloss, glow, gradient, matte, pillow, shared, taperedTube, wedge } from './clay.ts';
+import { clay, geo, gloss, glow, gradient, matte, merge, pillow, shared, taperedTube, wedge } from './clay.ts';
 import { Eye } from './Eye.tsx';
 import { newReaction, stepReaction, type Reaction } from './react.ts';
 import { Burst } from './Breath.tsx';
@@ -41,7 +41,7 @@ const D = {
   snout: () => geo('d-snout', () => pillow(wedge(0.66, 0.46, 0.84, 0.2, 0.16, 0.2, 6), 0.04)),
   nose: () => geo('d-nose', () => new THREE.SphereGeometry(0.5, 28, 18)),
   jaw: () => geo('d-jaw', () => wedge(0.58, 0.18, 0.74, 0.08, 0.22, 0, 4)),
-  mouth: () => geo('d-mouth', () => new RoundedBoxGeometry(0.6, 0.1, 0.66, 2, 0.04)),
+  mouth: () => geo('d-mouth', () => new RoundedBoxGeometry(0.42, 0.1, 0.62, 2, 0.04)),
   cheek: () => geo('d-cheek', () => new THREE.SphereGeometry(0.25, 20, 14)),
   brow: () => geo('d-brow', () => pillow(wedge(0.42, 0.2, 0.44, 0.09, 0.15, 0.4, 5), 0.1)),
   nostril: () => geo('d-nostril', () => new THREE.SphereGeometry(0.05, 12, 8)),
@@ -55,12 +55,47 @@ const D = {
       return gradient(g, 'y', [[0, '#6b3f1d'], [0.35, '#8e5b2c'], [0.75, '#a87a45'], [1, '#7a4d26']], (i) => Math.floor(i / (around + 1)) / along);
     }),
 };
+/** A ram's horn: it leaves the skull backwards, curls down and round and ends pointing forward. */
+const curledHorn = () =>
+  geo('d-horn-curled', () => {
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i <= 10; i++) {
+      const a = (i / 10) * Math.PI * 1.45;
+      const r = 0.3 - i * 0.012;
+      pts.push([0.06 + i * 0.018, 0.05 + Math.sin(a) * r, 0.05 + (1 - Math.cos(a)) * r * 0.9]);
+    }
+    return taperedTube(pts, 0.12, 0.02, 12, 24, 8, 0.14);
+  });
+/** Ice crystals: a long shard and two short ones, faceted. */
+const crystalHorn = () =>
+  geo('d-horn-crystal', () => {
+    const shard = (len: number, r: number) => new THREE.CylinderGeometry(0, r, len, 6, 1).translate(0, len / 2, 0).toNonIndexed();
+    const a = shard(0.62, 0.08).rotateX(0.55);
+    const b = shard(0.36, 0.06).rotateX(0.9).rotateZ(-0.5).translate(0.06, 0, 0.05);
+    const c = shard(0.3, 0.05).rotateX(0.2).rotateZ(0.45).translate(-0.05, 0, 0.02);
+    const out = merge([a, b, c]);
+    out.computeVertexNormals();
+    return out;
+  });
+/** A short, soft, rounded horn (sakura). */
+const softHorn = () => geo('d-horn-soft', () => taperedTube([[0, -0.08, 0], [0.02, 0.12, 0.08], [0.04, 0.26, 0.22]], 0.1, 0.045, 14, 12));
+const petal = () => geo('d-petal', () => new THREE.SphereGeometry(0.07, 12, 8).scale(1, 0.35, 1.5).translate(0, 0, 0.08));
+const shardGeo = () => geo('d-shard', () => new THREE.CylinderGeometry(0, 0.07, 0.42, 6, 1).translate(0, 0.21, 0));
 const hornMat = () => shared('d-horn-mat', () => clay({ vertexColors: true, roughness: 0.5, sheen: 0.3 }));
 const goldHornMat = () => shared('d-horn-gold', () => clay({ color: '#f0c25a', roughness: 0.3, metalness: 0.7, sheen: 0 }));
 const mouthMat = () => matte('#4a0f12', 0.8);
 const nostrilMat = () => matte('#3a0c0c', 0.9);
 
 export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1, breath = true, goldHorns = false, smoke = false }: HeadProps & { horns?: number; fierce?: number; breath?: boolean; goldHorns?: boolean; smoke?: boolean }) {
+  const style = look.horn ?? 'ridged';
+  const hornGeo = style === 'curled' ? curledHorn() : style === 'crystal' ? crystalHorn() : style === 'soft' ? softHorn() : D.horn();
+  const tinted = useMemo(() => {
+    if (!look.hornColor) return null;
+    if (style === 'crystal') return new THREE.MeshPhysicalMaterial({ color: look.hornColor, roughness: 0.08, transmission: low ? 0 : 0.5, thickness: 0.3, clearcoat: 1, transparent: true, opacity: 0.9, emissive: look.hornColor, emissiveIntensity: 0.15, flatShading: true });
+    return clay({ color: look.hornColor, roughness: style === 'ridged' ? 0.32 : 0.5, metalness: style === 'ridged' ? 0.6 : 0, low });
+  }, [look.hornColor, style, low]);
+  useEffect(() => () => tinted?.dispose(), [tinted]);
+  const hornMaterial = goldHorns ? goldHornMat() : tinted ?? hornMat();
   const R = useReaction(frame, calm);
   const jaw = useRef<THREE.Group>(null);
   const brows = useRef<THREE.Group[]>([]);
@@ -90,29 +125,40 @@ export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1,
       ))}
       {/* the smile at the corners of the mouth */}
       {[1, -1].map((s) => (
-        <mesh key={s} geometry={D.smile()} material={nostrilMat()} position={[0.37 * s, -0.1, -0.44]} rotation={[0, (Math.PI / 2) * s, Math.PI * 1.05]} />
+        <mesh key={s} geometry={D.smile()} material={nostrilMat()} position={[0.315 * s, -0.08, -0.5]} rotation={[0, (Math.PI / 2) * s, Math.PI * 1.05]} />
       ))}
       {/* the jaw, hinged at the back, with a dark mouth */}
       <group ref={jaw} position={[0, -0.14, -0.18]}>
         <mesh geometry={D.jaw()} material={mat} position={[0, -0.02, -0.44]} castShadow />
         <mesh geometry={D.mouth()} material={mouthMat()} position={[0, 0.06, -0.5]} />
         {[1, -1].map((s) => (
-          <mesh key={s} geometry={D.fang()} material={gloss('#fff6e0')} position={[0.2 * s, 0.13, -0.78]} rotation={[Math.PI, 0, 0]} />
+          <mesh key={s} geometry={D.fang()} material={gloss('#fff6e0')} position={[0.15 * s, 0.11, -0.72]} rotation={[Math.PI, 0, 0]} />
         ))}
       </group>
       {[1, -1].map((s) => (
-        <mesh key={s} geometry={D.fang()} material={gloss('#fff6e0')} position={[0.22 * s, -0.12, -0.9]} />
+        <mesh key={s} geometry={D.fang()} material={gloss('#fff6e0')} position={[0.17 * s, -0.12, -0.92]} />
       ))}
       {/* eyes under heavy brows */}
       {[1, -1].map((s, i) => (
         <group key={s} scale={[s, 1, 1]}>
           <group position={[0.27, 0.3, -0.4]} rotation={[0.05, 0.3, 0]}>
-            <Eye r={0.18} iris={look.iris} sclera="#5a2a10" pupil={0.3} cap={1.2} lid={mat} rest={1.45} narrow={0.55} react={R} glow={0.22} />
+            <Eye r={0.18} iris={look.iris} sclera="#5a2a10" pupil={0.3} cap={1.2} lid={mat} rest={1.45} narrow={0.55} react={R} glow={look.eyeGlow ?? 0.22} />
           </group>
           <group ref={(g) => { if (g) brows.current[i] = g; }} position={[0.24, 0.48, -0.31]} rotation={[0, 0, 0.32]}>
             <mesh geometry={D.brow()} material={mat} rotation={[0.2, 0.2, 0]} castShadow />
           </group>
-          {horns > 0 && <mesh geometry={D.horn()} material={goldHorns ? goldHornMat() : hornMat()} position={[0.3, 0.6, 0.12]} rotation={[0, 0.1, -0.06]} scale={horns} castShadow />}
+          {horns > 0 && <mesh geometry={hornGeo} material={hornMaterial} position={style === 'curled' ? [0.36, 0.55, 0.1] : [0.3, 0.6, 0.12]} rotation={style === 'curled' ? [0, 0.35, -0.2] : [0, 0.1, -0.06]} scale={horns} castShadow />}
+        </group>
+      ))}
+      {look.crest === 'crystal' && [0, 1, 2, 3].map((i) => (
+        <mesh key={i} geometry={shardGeo()} material={tinted ?? hornMat()} position={[0, 0.7 - i * 0.05, -0.15 + i * 0.2]} rotation={[0.5 + i * 0.15, 0, 0]} scale={1 - i * 0.18} castShadow />
+      ))}
+      {look.crest === 'blossom' && [[0.12, 0.72, -0.18], [-0.16, 0.7, -0.05], [0.02, 0.66, 0.16], [0.26, 0.58, 0.18], [-0.28, 0.6, 0.2]].map((p, i) => (
+        <group key={i} position={p as [number, number, number]} rotation={[-0.3 + i * 0.1, i * 1.3, 0.1]} scale={1 - (i % 2) * 0.2}>
+          {[0, 1, 2, 3, 4].map((k) => (
+            <mesh key={k} geometry={petal()} material={matte(k % 2 ? '#ffd6e4' : '#ffe8f0', 0.55)} rotation={[0, (k / 5) * Math.PI * 2, 0]} />
+          ))}
+          <mesh geometry={D.nostril()} material={matte('#f6c84a', 0.5)} scale={1.1} />
         </group>
       ))}
       {/* the chin and throat take the underside colour */}

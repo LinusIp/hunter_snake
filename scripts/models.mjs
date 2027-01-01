@@ -22,6 +22,8 @@ const STANDARD = [
   ['people-flee', 'm=people&act=flee', '07-villagers-knights'],
   ['apple', 'm=apple', '02-overall-style'],
   ['evolution', 'm=evo', '01-dragon-sheet'],
+  ['shop-1', 'm=shop&skins=x_dragon,x_glacier,x_shadow', '09-shop-screen-v2'],
+  ['shop-2', 'm=shop&skins=x_phoenix,x_sakura,x_jade', '09-shop-screen-v2'],
 ];
 // The sculpted (Tripo) dragon parts next to the crops they were made from: node scripts/models.mjs <out> glb
 const GLB = [

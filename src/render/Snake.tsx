@@ -28,6 +28,8 @@ export interface SnakeFrame {
   low?: boolean;
   /** 0..1: how far the jaw should open (food just ahead). */
   mouth?: number;
+  /** A posed snake off the grid (the shop's upright coil): a 3D point per block, head first. */
+  pose3?: { x: number; y: number; z: number }[];
 }
 
 

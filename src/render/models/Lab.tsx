@@ -21,6 +21,7 @@ import { Apple } from './Apple.tsx';
 import { EvolutionLineup } from './Evolution.tsx';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { GlbLab } from './Glb.tsx';
+import { ShopSnake } from './ShopPose.tsx';
 import { DragonHead } from './Heads.tsx';
 import { DRAGON_LOOK } from './looks.ts';
 import { clay } from './clay.ts';
@@ -48,7 +49,11 @@ function Cam() {
   useEffect(() => {
     const c = camera as THREE.PerspectiveCamera;
     const n = num('n', 14);
-    if (m === 'glb' || m === 'part') {
+    if (m === 'shop') {
+      const k = (q.get('skins') ?? 'x_dragon').split(',').length;
+      c.position.set(0, 3, 8 + k * 7);
+      c.lookAt(0, 0.9, 0);
+    } else if (m === 'glb' || m === 'part') {
       // one sculpted part, seen as in its concept crop
       const part = q.get('part') ?? 'head';
       const d = part === 'whole' ? 6.5 : part === 'head' ? 3.4 : 2.8;
@@ -159,7 +164,7 @@ function Scene() {
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
     </>
   );

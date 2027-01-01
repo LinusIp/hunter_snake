@@ -89,15 +89,15 @@ function boneGeo(low: boolean): THREE.BufferGeometry {
   });
 }
 
-const membraneMat = (color: string, low: boolean) =>
-  shared(`bat-skin-${color}-${low}`, () => {
-    const m = clay({ color, roughness: 0.72, low, sheen: 0.15 });
+const membraneMat = (color: string, low: boolean, opacity = 1) =>
+  shared(`bat-skin-${color}-${low}-${opacity}`, () => {
+    const m = clay({ color, roughness: 0.72, low, sheen: 0.15, transparent: opacity < 1, opacity });
     m.side = THREE.DoubleSide;
     return m;
   });
 const boneMat = (color: string, low: boolean) => shared(`bat-bone-${color}-${low}`, () => clay({ color, roughness: 0.55, low }));
 
-export function BatWings({ pose, calm, low, size = 1, membrane = '#86261f', bone = '#d9b68c', lift = 0.3 }: { pose: React.RefObject<WingPose>; calm?: boolean; low?: boolean; size?: number; membrane?: string; bone?: string; lift?: number }) {
+export function BatWings({ pose, calm, low, size = 1, membrane = '#86261f', bone = '#d9b68c', lift = 0.3, opacity = 1 }: { pose: React.RefObject<WingPose>; calm?: boolean; low?: boolean; size?: number; membrane?: string; bone?: string; lift?: number; opacity?: number }) {
   const sides = useRef<THREE.Group[]>([]);
   const amp = useRef(0.2);
   useFrame((_, dt) => {
@@ -124,7 +124,7 @@ export function BatWings({ pose, calm, low, size = 1, membrane = '#86261f', bone
             <group ref={(g) => { if (g) sides.current[i] = g; }}>
               {/* the wing plane leans back over the body */}
               <group rotation={[0.42, 0, 0]}>
-                <mesh geometry={membraneGeo(!!low)} material={membraneMat(membrane, !!low)} castShadow frustumCulled={false} />
+                <mesh geometry={membraneGeo(!!low)} material={membraneMat(membrane, !!low, opacity)} castShadow frustumCulled={false} />
                 <mesh geometry={boneGeo(!!low)} material={boneMat(bone, !!low)} castShadow frustumCulled={false} />
               </group>
             </group>

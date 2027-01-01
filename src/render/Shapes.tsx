@@ -25,7 +25,7 @@ import { MAX_STAGE, stageParts } from './models/stages.ts';
 import { Crown, EGG_TOOTH, Frill, LEGS_GEO, Mane } from './models/EvoParts.tsx';
 import { GlbHead, GlbWings, PartView, useSkinParts } from './models/Glb.tsx';
 import { Burst } from './models/Breath.tsx';
-import { emberFlake } from './models/sprites.ts';
+import { emberFlake, particleMaterial, softDot } from './models/sprites.ts';
 
 type Seg = 'tube' | 'box' | 'sphere' | 'octa' | 'rock' | 'wagon' | 'vertebra' | 'capsule';
 type Attach = 'armour' | 'spines' | 'feathers' | 'plates' | 'ribs' | 'fins' | 'wheels' | 'thorns';
@@ -171,6 +171,11 @@ const SPIN = new THREE.Matrix4();
 const SHRINK = new THREE.Matrix4();
 const OFFSET = new THREE.Matrix4();
 const BLOB_M = new THREE.Matrix4();
+const AX = new THREE.Vector3();
+const AY = new THREE.Vector3();
+const AZ = new THREE.Vector3();
+const BASIS = new THREE.Matrix4();
+const QB = new THREE.Quaternion();
 const BLOB_GEO = new THREE.CircleGeometry(0.55, 24).rotateX(-Math.PI / 2);
 let blobMat: THREE.MeshBasicMaterial | null = null;
 const getBlobMat = () => (blobMat ??= new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: '#000000', opacity: 0.32 }));
@@ -375,10 +380,15 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       P.x[i] = jump ? cur.x : prev.x + (cur.x - prev.x) * ease;
       P.z[i] = jump ? cur.z : prev.z + (cur.z - prev.z) * ease;
     }
+    const posed = f.pose3 && f.pose3.length >= n ? f.pose3 : null;
+    if (posed) for (let i = 0; i < n; i++) {
+      P.x[i] = (posed[i] as { x: number }).x;
+      P.z[i] = (posed[i] as { z: number }).z;
+    }
     for (let i = 1; i < n; i++) {
       const dx = (P.x[i - 1] as number) - (P.x[i] as number);
       const dz = (P.z[i - 1] as number) - (P.z[i] as number);
-      P.yaw[i] = Math.abs(dx) + Math.abs(dz) > 1e-3 && Math.abs(dx) + Math.abs(dz) < 1.5 ? Math.atan2(-dx, -dz) : (P.yaw[i - 1] as number);
+      P.yaw[i] = Math.abs(dx) + Math.abs(dz) > 1e-3 && (posed || Math.abs(dx) + Math.abs(dz) < 1.5) ? Math.atan2(-dx, -dz) : (P.yaw[i - 1] as number);
     }
     // the head leads the turn, leans into it and settles
     let d = DIR_ANGLE[f.dir] - yawRef.current;
@@ -422,10 +432,27 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       const yaw = P.yaw[i] as number;
       const s = P.s[i] as number;
       const wave = anim ? Math.sin(t * (calm ? 2.2 : 8) - i * 0.7) * (calm ? 0.04 : 0.025) : 0;
-      const y = -0.5 + (bh / 2) * s + 0.02 + wave * s + (f.alive ? 0 : -0.1) + (def.float ? 0.22 + (anim ? Math.sin(t * 2 - i * 0.4) * 0.1 : 0) : 0);
+      const y = posed
+        ? (posed[i] as { y: number }).y + wave * s * 0.5
+        : -0.5 + (bh / 2) * s + 0.02 + wave * s + (f.alive ? 0 : -0.1) + (def.float ? 0.22 + (anim ? Math.sin(t * 2 - i * 0.4) * 0.1 : 0) : 0);
       P.y[i] = y;
-      tmp.e.set(anim && !calm ? Math.cos(t * 8 - i * 0.7) * 0.05 : 0, yaw, 0);
-      tmp.q.setFromEuler(tmp.e);
+      if (posed) {
+        // along the curve, towards the block in front, upright blocks included
+        const a0 = posed[i - 1] as { x: number; y: number; z: number };
+        const b0 = posed[i] as { x: number; y: number; z: number };
+        tmp.p.set(a0.x - b0.x, a0.y - b0.y, a0.z - b0.z).normalize();
+        // the block's top faces up on the floor and turns to the back as the body rises, so the belly faces front
+        const rise = Math.abs(tmp.p.y);
+        AZ.copy(tmp.p).negate();
+        AY.set(0, 1 - rise, rise).normalize();
+        AX.crossVectors(AY, AZ).normalize();
+        AY.crossVectors(AZ, AX);
+        tmp.q.setFromRotationMatrix(BASIS.makeBasis(AX, AY, AZ));
+      } else {
+        tmp.e.set(anim && !calm ? Math.cos(t * 8 - i * 0.7) * 0.05 : 0, yaw, 0);
+        tmp.q.setFromEuler(tmp.e);
+      }
+      const blockQ = QB.copy(tmp.q);
       tmp.p.set(P.x[i] as number, y, P.z[i] as number);
       if (anim && (def.squash || def.wobble)) {
         const k = Math.sin(t * (def.squash ? 7 : 13) - i * 0.8) * (def.squash ? 0.12 : 0.07);
@@ -452,8 +479,11 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         const k = Math.hypot(gx, gz) < 1.5 ? js : 0;
         const jy = i === 1 ? y : ((P.y[i - 1] as number) + y) / 2;
         tmp.p.set((P.x[i] as number) + gx / 2, jy, (P.z[i] as number) + gz / 2);
-        tmp.e.set(0, Math.atan2(-gx, -gz), 0);
-        tmp.q.setFromEuler(tmp.e);
+        if (posed) tmp.q.copy(blockQ);
+        else {
+          tmp.e.set(0, Math.atan2(-gx, -gz), 0);
+          tmp.q.setFromEuler(tmp.e);
+        }
         OFFSET.compose(tmp.p, tmp.q, tmp.s.set(k, k, k && 1));
         joints.current.setMatrixAt(i - 1, OFFSET);
         joints.current.setColorAt(i - 1, c);
@@ -463,7 +493,9 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       }
       if (screws.current) screws.current.setMatrixAt(i - 1, tmp.m);
       if (blobs.current) {
-        BLOB_M.makeScale(s * 1.15, 1, s * 1.15).setPosition(P.x[i] as number, -0.485, P.z[i] as number);
+        const lift = Math.max(0, y - (-0.5 + (bh / 2) * s));
+        const bs = lift > 0.6 ? 0 : s * 1.15;
+        BLOB_M.makeScale(bs, 1, bs).setPosition(P.x[i] as number, -0.485, P.z[i] as number);
         blobs.current.setMatrixAt(i - 1, BLOB_M);
       }
       if (am && def.attach && (i < n - 1 || def.attach === 'armour')) {
@@ -537,10 +569,10 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       const idle = calm && !still ? Math.sin(t * 1.3) : 0;
       h.position.set(
         (P.x[0] as number) + Math.sin(t * 70) * 0.08 * hit,
-        (def.float ? 0.22 : 0) + (anim ? Math.sin(t * (calm ? 2.2 : 8)) * 0.025 : 0) - (f.alive ? 0 : 0.12) + (calm ? 0.1 + idle * 0.05 : 0) + (concept ? 0.04 : 0),
+        posed ? (posed[0] as { y: number }).y + idle * 0.05 : (def.float ? 0.22 : 0) + (anim ? Math.sin(t * (calm ? 2.2 : 8)) * 0.025 : 0) - (f.alive ? 0 : 0.12) + (calm ? 0.1 + idle * 0.05 : 0) + (concept ? 0.04 : 0),
         P.z[0] as number,
       );
-      h.rotation.set(calm ? -0.12 + idle * 0.05 : 0, yawRef.current + (calm ? Math.sin(t * 0.8) * 0.18 : 0) + hit * Math.sin(t * 50) * 0.12, lean.current + (calm ? Math.sin(t * 1.1) * 0.05 : 0));
+      h.rotation.set(calm ? -0.12 + idle * 0.05 : 0, (posed ? 0 : yawRef.current) + (calm ? Math.sin(t * 0.8) * 0.18 : 0) + hit * Math.sin(t * 50) * 0.12, lean.current + (calm ? Math.sin(t * 1.1) * 0.05 : 0));
       h.scale.set(1 + bite * 0.16, 1 - bite * 0.12, 1 + bite * 0.1);
       h.visible = visible;
     }
@@ -548,7 +580,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
     if (nk && n > 1) {
       const at = def.wings?.kind === 'bat' && !concept && n > 3 ? 2 : 1;
       nk.position.set(P.x[at] as number, (P.y[at] as number) ?? 0, P.z[at] as number);
-      nk.rotation.y = P.yaw[at] as number;
+      nk.rotation.y = posed ? 0 : (P.yaw[at] as number);
       nk.scale.setScalar(P.s[at] as number);
       nk.visible = visible;
     }
@@ -615,12 +647,13 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       <group ref={neck}>
         {glb.wing && <GlbWings part={glb.wing} pose={pose} calm={calm} />}
         {!glb.wing && def.wings && wingSize > 0.01 && (def.wings.kind === 'bat'
-          ? <BatWings pose={pose} calm={calm} low={low} size={wingSize} />
+          ? <BatWings pose={pose} calm={calm} low={low} size={wingSize} membrane={look.membrane} bone={look.bone} opacity={look.wingOpacity} />
           : def.wings.kind === 'feather'
             ? <FeatherWings pose={pose} calm={calm} low={low} size={calm ? 1 : 0.72} />
             : <Wings pose={pose} kind={def.wings.kind} size={def.wings.size} color={skin.accent} color2={skin.body} />)}
       </group>
       {skin.shape === 'phoenix' && <EmberCloud pose={pose} />}
+      {look.particles && <FloatCloud pose={pose} kind={look.particles} />}
       {def.extras?.includes('sparks') && <Sparks pose={pose} color={skin.accent} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={alwaysTrail} />}
     </group>
@@ -709,6 +742,76 @@ function FlameTail({ frame, low }: { frame: () => SnakeFrame | null; low: boolea
       ))}
     </group>
   );
+}
+
+const CLOUD: Record<NonNullable<Look['particles']>, { colors: string[]; rise: number; size: number; rate: number }> = {
+  snow: { colors: ['#ffffff', '#e3f4ff', '#cbe9fb'], rise: -0.35, size: 0.16, rate: 14 },
+  wisps: { colors: ['#b46cff', '#8a4ee0', '#d6a8ff'], rise: 0.45, size: 0.3, rate: 12 },
+  petals: { colors: ['#ffc2d6', '#ffd9e6', '#f7a6c1'], rise: -0.25, size: 0.2, rate: 10 },
+  leaves: { colors: ['#58b85e', '#8fd06a', '#e0b24a'], rise: -0.2, size: 0.2, rate: 8 },
+};
+
+/** Particles drifting round the body: snow, violet wisps, cherry petals, leaves. Off on low quality. */
+function FloatCloud({ pose, kind }: { pose: React.RefObject<Pose>; kind: NonNullable<Look['particles']> }) {
+  const spec = CLOUD[kind];
+  const N = 32;
+  const data = useMemo(() => {
+    const pos = new Float32Array(N * 3).fill(-99);
+    const col = new Float32Array(N * 3);
+    const alpha = new Float32Array(N);
+    const psize = new Float32Array(N).fill(1);
+    const life = new Float32Array(N);
+    const vel = new Float32Array(N * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+    g.setAttribute('psize', new THREE.BufferAttribute(psize, 1));
+    return { pos, col, alpha, psize, life, vel, g, acc: 0, next: 0, pal: spec.colors.map((c) => new THREE.Color(c)) };
+  }, [spec]);
+  const mat = useMemo(() => particleMaterial(kind === 'wisps' ? softDot() : emberFlake(), spec.size), [kind, spec]);
+  useEffect(() => () => {
+    data.g.dispose();
+    mat.dispose();
+  }, [data, mat]);
+  const ref = useRef<THREE.Points>(null);
+  useFrame((state, dt) => {
+    const P = pose.current;
+    const pts = ref.current;
+    if (!P?.f || !pts) return;
+    const off = !!P.f.still || !!P.f.low;
+    pts.visible = !off;
+    if (off || P.n < 2) return;
+    mat.uniforms.uScale!.value = state.size.height * 0.9;
+    const D = data;
+    D.acc += dt * spec.rate;
+    while (D.acc >= 1) {
+      D.acc -= 1;
+      const i = D.next;
+      D.next = (D.next + 1) % N;
+      const k = Math.floor(Math.random() * P.n);
+      D.pos.set([(P.x[k] as number) + (Math.random() - 0.5) * 1.4, (P.y[k] as number || 0) + 0.2 + Math.random() * (spec.rise < 0 ? 1.2 : 0.3), (P.z[k] as number) + (Math.random() - 0.5) * 1.4], i * 3);
+      D.vel.set([(Math.random() - 0.5) * 0.25, spec.rise * (0.6 + Math.random() * 0.6), (Math.random() - 0.5) * 0.25], i * 3);
+      D.life[i] = 1;
+      const c = D.pal[Math.floor(Math.random() * D.pal.length)] as THREE.Color;
+      D.col.set([c.r, c.g, c.b], i * 3);
+      D.psize[i] = 0.7 + Math.random() * 0.6;
+    }
+    for (let i = 0; i < N; i++) {
+      const l = D.life[i] as number;
+      if (l <= 0) {
+        D.alpha[i] = 0;
+        continue;
+      }
+      D.life[i] = l - dt * 0.45;
+      D.pos[i * 3] = (D.pos[i * 3] as number) + ((D.vel[i * 3] as number) + Math.sin(P.t * 2 + i) * 0.15) * dt;
+      D.pos[i * 3 + 1] = (D.pos[i * 3 + 1] as number) + (D.vel[i * 3 + 1] as number) * dt;
+      D.pos[i * 3 + 2] = (D.pos[i * 3 + 2] as number) + (D.vel[i * 3 + 2] as number) * dt;
+      D.alpha[i] = Math.min(1, l * 3, (1 - l) * 6) * 0.9;
+    }
+    for (const key of ['position', 'color', 'alpha', 'psize']) (D.g.attributes[key] as THREE.BufferAttribute).needsUpdate = true;
+  });
+  return <points ref={ref} geometry={data.g} material={mat} frustumCulled={false} />;
 }
 
 /** Embers drifting up off the phoenix's back. */
