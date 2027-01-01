@@ -5,6 +5,7 @@ import type { SkinItem } from '../shared/catalog.ts';
 import type { LevelDef } from '../game/types.ts';
 import { Counter, Logo, SkinSwatch } from './common.tsx';
 import { GameIcon, type IconName } from './icons.tsx';
+import { EggCounter } from '../story/ui/Hud.tsx';
 import { Play, Settings, UserRound } from 'lucide-react';
 
 /** The title card: the logo over the living world, and one thing to do. */
@@ -33,11 +34,11 @@ export function TitleScreen({ onStart }: { onStart: () => void }) {
   );
 }
 
-type Dest = 'market' | 'board' | 'trophies' | 'daily' | 'levels' | 'profile';
+type Dest = 'market' | 'board' | 'trophies' | 'daily' | 'levels' | 'profile' | 'nest';
 
 /** The main menu: the snake is the hero in the middle of the scene, the controls sit beside it. */
-export function MainMenu({ skin, continueLevel, dailyReady, onGo, onContinue }: {
-  skin: SkinItem; continueLevel: LevelDef | null; dailyReady: boolean; onGo: (d: Dest) => void; onContinue: (id: number) => void;
+export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContinue }: {
+  skin: SkinItem; continueLevel: LevelDef | null; dailyReady: boolean; eggs: number; onGo: (d: Dest) => void; onContinue: (id: number) => void;
 }) {
   const { progress, account } = useApp();
   const name = account.status === 'signed-in' || account.status === 'guest' ? account.name ?? 'Guest' : account.status === 'connecting' ? 'Connecting…' : 'Playing offline';
@@ -45,14 +46,15 @@ export function MainMenu({ skin, continueLevel, dailyReady, onGo, onContinue }: 
   return (
     <div className="pointer-events-auto absolute inset-0 flex flex-col p-3 sm:p-6" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
       <div className="flex items-start justify-between gap-2">
-        <button className="chip on-scene lift flex h-12 min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5" onClick={() => onGo('profile')} aria-label={`Profile and settings, ${name}`}>
+        <button className="chip on-scene lift flex h-12 min-w-0 items-center gap-2 rounded-full px-1.5 sm:pr-3" onClick={() => onGo('profile')} aria-label={`Profile and settings, ${name}`}>
           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${account.status === 'signed-in' ? 'bg-leaf text-[#0f2e0c]' : 'bg-well'}`} style={{ boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.15)' }}>
             <UserRound size={20} strokeWidth={2.5} />
           </span>
           <span className="display hidden max-w-36 truncate sm:inline">{name}</span>
-          <Settings size={20} strokeWidth={2.5} className="shrink-0 text-ink-3" />
+          <Settings size={20} strokeWidth={2.5} className="hidden shrink-0 text-ink-3 sm:block" />
         </button>
-        <div className="flex items-center gap-3 pl-3">
+        <div className="flex items-center gap-2 pl-2 sm:gap-3 sm:pl-3">
+          <span className="chip flex h-10 items-center rounded-full px-3"><EggCounter n={eggs} onClick={() => onGo('nest')} className="on-scene" /></span>
           <Counter icon="star" value={totalStars(progress)} label={`${totalStars(progress)} stars`} />
           <Counter icon="coin" value={progress.coins.toLocaleString()} label={`${progress.coins} coins`} />
         </div>

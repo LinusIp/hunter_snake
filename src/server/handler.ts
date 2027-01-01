@@ -6,7 +6,7 @@ import { verifyIdToken, type Account } from './auth.ts';
 import { LEVELS, levelById } from '../game/levels.ts';
 import { ITEM_BY_ID, type ItemKind } from '../shared/catalog.ts';
 import {
-  ACHIEVEMENTS, applyResult, buyBundle, buyItem, checkAchievements, claimDaily, equip, isUnlocked, newProgress, sanitize, totalStars,
+  ACHIEVEMENTS, applyResult, buyBundle, buyItem, checkAchievements, claimDaily, equip, isUnlocked, markSeen, newProgress, sanitize, totalStars,
   type Achievement, type Progress,
 } from '../shared/progress.ts';
 import { checkName, checkRun, defaultName, readRun, serverStars } from '../shared/validate.ts';
@@ -132,6 +132,7 @@ export function capMigrated(input: unknown): Progress {
     p.owned.push(i.id);
   }
   p.daily = local.daily;
+  p.story = local.story;
   // achievements are re-earned from the capped progress (no coins for re-earning)
   const coins = p.coins;
   checkAchievements(p);
@@ -254,6 +255,13 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       if (!r.ok) return fail('Already claimed today. Come back tomorrow!', 409);
       await savePlayer(db, a.uid, progress, now);
       return json({ progress, achievements: ach(r.achievements) });
+    }
+
+    case 'POST story': {
+      // which story cutscenes have been watched: cosmetic, known ids only
+      if (!Array.isArray(body.seen) || body.seen.length > 100) return fail('Bad story');
+      if (markSeen(progress, body.seen)) await savePlayer(db, a.uid, progress, now);
+      return json({ progress });
     }
 
     case 'POST name': {

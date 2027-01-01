@@ -257,3 +257,11 @@ h1, h2, h3, .display, .btn, [role='tab'] { font-family: var(--font-display); fon
 .dark .tab-on { background: linear-gradient(180deg, #4b527f, #363c63); color: #fff; box-shadow: 0 3px 0 #11142a, 0 6px 10px -6px rgba(0, 0, 0, 0.5); }
 .dark .tab-off { color: #b9b4d6; }
 .dark .tab-off:hover { background: rgba(60, 66, 101, 0.6); }
+
+/* ---- story (src/story/ui) */
+@keyframes story-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 196, 61, 0)); transform: scale(1); } 50% { filter: drop-shadow(0 0 18px rgba(255, 196, 61, 0.95)); transform: scale(1.06); } }
+@keyframes story-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.story-glow { animation: story-glow 1.6s ease-in-out infinite; }
+.story-bob { animation: story-bob 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .story-glow, .story-bob { animation: none !important; } }
+.reduced-motion .story-glow, .reduced-motion .story-bob { animation: none !important; }

@@ -13,6 +13,10 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await expect(page.getByText('Select level')).toBeVisible();
   await page.getByRole('button', { name: /Green Valley/ }).click();
   await page.getByRole('button', { name: 'Start level' }).click();
+  // first play: the story intro, then the world card
+  await expect(page.getByRole('dialog', { name: 'The Stolen Clutch' })).toBeVisible();
+  await page.getByRole('button', { name: /Skip/ }).click();
+  await page.getByRole('button', { name: "Let's go!" }).click();
   await expect(page.getByText('Eat 5 castles')).toBeVisible();
   // wait for the countdown to finish, then steer
   await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 30_000 });
@@ -42,6 +46,28 @@ test('market, trophies, leaderboard and profile open', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: /Profile and settings/ }).click();
   await expect(page.getByText('Profile & settings')).toBeVisible();
+});
+
+test('story: intro plays through, the Nest opens, seen cutscenes are remembered', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('hs_story_auto', '0'));
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: /dragon eggs rescued/ }).click();
+  await expect(page.getByText('The Nest')).toBeVisible();
+  await page.getByRole('tab', { name: /Ember/ }).click();
+  await page.getByRole('button', { name: 'The Stolen Clutch' }).click();
+  const intro = page.getByRole('dialog', { name: 'The Stolen Clutch' });
+  await expect(intro).toBeVisible();
+  // click through every line of every shot
+  for (let i = 0; i < 40 && (await intro.isVisible()); i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(60);
+  }
+  await expect(intro).toBeHidden();
+  const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('hs_progress_v2') ?? '{}').story?.seen);
+  expect(seen).toContain('intro');
+  expect(errors).toEqual([]);
 });
 
 test('the title card leads to the menu', async ({ page }) => {

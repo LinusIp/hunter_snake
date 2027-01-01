@@ -13,6 +13,7 @@ import { GameIcon, POWER_ICON, POWER_NAME } from './icons.tsx';
 import { ITEM_BY_ID, type SkinItem } from '../shared/catalog.ts';
 import { Check, CloudFog, Crosshair, Ghost, Info, Lock, Play, Shield, Shrink, Sparkles, Swords, Target, Timer, Users, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { LevelEggs } from '../story/ui/Hud.tsx';
 
 function currentWorld(levels: Record<string, { stars: number }>): number {
   const firstOpen = LEVELS.find((l) => !((levels[String(l.id)]?.stars ?? 0) > 0));
@@ -173,6 +174,7 @@ export function PreLevel({ level, onPlay }: { level: LevelDef; onPlay: (id: numb
         </div>
         <h3 className="mt-1.5 text-[24px] leading-tight sm:text-[28px]">{level.name}</h3>
         <p className="mt-1 flex items-center gap-2 text-base font-bold text-ink-2 sm:text-lg"><Target size={20} strokeWidth={2.5} className="shrink-0 text-brick" />{objectiveText(level)}</p>
+        <LevelEggs levelId={level.id} progress={progress} />
         <ol className="mt-4 grid grid-cols-3 gap-2" aria-label="Star goals">
           {([1, 2, 3] as const).map((n) => (
             <li key={n} className={`relative flex flex-col items-center gap-1 rounded-2xl py-2 ${n <= got ? 'bg-[#fff0c2] shadow-[inset_0_0_0_2px_#ffc43d]' : 'well'}`}>
