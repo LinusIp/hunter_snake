@@ -98,7 +98,19 @@ const TRAIL_EMOJI: Record<TrailItem['effect'], string> = {
   lightning: '⚡', notes: '🎶', coins: '🪙', petals: '🌸', ghosts: '👻', confetti: '🎊',
 };
 
+const SHAPE_EMOJI: Record<string, string> = {
+  dragon: '🐉', phoenix: '🔥', mech: '🤖', crystal: '💎', skeleton: '💀', kraken: '🐙', eel: '⚡', galaxy: '🌌', ninja: '🥷',
+  train: '🚂', plush: '🧸', gummy: '🍬', bee: '🐝', tiger: '🐯', ghost: '👻', cactus: '🌵', golem: '🌋', unicorn: '🦄',
+};
+
 export function ItemSwatch({ item, size = 44 }: { item: Item; size?: number }) {
+  if (item.kind === 'skin' && item.shape)
+    return (
+      <div className="relative">
+        <SkinSwatch skin={item} size={size} />
+        <span className="absolute -top-2 -left-2 drop-shadow" style={{ fontSize: size * 0.5 }} aria-hidden>{SHAPE_EMOJI[item.shape]}</span>
+      </div>
+    );
   if (item.kind === 'skin') return <SkinSwatch skin={item} size={size} />;
   const emoji = item.kind === 'hat' ? HAT_EMOJI[item.model] : TRAIL_EMOJI[item.effect];
   const color = item.kind === 'hat' ? item.color : item.color;

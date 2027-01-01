@@ -1,6 +1,6 @@
 # Hunter Snake 3D
 
-A 3D snake game: eat castles, dodge the hunters, beat the bosses. 110 levels in 11 worlds, 122 cosmetics,
+A 3D snake game: eat castles, dodge the hunters, beat the bosses. 110 levels in 11 worlds, 140 cosmetics (including 18 shaped, animated skins),
 cloud saves, achievements and worldwide leaderboards. Free, no ads, no trackers, no real money.
 
 Play: https://hunter-snake.pages.dev

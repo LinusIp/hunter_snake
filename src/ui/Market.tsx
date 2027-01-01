@@ -78,7 +78,7 @@ export function Market({ onBack }: { onBack: () => void }) {
         style={{ borderColor: selected === i.id ? RARITY[i.rarity].color : RARITY[i.rarity].color + '40' }}
         aria-label={`${i.name}, ${RARITY[i.rarity].label}${mine ? ', owned' : ''}`}
       >
-        {(i.rarity === 'legendary' || i.rarity === 'mythic') && <span className="shiny pointer-events-none absolute inset-0 rounded-xl" />}
+        {(i.rarity === 'legendary' || i.rarity === 'mythic' || i.rarity === 'exotic') && <span className="shiny pointer-events-none absolute inset-0 rounded-xl" />}
         <div className="flex h-14 items-center">
           <ItemSwatch item={i} size={40} />
         </div>
@@ -109,7 +109,7 @@ export function Market({ onBack }: { onBack: () => void }) {
                 <RarityTag rarity={item.rarity} />
               </div>
               <p className="text-xs text-slate-300">{item.desc}</p>
-              <p className="mt-1 text-[11px] uppercase tracking-wider text-slate-500">{item.kind === 'skin' ? `Skin · ${item.pattern}` : item.kind === 'hat' ? 'Hat' : 'Trail'}</p>
+              <p className="mt-1 text-[11px] uppercase tracking-wider text-slate-500">{item.kind === 'skin' ? (item.shape ? 'Shaped skin · animated' : `Skin · ${item.pattern}`) : item.kind === 'hat' ? 'Hat' : 'Trail'}</p>
               <div className="mt-3 flex gap-2">
                 {isOwned(item.id) ? (
                   equippedId(item.kind) === item.id ? (
@@ -160,7 +160,7 @@ export function Market({ onBack }: { onBack: () => void }) {
           </div>
           {(tab === 'skin' || tab === 'hat' || tab === 'trail') && (
             <div className="flex flex-wrap gap-1.5 px-3 pb-2 text-xs">
-              {(['all', 'common', 'rare', 'epic', 'legendary', 'mythic'] as const).map((r) => (
+              {(['all', 'common', 'rare', 'epic', 'legendary', 'mythic', 'exotic'] as const).map((r) => (
                 <button key={r} onClick={() => setRarity(r)} className={`rounded-full border px-2 py-0.5 font-bold ${rarity === r ? 'bg-white/20' : 'bg-black/30'}`} style={{ borderColor: r === 'all' ? '#ffffff33' : RARITY[r].color + '88', color: r === 'all' ? 'white' : RARITY[r].color }}>
                   {r === 'all' ? 'All' : RARITY[r].label}
                 </button>

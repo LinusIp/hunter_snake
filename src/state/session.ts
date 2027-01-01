@@ -30,6 +30,8 @@ export class Session {
   flash = 0;
   fx: Fx[] = [];
   banner: { text: string; until: number } | null = null;
+  /** When (performance.now) the snake last ate, got hit or took a power-up: drives reaction animations. */
+  react = { eat: -1e9, hit: -1e9, power: -1e9 };
   private listeners = new Set<() => void>();
   version = 0;
   private sinceBump = 0;
@@ -118,6 +120,7 @@ export class Session {
     const vibrate = (ms: number) => { if (!this.silent) vib(ms); };
     switch (e.t) {
       case 'eat':
+        this.react.eat = performance.now();
         play('eat', e.combo);
         this.add({ kind: 'burst', pos: e.pos, color: '#fbbf24', count: 18 });
         this.add({ kind: 'popup', pos: e.pos, color: e.combo > 1 ? '#f472b6' : '#fde047', text: `+${e.points}${e.combo > 1 ? `  x${e.combo}` : ''}` });
@@ -139,6 +142,7 @@ export class Session {
         this.shakeBy(0.3);
         break;
       case 'hunt':
+        this.react.eat = performance.now();
         play('hunt');
         this.add({ kind: 'burst', pos: e.pos, color: e.kind === 'villager' ? '#fca5a5' : '#f97316', count: 22 });
         this.add({ kind: 'popup', pos: e.pos, color: '#fca5a5', text: `+${e.points}` });
@@ -146,6 +150,7 @@ export class Session {
         vibrate(20);
         break;
       case 'hurt':
+        this.react.hit = performance.now();
         play('hurt');
         this.add({ kind: 'burst', pos: e.pos, color: '#ef4444', count: 26 });
         this.flash = 1;
@@ -159,6 +164,7 @@ export class Session {
         this.shakeBy(0.25);
         break;
       case 'power':
+        this.react.power = performance.now();
         play('power');
         this.add({ kind: 'ring', pos: e.pos, color: POWER_COLOR[e.power] ?? '#fff' });
         this.add({ kind: 'popup', pos: e.pos, color: POWER_COLOR[e.power] ?? '#fff', text: POWER_LABEL[e.power] ?? '' });

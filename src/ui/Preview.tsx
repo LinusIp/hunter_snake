@@ -36,8 +36,14 @@ function Stage({ look, spin }: { look: Look; spin: boolean }) {
     if (g.current && spin) g.current.rotation.y += d * 0.5;
   });
   const frame = useMemo(() => {
-    const f: SnakeFrame = { segments: PATH, prev: PATH, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true };
-    return () => f;
+    const f: SnakeFrame = { segments: PATH, prev: PATH, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false };
+    const start = performance.now();
+    return () => {
+      // show off the reactions: a gulp every 3 seconds
+      f.eatAge = ((performance.now() - start) / 1000) % 3;
+      f.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      return f;
+    };
   }, []);
   const skin = (ITEM_BY_ID.get(look.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem;
   const hat = look.hat ? (ITEM_BY_ID.get(look.hat) as HatItem) : null;

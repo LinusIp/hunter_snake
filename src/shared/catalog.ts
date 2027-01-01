@@ -3,7 +3,7 @@
  * checks prices and ownership against this same list. No real money, no random boxes.
  */
 
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'exotic';
 export type Pattern =
   | 'solid' | 'bands' | 'stripes' | 'gradient' | 'scales' | 'spots' | 'glow' | 'holo' | 'lava' | 'ice'
   | 'galaxy' | 'metal' | 'neon' | 'rainbow' | 'candy' | 'camo' | 'zebra' | 'checker' | 'diamond';
@@ -15,6 +15,11 @@ export type HatModel =
 export type TrailEffect =
   | 'sparkle' | 'fire' | 'bubbles' | 'hearts' | 'stars' | 'snow' | 'leaves' | 'pixels' | 'smoke' | 'rainbow'
   | 'lightning' | 'notes' | 'coins' | 'petals' | 'ghosts' | 'confetti';
+
+/** Skins that change the snake's shape, with animated parts (rendered in src/render/Shapes.tsx). */
+export type ShapeId =
+  | 'dragon' | 'phoenix' | 'mech' | 'crystal' | 'skeleton' | 'kraken' | 'eel' | 'galaxy' | 'ninja' | 'train'
+  | 'plush' | 'gummy' | 'bee' | 'tiger' | 'ghost' | 'cactus' | 'golem' | 'unicorn';
 
 export type Unlock = { type: 'achievement'; id: string } | { type: 'level'; level: number };
 
@@ -33,6 +38,7 @@ export interface SkinItem extends Base {
   kind: 'skin';
   head: string; body: string; accent: string; eye: string;
   pattern: Pattern;
+  shape?: ShapeId;
 }
 export interface HatItem extends Base { kind: 'hat'; model: HatModel; color: string; color2: string }
 export interface TrailItem extends Base { kind: 'trail'; effect: TrailEffect; color: string }
@@ -45,6 +51,7 @@ export const RARITY: Record<Rarity, { label: string; color: string; price: numbe
   epic: { label: 'Epic', color: '#c084fc', price: 1200, order: 2 },
   legendary: { label: 'Legendary', color: '#fbbf24', price: 3000, order: 3 },
   mythic: { label: 'Mythic', color: '#f43f5e', price: 7500, order: 4 },
+  exotic: { label: 'Exotic · Animated', color: '#2dd4bf', price: 6000, order: 5 },
 };
 
 type SkinRow = [id: string, name: string, rarity: Rarity, pattern: Pattern, head: string, body: string, accent: string, eye: string, desc: string];
@@ -142,6 +149,29 @@ const SKIN_ROWS: SkinRow[] = [
   ['daily', 'Loyal Serpent', 'rare', 'bands', '#86efac', '#1d4ed8', '#fde047', '#ffffff', 'A 7-day streak'],
 ];
 
+type ShapedRow = [id: string, name: string, shape: ShapeId, pattern: Pattern, head: string, body: string, accent: string, eye: string, price: number, desc: string];
+// The top tier: shaped, animated skins.
+const SHAPED_ROWS: ShapedRow[] = [
+  ['x_dragon', 'Dragon', 'dragon', 'scales', '#dc2626', '#7f1d1d', '#fbbf24', '#fde047', 9000, 'Horned and scaled. Wings flap as it flies; embers fly when it feeds.'],
+  ['x_phoenix', 'Phoenix', 'phoenix', 'lava', '#fb923c', '#c2410c', '#fde047', '#fff7ed', 9000, 'Wings of flame and a trail of feathers.'],
+  ['x_mech', 'Mecha Serpent', 'mech', 'metal', '#94a3b8', '#475569', '#22d3ee', '#22d3ee', 8000, 'Armour panels, glowing joints and a visor eye.'],
+  ['x_crystal', 'Crystal Serpent', 'crystal', 'ice', '#a5f3fc', '#818cf8', '#f0abfc', '#ffffff', 7500, 'Faceted gems that shimmer as it moves.'],
+  ['x_skeleton', 'Bone Serpent', 'skeleton', 'solid', '#f5f5f4', '#d6d3d1', '#a8a29e', '#84cc16', 6500, 'A rattling spine with a grinning skull.'],
+  ['x_kraken', 'Sea Serpent', 'kraken', 'scales', '#0d9488', '#134e4a', '#5eead4', '#fde047', 7500, 'Fins down its back and tentacle whiskers.'],
+  ['x_eel', 'Electric Eel', 'eel', 'neon', '#fde047', '#1e3a8a', '#fef08a', '#fef08a', 7000, 'Sparks arc between its segments.'],
+  ['x_galaxy', 'Galaxy Wyrm', 'galaxy', 'galaxy', '#818cf8', '#1e1b4b', '#f0abfc', '#ffffff', 9500, 'A starfield body with moons in orbit.'],
+  ['x_ninja', 'Ninja', 'ninja', 'solid', '#1f2937', '#111827', '#dc2626', '#fde047', 6500, 'Silent. A red scarf streams in the wind.'],
+  ['x_train', 'Express Train', 'train', 'metal', '#dc2626', '#1f2937', '#fbbf24', '#fef9c3', 7000, 'Choo choo! Wheels turn and the chimney puffs.'],
+  ['x_plush', 'Plush Snake', 'plush', 'solid', '#f9a8d4', '#fbcfe8', '#ffffff', '#1f2937', 5500, 'Soft and squishy. It squashes and stretches.'],
+  ['x_gummy', 'Gummy Worm', 'gummy', 'gradient', '#f472b6', '#a3e635', '#fde047', '#111827', 5500, 'Wobbly, see-through candy.'],
+  ['x_bee', 'Bumble Serpent', 'bee', 'zebra', '#fde047', '#eab308', '#111827', '#111827', 6000, 'Buzzing little wings and antennae.'],
+  ['x_tiger', 'Tiger Snake', 'tiger', 'zebra', '#fb923c', '#ea580c', '#111827', '#a3e635', 6000, 'Pointy ears, whiskers and a swishing tail.'],
+  ['x_ghost', 'Phantom', 'ghost', 'glow', '#e0f2fe', '#bae6fd', '#a78bfa', '#1e1b4b', 7000, 'Floats, fades and flickers.'],
+  ['x_cactus', 'Cactus Serpent', 'cactus', 'stripes', '#65a30d', '#3f6212', '#bef264', '#111827', 5500, 'Prickly spines and a flower on top.'],
+  ['x_golem', 'Magma Golem', 'golem', 'lava', '#f97316', '#292524', '#fde047', '#fde047', 8000, 'Stone chunks held together by glowing magma.'],
+  ['x_unicorn', 'Unicorn Serpent', 'unicorn', 'rainbow', '#fdf4ff', '#f5d0fe', '#a5f3fc', '#7c3aed', 8500, 'A horn, a rainbow mane, and sparkles.'],
+];
+
 const EARNED: Record<string, Unlock> = {
   hunterking: { type: 'level', level: 110 },
   starlord: { type: 'achievement', id: 'stars150' },
@@ -159,12 +189,17 @@ function priceFor(rarity: Rarity, i: number): number {
   return Math.max(50, base + (rarity === 'common' ? bump / 2 : rarity === 'rare' ? bump : bump * 4));
 }
 
-export const SKINS: SkinItem[] = SKIN_ROWS.map(([id, name, rarity, pattern, head, body, accent, eye, desc], i) => ({
-  kind: 'skin', id, name, rarity, pattern, head, body, accent, eye, desc,
-  price: i < 6 ? 0 : priceFor(rarity, i),
-  free: i < 6 ? true : undefined,
-  unlock: EARNED[id],
-}));
+export const SKINS: SkinItem[] = [
+  ...SKIN_ROWS.map(([id, name, rarity, pattern, head, body, accent, eye, desc], i): SkinItem => ({
+    kind: 'skin', id, name, rarity, pattern, head, body, accent, eye, desc,
+    price: i < 6 ? 0 : priceFor(rarity, i),
+    free: i < 6 ? true : undefined,
+    unlock: EARNED[id],
+  })),
+  ...SHAPED_ROWS.map(([id, name, shape, pattern, head, body, accent, eye, price, desc]): SkinItem => ({
+    kind: 'skin', id, name, rarity: 'exotic', shape, pattern, head, body, accent, eye, price, desc,
+  })),
+];
 
 type HatRow = [id: string, name: string, rarity: Rarity, model: HatModel, color: string, color2: string, desc: string];
 const HAT_ROWS: HatRow[] = [

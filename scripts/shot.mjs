@@ -18,7 +18,7 @@ for (const s of steps) {
   const cmd = i < 0 ? s : s.slice(0, i);
   const arg = i < 0 ? '' : s.slice(i + 1);
   if (cmd === 'click') await page.getByText(arg, { exact: false }).first().click();
-  else if (cmd === 'role') await page.getByRole('button', { name: arg }).first().click();
+  else if (cmd === 'role') await page.getByRole('button', { name: arg.startsWith('^') ? new RegExp(arg) : arg }).first().click();
   else if (cmd === 'key') await page.keyboard.press(arg);
   else if (cmd === 'wait') await page.waitForTimeout(Number(arg));
   else if (cmd === 'snap') await snap(arg);

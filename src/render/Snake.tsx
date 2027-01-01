@@ -6,6 +6,7 @@ import type { HatItem, SkinItem, TrailItem } from '../shared/catalog.ts';
 import type { Dir, Vec } from '../game/types.ts';
 import { patternTexture, shade, spriteTexture } from './textures.ts';
 import { HatModel } from './Hats.tsx';
+import { ShapedSnake } from './Shapes.tsx';
 
 export interface SnakeFrame {
   segments: Vec[];
@@ -18,6 +19,15 @@ export interface SnakeFrame {
   shielded: boolean;
   teleported: boolean;
   alive: boolean;
+  /** Seconds since the snake last ate / got hit / took a power-up (large when never). */
+  eatAge: number;
+  hitAge: number;
+  powerAge: number;
+  /** Moving fast (speed power-up). */
+  fast: boolean;
+  /** Static pose: reduced motion or low-end device. */
+  still?: boolean;
+  low?: boolean;
 }
 
 const MAX = 220;
@@ -106,6 +116,14 @@ export function makeSkinMaterials(skin: SkinItem): SkinMats {
   };
 }
 
+/** The bulge of a meal travelling down the body after eating. */
+export function gulp(f: SnakeFrame, i: number): number {
+  if (f.still || f.eatAge > 1.2) return 0;
+  const at = f.eatAge * 16;
+  const d = i - at;
+  return Math.exp(-(d * d) / 2) * 0.28;
+}
+
 /** Colour for a body segment: gradients, bands and rainbows are per-segment colours. */
 function segmentColor(skin: SkinItem, i: number, n: number, t: number, out: THREE.Color): THREE.Color {
   const hasMap = !!patternTexture(skin.pattern, skin.body, skin.accent) && skin.pattern !== 'metal' && skin.pattern !== 'ice';
@@ -134,7 +152,11 @@ function segmentColor(skin: SkinItem, i: number, n: number, t: number, out: THRE
   return out.multiplyScalar(taper);
 }
 
-export function SnakeBody({ frame, skin, hat, trail, alwaysTrail }: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
+export function SnakeBody(props: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
+  return props.skin.shape ? <ShapedSnake {...props} /> : <ClassicSnake {...props} />;
+}
+
+function ClassicSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
   const mats = useMemo(() => makeSkinMaterials(skin), [skin]);
   useEffect(() => () => mats.dispose(), [mats]);
   const inst = useRef<THREE.InstancedMesh>(null);
@@ -166,8 +188,8 @@ export function SnakeBody({ frame, skin, hat, trail, alwaysTrail }: { frame: () 
       const jump = Math.abs(cur.x - prev.x) + Math.abs(cur.z - prev.z) > 1.5;
       const x = jump ? cur.x : prev.x + (cur.x - prev.x) * ease;
       const z = jump ? cur.z : prev.z + (cur.z - prev.z) * ease;
-      const wob = f.alive ? Math.sin(t * 8 - i * 0.7) * 0.03 : 0;
-      const sc = Math.max(0.58, 0.96 - i * 0.012) * (i === n - 1 ? 0.78 : 1);
+      const wob = f.alive && !f.still ? Math.sin(t * 8 - i * 0.7) * 0.03 : 0;
+      const sc = Math.max(0.58, 0.96 - i * 0.012) * (i === n - 1 ? 0.78 : 1) * (1 + gulp(f, i));
       tmp.p.set(x, wob, z);
       tmp.s.set(sc, sc, sc);
       tmp.q.identity();
@@ -201,6 +223,10 @@ export function SnakeBody({ frame, skin, hat, trail, alwaysTrail }: { frame: () 
       while (d < -Math.PI) d += Math.PI * 2;
       yaw.current += d * Math.min(1, delta * 18);
       h.rotation.y = yaw.current;
+      const bite = f.still ? 0 : Math.max(0, 1 - f.eatAge * 5);
+      h.scale.set(1 + bite * 0.18, 1 - bite * 0.1, 1 + bite * 0.18);
+      const hit = f.still ? 0 : Math.max(0, 1 - f.hitAge * 2.5);
+      h.position.x += Math.sin(t * 70) * 0.09 * hit;
       const visible = !f.invincible || Math.floor(t * 12) % 2 === 0;
       h.visible = visible;
       mesh.visible = visible;
@@ -277,14 +303,14 @@ export function SnakeBody({ frame, skin, hat, trail, alwaysTrail }: { frame: () 
           </group>
         )}
       </group>
-      {trail && <Trail trail={trail} source={tail} always={alwaysTrail} />}
+      {trail && <SnakeTrail trail={trail} source={tail} always={alwaysTrail} />}
     </group>
   );
 }
 
 const TRAIL_N = 70;
 
-function Trail({ trail, source, always }: { trail: TrailItem; source: React.RefObject<THREE.Vector3>; always?: boolean }) {
+export function SnakeTrail({ trail, source, always }: { trail: TrailItem; source: React.RefObject<THREE.Vector3>; always?: boolean }) {
   const pts = useRef<THREE.Points>(null);
   const data = useMemo(() => {
     const pos = new Float32Array(TRAIL_N * 3).fill(-999);

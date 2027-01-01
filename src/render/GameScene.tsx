@@ -106,7 +106,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
   const trail = look.trail ? (ITEM_BY_ID.get(look.trail) as TrailItem | undefined) : null;
   const dark = theme.isNight;
   const frame = useMemo(() => {
-    const f: SnakeFrame = { segments: [], prev: [], t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true };
+    const f: SnakeFrame = { segments: [], prev: [], t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false };
     return () => {
       const st = session.state;
       f.segments = st.snake;
@@ -119,9 +119,16 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       f.shielded = st.power.shield;
       f.teleported = st.teleported;
       f.alive = st.status !== 'lost';
+      const now = performance.now();
+      f.eatAge = (now - session.react.eat) / 1000;
+      f.hitAge = (now - session.react.hit) / 1000;
+      f.powerAge = (now - session.react.power) / 1000;
+      f.fast = powerActive(st, 'speed');
+      f.still = reducedMotion;
+      f.low = quality === 'low';
       return f;
     };
-  }, [session]);
+  }, [session, reducedMotion, quality]);
   const drain = useMemo(() => () => {
     const out = session.fx;
     session.fx = [];

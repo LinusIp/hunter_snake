@@ -14,13 +14,15 @@
 - 1–3 stars per level by score.
 
 ## Milestone 3 — Cosmetics and market (done)
-- 83 skins, 23 hats, 16 trails over 5 rarity tiers; procedural patterns and materials; 3D try-on preview.
+- 101 skins (83 patterned + 18 shaped, animated "Exotic" skins: dragon with flapping wings, phoenix, mech, crystal, bone, sea serpent, electric eel, galaxy wyrm with moons, ninja with scarf, train with turning wheels, plush, gummy, bee, tiger, phantom, cactus, magma golem, unicorn), 23 hats, 16 trails over 6 rarity tiers; procedural patterns and materials; 3D try-on preview that plays the animations.
+- Reaction animations for every skin: a gulp bulge after eating, head squash, hit shake, blinking, body wave, tail wag. Still pose under reduced motion; less per-segment animation on low quality.
 - Daily deals (30% off, same for everyone), 9 bundles, fixed price list, coins from levels/stars/achievements/daily reward.
 
 ## Milestone 4 — Accounts, cloud saves, leaderboards (done in code)
-- Firebase Auth (guest → Google or email), tokens verified on the server.
+- Firebase Auth like Atlas: guest first, "Continue with Google" links the guest (same user id, nothing lost); popup with redirect fallback. Buying needs a Google account (server refuses guests). Tested end to end with a fake Firebase and the real server code.
 - Pages Function + D1: progress, purchases and daily reward are server-side; results pass plausibility checks and a rate limit.
 - Leaderboards: stars, total score, weekly, per level. Display names with an abuse filter. Local progress migrates on first sign-in.
 
-## Next
-- Deploy and verify live; tune star thresholds; more polish.
+## Deployment
+- Cloudflare Pages project `hunter-snake` (GitHub integration, production branch `main`) and D1 `hunter-snake-db` (bound as `DB`) exist.
+- Waiting on: merge of `claude/hunter-snake-v2` into `main` (needs the user's approval), then Firebase authorized domain `hunter-snake.pages.dev`, then making the repo private.
