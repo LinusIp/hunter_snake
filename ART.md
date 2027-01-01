@@ -66,6 +66,6 @@ The Playwright screenshots in `docs/screenshots/` (desktop 1280Ã—800, phone 390Ã
 
 - **Kit:** `src/render/clay.ts` builds models from bevelled primitives, paints them with vertex colours and merges them, so each model is one mesh and repeated ones are instanced.
 - **Snakes:** soft cubes packed along the path, shrinking to a thin tail. Plain skins alternate two shades. Most skins share the cute cube head; the dragon, phoenix and mech have their own.
-- **Board:** every cell is a real tile with depth on an island of blocks; pits are true holes. Valley, Reef and Clockwork have their own surroundings in `Worlds.tsx`.
+- **Board:** every cell is a real tile with depth on an island of blocks; pits are true holes. Every world has its own island, walls, props, backdrop, life and story states in `src/render/worlds/` (see docs/worlds.md).
 - **People and castles:** `People.tsx`. Castles stay the prey (levels are "Eat 5 castles"), so the apple in the concept isn't used.
 - **Looking at a model:** `npm run dev`, then `/gallery.html?skin=x_dragon`, `?people` or `?level=23&from=15,16,18`. It isn't part of the build.

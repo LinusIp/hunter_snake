@@ -63,7 +63,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   NIGHT: {
     id: 'NIGHT', name: 'Midnight Realm',
-    art: { skyTop: '#160a3a', skyHorizon: '#4a2a7a', boardA: '#5b3a9a', boardB: '#52348c', trim: '#2a1a4a', key: '#c7b8ff', keyIntensity: 1.12, fillSky: '#5b4aa0', fillGround: '#2a1a4a', fillIntensity: 0.52, rim: '#a78bfa', rimIntensity: 1.6, exposure: 1.05 },
+    art: { skyTop: '#160a3a', skyHorizon: '#4a2a7a', boardA: '#5b3a9a', boardB: '#52348c', trim: '#2a1a4a', key: '#e0e4ff', keyIntensity: 1.7, fillSky: '#6a78c0', fillGround: '#2a2a4a', fillIntensity: 0.7, rim: '#a78bfa', rimIntensity: 1.6, exposure: 1.05 },
     sky: '#2e1065', ground: '#2a1650', grid: '#581c87',
     ambientIntensity: 0.4, lightColor: '#c4b5fd', sunColor: '#f8fafc', sunPosition: [40, 20, -40],
     fogColor: '#2e1065', fogNear: 10, fogFar: 60, treeColor: '#7c3aed', hillColor: '#4c1d95', prop: 'tree',
@@ -175,7 +175,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   HAUNTED: {
     id: 'HAUNTED', name: 'Haunted Hollow',
-    art: { skyTop: '#0b1020', skyHorizon: '#2b3350', boardA: '#6f6a78', boardB: '#625d6b', trim: '#1a1715', key: '#c9d4ff', keyIntensity: 1.5, fillSky: '#7480ad', fillGround: '#3a3446', fillIntensity: 0.9, rim: '#a3e635', rimIntensity: 1.6, exposure: 1.05 },
+    art: { skyTop: '#0b1020', skyHorizon: '#2b3350', boardA: '#4a4640', boardB: '#423e39', trim: '#1a1715', key: '#d8e0ff', keyIntensity: 1.9, fillSky: '#56608a', fillGround: '#2a2520', fillIntensity: 0.75, rim: '#a3e635', rimIntensity: 1.6, exposure: 1.1 },
     sky: '#0f172a', ground: '#2a2622', grid: '#3f3f46',
     ambientIntensity: 0.35, lightColor: '#a7f3d0', sunColor: '#d9f99d', sunPosition: [35, 25, -40],
     fogColor: '#111827', fogNear: 8, fogFar: 40, treeColor: '#27272a', hillColor: '#1f2937', prop: 'tomb',

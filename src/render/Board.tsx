@@ -6,8 +6,12 @@ import { GRID, SIZE, type Tile, type Vec } from '../game/types.ts';
 import type { Theme } from '../game/themes.ts';
 import { laserOn, type GameState } from '../game/engine.ts';
 import { arrowTexture, patternTexture } from './textures.ts';
-import { Floor, Walls } from './Floor.tsx';
-import { ball, CLAY, hash, Kit, lumpy, model } from './clay.ts';
+import { Kit, hash, type Built } from './worlds/kit.ts';
+import { kitMaterials } from './worlds/materials.ts';
+import { styleFor } from './worlds/index.ts';
+import { useWorldMood } from './worlds/mood.ts';
+import { iceTile } from './worlds/tiles.ts';
+import type { WorldStyle } from './worlds/island.ts';
 
 const PORTAL_COLORS = ['#22d3ee', '#f0abfc', '#fde047', '#86efac'];
 
@@ -42,10 +46,9 @@ function Instanced({ cells, geometry, material, y = 0, scaleY = 1, cast = true }
 
 const planeGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
 
-export function Board({ state, theme, quality }: { state: () => GameState; theme: Theme; quality: 'high' | 'low' }) {
+export function Board({ state, theme, quality = 'high' }: { state: () => GameState; theme: Theme; quality?: 'high' | 'low' }) {
   const s0 = state();
   const tiles = s0.tiles;
-  const walls = useCells(tiles, 'wall');
   const pits = useCells(tiles, 'pit');
   const ice = useCells(tiles, 'ice');
   const lasers = useCells(tiles, 'laser');
@@ -55,16 +58,16 @@ export function Board({ state, theme, quality }: { state: () => GameState; theme
 
   const mats = useMemo(() => ({
     pit: new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
-    ice: new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', emissive: '#0ea5e9', emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.8, map: patternTexture('ice', '#bae6fd', '#ffffff') }),
+    ice: new THREE.MeshPhysicalMaterial({ color: '#bfe9ff', emissive: '#38bdf8', emissiveIntensity: 0.15, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.45, map: patternTexture('ice', '#bae6fd', '#ffffff'), depthWrite: false }),
   }), [theme]);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 
   return (
     <group>
-      <Floor tiles={tiles} theme={theme} quality={quality} />
-      <Walls cells={walls} theme={theme} quality={quality} />
-      <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-0.98} cast={false} />
-      <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.47} cast={false} />
+      <Floor tiles={tiles} theme={theme} low={quality === 'low'} />
+      <Walls tiles={tiles} theme={theme} />
+      <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-1.0} cast={false} />
+      <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.495} cast={false} />
       {lasers.length > 0 && <Lasers cells={lasers} state={state} />}
       {arrows.map((c) => (
         <ArrowTile key={`${c.x},${c.z}`} pos={c} tile={tiles[(c.z + GRID) * SIZE + (c.x + GRID)] as Tile} theme={theme} />
@@ -77,6 +80,118 @@ export function Board({ state, theme, quality }: { state: () => GameState; theme
       ))}
       {s0.level.shrink && <ShrinkRing state={state} />}
     </group>
+  );
+}
+
+const ICE_TILE = iceTile('#d6f1ff');
+
+/**
+ * The board's floor: one chunky bevelled block per cell, instanced per tile variant. Each instance gets a seeded
+ * tint, and the story's damage scorches some of them. Pits have no tile: the hole shows the blocks' sides.
+ */
+function Floor({ tiles, theme, low }: { tiles: Tile[]; theme: Theme; low: boolean }) {
+  const style = styleFor(theme);
+  const mood = useWorldMood();
+  const scorch = mood.restored ? 0 : Math.round(mood.damage * 10) / 10;
+  const groups = useMemo(() => {
+    const byVariant = new Map<number, Vec[]>();
+    tiles.forEach((t, i) => {
+      if (t === 'pit') return;
+      const c = fromIdx(i);
+      const v = t === 'ice' ? -1 : style.pick(c.x, c.z);
+      let list = byVariant.get(v);
+      if (!list) byVariant.set(v, (list = []));
+      list.push(c);
+    });
+    return [...byVariant.entries()].map(([v, cells]) => {
+      const k = new Kit();
+      k.ground = -0.5;
+      k.lite = low;
+      (v < 0 ? ICE_TILE : (style.tiles[v] ?? style.tiles[0]!))(k, hash(v + 1, 17) * 0.999);
+      return { v, cells, built: k.build() };
+    });
+  }, [tiles, style, low]);
+  useEffect(() => () => groups.forEach((g) => g.built.forEach((b) => b.geometry.dispose())), [groups]);
+  return (
+    <group>
+      {groups.map((g) => (
+        <TileGroup key={g.v} cells={g.cells} built={g.built} scorch={style.scorch && style.scorch.variants.includes(g.v) ? { tint: style.scorch.tint, amount: scorch } : null} />
+      ))}
+    </group>
+  );
+}
+
+function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; scorch: { tint: string; amount: number } | null }) {
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const mats = kitMaterials();
+  useEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const one = new THREE.Vector3(1, 1, 1);
+    const p = new THREE.Vector3();
+    const col = new THREE.Color();
+    const burnt = new THREE.Color(scorch?.tint ?? '#000');
+    for (const mesh of refs.current) {
+      if (!mesh) continue;
+      cells.forEach((c, i) => {
+        // a quarter turn per cell hides the repeat; tops stay exactly at -0.5
+        q.setFromAxisAngle(up, Math.floor(hash(c.x, c.z, 3) * 4) * (Math.PI / 2));
+        m.compose(p.set(c.x, -0.5, c.z), q, one);
+        mesh.setMatrixAt(i, m);
+        const j = 1 + (hash(c.x, c.z, 9) - 0.5) * 0.08;
+        col.setRGB(j, j, j);
+        if (scorch && scorch.amount > 0 && hash(c.x, c.z, 21) < scorch.amount * 0.45) col.multiply(burnt);
+        mesh.setColorAt(i, col);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [cells, built, scorch?.amount, scorch?.tint]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      {built.map((b, i) => (
+        <instancedMesh key={b.mat} ref={(r) => { refs.current[i] = r; }} args={[b.geometry, mats[b.mat], cells.length]} receiveShadow={b.mat !== 'glow'} />
+      ))}
+    </>
+  );
+}
+
+/** Walls, built from the world's wall set, joined into runs with their neighbours, merged into a few meshes. */
+function Walls({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
+  const style: WorldStyle = styleFor(theme);
+  const mood = useWorldMood();
+  const broken = mood.restored ? 0 : Math.round(mood.damage * 10) / 10;
+  const built = useMemo(() => {
+    const isWall = (x: number, z: number) => Math.abs(x) <= GRID && Math.abs(z) <= GRID && tiles[(z + GRID) * SIZE + (x + GRID)] === 'wall';
+    const k = new Kit();
+    let n = 0;
+    tiles.forEach((t, i) => {
+      if (t !== 'wall') return;
+      const c = fromIdx(i);
+      n++;
+      k.at(c.x, -0.5, c.z, 0, 1, () => {
+        style.wall(k, { n: isWall(c.x, c.z - 1), s: isWall(c.x, c.z + 1), e: isWall(c.x + 1, c.z), w: isWall(c.x - 1, c.z) }, hash(c.x, c.z, 5));
+        // the story's damage: soot, a crack and rubble, all inside the wall's own cell
+        if (broken > 0 && hash(c.x, c.z, 41) < broken * 0.55) {
+          k.disc('#1f1a17', (hash(c.x, c.z, 42) - 0.5) * 0.3, 0.98, (hash(c.x, c.z, 43) - 0.5) * 0.3, 0.2, { seg: 9, noAo: true });
+          k.box('#1f1a17', 0, 0.45, 0.415, 0.04, 0.5, 0.01, { rz: 0.5, b: 0.2 });
+          k.box('#1f1a17', 0.08, 0.3, 0.415, 0.03, 0.3, 0.01, { rz: -0.6, b: 0.2 });
+          for (let i = 0; i < 3; i++) k.rock('#8a8078', (hash(i, c.x, 44) - 0.5) * 0.7, 0.05, 0.38 + hash(i, c.z) * 0.06, 0.08, 0.06, 0.07);
+        }
+      });
+    });
+    return n ? k.build() : [];
+  }, [tiles, style, broken]);
+  useEffect(() => () => built.forEach((b) => b.geometry.dispose()), [built]);
+  const mats = kitMaterials();
+  return (
+    <>
+      {built.map((b) => (
+        <mesh key={b.mat} geometry={b.geometry} material={mats[b.mat]} castShadow={b.mat !== 'glow'} receiveShadow />
+      ))}
+    </>
   );
 }
 
@@ -134,7 +249,7 @@ function PortalTile({ pos, color }: { pos: Vec; color: string }) {
   return (
     <group position={[pos.x, -0.5, pos.z]}>
       {/* a whirlpool in a ring of stones, with motes drawn into it */}
-      <mesh geometry={stoneRing()} material={CLAY} castShadow receiveShadow />
+      <mesh geometry={stoneRing()} material={kitMaterials().clay} castShadow receiveShadow />
       <mesh position={[0, 0.035, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.36, 0.022, 8, 32]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.4} />
@@ -156,14 +271,19 @@ function PortalTile({ pos, color }: { pos: Vec; color: string }) {
   );
 }
 
-const stoneRing = () => model('stone-ring', () => {
+let ringGeo: THREE.BufferGeometry | null = null;
+/** Thirteen rounded stones around the whirlpool (concept 06), built once. */
+function stoneRing(): THREE.BufferGeometry {
+  if (ringGeo) return ringGeo;
   const k = new Kit();
+  k.ground = 0;
   for (let i = 0; i < 13; i++) {
     const a = (i / 13) * Math.PI * 2;
-    k.add(lumpy(ball(0.085, 10, 8), 0.12, i), i % 3 ? '#9aa2a6' : '#7f8a8c', { p: [Math.cos(a) * 0.42, 0.03, Math.sin(a) * 0.42], s: [1.15 + hash(i, 1) * 0.3, 0.8, 1], r: [0, -a, 0] });
+    k.rock(i % 3 ? '#9aa2a6' : '#7f8a8c', Math.cos(a) * 0.42, 0.03, Math.sin(a) * 0.42, 0.1 + hash(i, 1) * 0.03, 0.07, 0.085, { ry: -a, seg: 1 });
   }
-  return k.build();
-});
+  ringGeo = (k.build()[0] as Built).geometry;
+  return ringGeo;
+}
 
 function spiralTexture(color: string): THREE.CanvasTexture {
   const S = 128;
