@@ -250,7 +250,7 @@ const VOLCANO: WorldStyle = {
 
 // ================================================================ 2. EMERALD JUNGLE
 const JUNGLE: WorldStyle = {
-  tiles: [capTile('#5a4030', '#7fb85a', { tuft: '#5f9f45' }), stoneTile('#9aa58a', '#85906f', { n: 5 }), stoneTile('#b3ad93', '#a29c82', { n: 3 }), stoneTile('#7b6446', '#6a543a', { n: 6 })],
+  tiles: [capTile('#5a4030', '#7fb85a', { tuft: '#5f9f45' }), stoneTile('#9aa58a', '#85906f', { n: 5 }), stoneTile('#b3ad93', '#a29c82', { n: 3 }), stoneTile('#a08560', '#8e7450', { n: 6 })],
   pick: (x, z) => {
     const n = patch(x, z, 3);
     if (n * 0.7 + edgeness(x, z) * 0.4 > 0.82) return 0;
