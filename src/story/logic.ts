@@ -8,6 +8,7 @@ import {
   ABILITIES, EGGS, ENDING, HATCHLINGS, INTRO, MISSING_EGGS_LINE, STAGES, WORLD_COUNT, WORLD_STORY,
   evolutionCutscene, type Ability, type Cutscene, type EggDef, type Hatchling, type Line, type Stage,
 } from './data.ts';
+import { hatchArt } from './art.ts';
 import { levelLines, type LevelLines } from './lines.ts';
 
 const stars = (p: Progress, levelId: number): number => p.levels[String(levelId)]?.stars ?? 0;
@@ -87,9 +88,8 @@ export function hatchCutscene(h: Hatchling): Cutscene {
     id: `hatch:${h.world}`,
     title: `${h.name} hatched!`,
     shots: [{
-      art: `🥚🥚🥚 ➡️ 🐣 ${h.emoji}`,
+      scene: hatchArt(h.world),
       alt: `Three rescued eggs crack open. Out tumbles ${h.name}: ${h.look.toLowerCase()}.`,
-      bg: `linear-gradient(180deg, #fff6e1 0%, ${h.color} 100%)`,
       lines: [{ who: 'hatchlings', text: `Squeak! (${h.name} has joined you!)` }, { who: 'saffra', text: 'Another one home. Look how happy they are.' }],
     }],
   };

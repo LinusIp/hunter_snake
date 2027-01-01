@@ -4,11 +4,13 @@ import { Screen } from '../../ui/common.tsx';
 import { WORLDS, levelById } from '../../game/levels.ts';
 import type { Progress } from '../../shared/progress.ts';
 import { ABILITIES, HATCHLINGS, INTRO, STAGES } from '../data.ts';
-import { EGG_TOTAL, clutchHome, eggCount, eggFound, eggsOfWorld, endingFor, hatchCutscene, hatched, seen, stageOf } from '../logic.ts';
+import { clutchHome, eggCount, eggFound, eggsOfWorld, endingFor, hatchCutscene, hatched, seen, stageOf } from '../logic.ts';
 import { nest, useApp } from '../../state/store.ts';
 import { readyToHatch, warmTimeLeft, warmth } from '../../shared/nest.ts';
 import type { Hatchling } from '../data.ts';
-import { Portrait } from './Portrait.tsx';
+import { ArtImage, Portrait } from './Portrait.tsx';
+import { EggCounter } from './Hud.tsx';
+import { eggIcon, hatchlingPortrait } from '../art.ts';
 import type { StoryStep } from './StoryPlayer.tsx';
 
 const SLOT_LABEL = { cart: 'Clear', golden: '3 stars on', boss: 'Beat' } as const;
@@ -23,7 +25,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
       title="The Nest"
       onBack={onBack}
       wide
-      right={<span className="chip num rounded-full px-3 py-1.5 text-lg" aria-label={`${n} of ${EGG_TOTAL} eggs`}>🥚 {n}/{EGG_TOTAL}</span>}
+      right={<EggCounter n={n} className="chip rounded-full px-3 py-1.5 text-lg" />}
     >
       <div className="flex shrink-0 gap-2 px-3 pb-2 sm:px-5" role="tablist">
         {(['eggs', 'ember'] as const).map((t) => (
@@ -42,9 +44,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
               return (
                 <li key={h.world} className="tile flex flex-col gap-2 p-3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-[30px]" style={{ background: done ? h.color : 'var(--color-well)' }} aria-hidden>
-                      {done ? h.emoji : '❔'}
-                    </span>
+                    <ArtImage d={done ? hatchlingPortrait(h.world) : eggIcon(false, '#f4e5c5')} size={60} ring={done ? h.color : undefined} className={done ? '' : 'opacity-60'} />
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-ink-3">World {h.world} · {world?.name}</span>
                       <span className="display block text-lg leading-tight">{done ? `${h.name} hatched!` : clutchHome(progress, h.world) ? 'All three are home' : 'Still an egg…'}</span>
@@ -57,9 +57,9 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
                       const lvl = levelById(e.levelId);
                       const how = `${SLOT_LABEL[e.slot]} ${lvl ? `${lvl.world}-${lvl.index}` : e.levelId}`;
                       return (
-                        <li key={e.id} className={`flex grow flex-col items-center rounded-xl px-1 py-1.5 text-center ${got ? 'bg-honey/40' : 'well'}`} title={how}>
-                          <span aria-hidden className={`text-[26px] leading-none ${got ? '' : 'opacity-30 grayscale'}`}>{e.slot === 'golden' ? '🌟' : '🥚'}</span>
-                          <span className="text-[12px] leading-tight font-bold text-ink-2">{got ? 'Rescued' : how}</span>
+                        <li key={e.id} className={`flex grow flex-col items-center rounded-xl px-1 py-1.5 text-center ${got ? 'bg-[#ffe3a0]' : 'well'}`} title={how}>
+                          <ArtImage d={eggIcon(e.slot === 'golden', got ? '#ffe3a0' : '#f4e5c5')} size={34} round={false} className={got ? '' : 'opacity-40 grayscale'} />
+                          <span className="text-[13px] leading-tight font-bold text-ink-2">{got ? 'Rescued' : how}</span>
                           <span className="sr-only">{e.slot === 'golden' ? 'Golden egg' : 'Egg'}: {got ? 'rescued' : `not yet, ${how}`}</span>
                         </li>
                       );
@@ -82,7 +82,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
                     <span className={got ? '' : 'opacity-30 grayscale'}><Portrait who="ember" stage={st.stage} size={56} /></span>
                     <span className="display text-base leading-tight">{got ? st.name : '???'}</span>
                     <span className="text-[13px] leading-tight text-ink-3">
-                      {got ? (a ? `${a.icon} ${a.name}` : st.blurb) : lvl ? `Beat ${lvl.world}-${lvl.index}` : ''}
+                      {got ? (a ? a.name : st.blurb) : lvl ? `Beat ${lvl.world}-${lvl.index}` : ''}
                     </span>
                   </li>
                 );

@@ -3,6 +3,8 @@
  * server and the tests can read it too.
  */
 
+import { ENDING_ART, INTRO_ART, evolutionArt, type Diorama } from './art.ts';
+
 // ------------------------------------------------------------------ speakers
 
 export type SpeakerId =
@@ -13,8 +15,6 @@ export type SpeakerId =
 export interface Speaker {
   id: SpeakerId;
   name: string;
-  /** Placeholder portrait until the models agent provides rendered ones. */
-  emoji: string;
   /** Portrait ring colour. */
   color: string;
   /** Villains and friends; used to style the dialogue box. */
@@ -22,24 +22,24 @@ export interface Speaker {
 }
 
 export const SPEAKERS: Record<SpeakerId, Speaker> = {
-  ember: { id: 'ember', name: 'Ember', emoji: '🐍', color: '#62c24a', side: 'hero' },
-  saffra: { id: 'saffra', name: 'Saffra', emoji: '🐉', color: '#ffc43d', side: 'hero' },
-  hatchlings: { id: 'hatchlings', name: 'The hatchlings', emoji: '🐣', color: '#ffd9a0', side: 'hero' },
-  narrator: { id: 'narrator', name: '', emoji: '📜', color: '#e2cda3', side: 'neutral' },
-  magpie: { id: 'magpie', name: 'The Magpie', emoji: '🦹', color: '#5b4a8a', side: 'raider' },
-  baron: { id: 'baron', name: 'Baron Bristlewhisker', emoji: '🥸', color: '#b8351f', side: 'raider' },
-  rustbucket: { id: 'rustbucket', name: 'Sir Rustbucket', emoji: '💂', color: '#9a8f86', side: 'raider' },
-  pith: { id: 'pith', name: 'Professor Pith', emoji: '🧐', color: '#8a6a2f', side: 'raider' },
-  bess: { id: 'bess', name: 'Captain Barnacle Bess', emoji: '🏴‍☠️', color: '#2f5f8a', side: 'raider' },
-  glimmer: { id: 'glimmer', name: 'Lady Glimmer', emoji: '👸', color: '#9a6ad0', side: 'raider' },
-  clank: { id: 'clank', name: 'Sergeant Clank', emoji: '👮', color: '#4a6a8a', side: 'raider' },
-  gateau: { id: 'gateau', name: 'Chef Gâteau', emoji: '👨‍🍳', color: '#e0679a', side: 'raider' },
-  fogwick: { id: 'fogwick', name: 'Count Fogwick', emoji: '🎩', color: '#4a4a6a', side: 'raider' },
-  gale: { id: 'gale', name: 'Admiral Gale', emoji: '🧭', color: '#5aa0c8', side: 'raider' },
-  pete: { id: 'pete', name: 'Pixel Pete', emoji: '🧑‍💻', color: '#2fd0c0', side: 'raider' },
-  gertrude: { id: 'gertrude', name: 'Gertrude Gearsworth', emoji: '👵', color: '#b0803a', side: 'raider' },
-  kraken: { id: 'kraken', name: 'The Kraken', emoji: '🐙', color: '#c0507a', side: 'neutral' },
-  wyrm: { id: 'wyrm', name: 'The Crystal Wyrm', emoji: '🐲', color: '#7ad0e0', side: 'neutral' },
+  ember: { id: 'ember', name: 'Ember', color: '#62c24a', side: 'hero' },
+  saffra: { id: 'saffra', name: 'Saffra', color: '#ffc43d', side: 'hero' },
+  hatchlings: { id: 'hatchlings', name: 'The hatchlings', color: '#ffd9a0', side: 'hero' },
+  narrator: { id: 'narrator', name: '', color: '#e2cda3', side: 'neutral' },
+  magpie: { id: 'magpie', name: 'The Magpie', color: '#5b4a8a', side: 'raider' },
+  baron: { id: 'baron', name: 'Baron Bristlewhisker', color: '#b8351f', side: 'raider' },
+  rustbucket: { id: 'rustbucket', name: 'Sir Rustbucket', color: '#9a8f86', side: 'raider' },
+  pith: { id: 'pith', name: 'Professor Pith', color: '#8a6a2f', side: 'raider' },
+  bess: { id: 'bess', name: 'Captain Barnacle Bess', color: '#2f5f8a', side: 'raider' },
+  glimmer: { id: 'glimmer', name: 'Lady Glimmer', color: '#9a6ad0', side: 'raider' },
+  clank: { id: 'clank', name: 'Sergeant Clank', color: '#4a6a8a', side: 'raider' },
+  gateau: { id: 'gateau', name: 'Chef Gâteau', color: '#e0679a', side: 'raider' },
+  fogwick: { id: 'fogwick', name: 'Count Fogwick', color: '#4a4a6a', side: 'raider' },
+  gale: { id: 'gale', name: 'Admiral Gale', color: '#5aa0c8', side: 'raider' },
+  pete: { id: 'pete', name: 'Pixel Pete', color: '#2fd0c0', side: 'raider' },
+  gertrude: { id: 'gertrude', name: 'Gertrude Gearsworth', color: '#b0803a', side: 'raider' },
+  kraken: { id: 'kraken', name: 'The Kraken', color: '#c0507a', side: 'neutral' },
+  wyrm: { id: 'wyrm', name: 'The Crystal Wyrm', color: '#7ad0e0', side: 'neutral' },
 };
 
 export interface Line { who: SpeakerId; text: string }
@@ -48,14 +48,14 @@ export interface Line { who: SpeakerId; text: string }
 
 export type AbilityId = 'horn' | 'hiss' | 'hop' | 'fire' | 'roar';
 
-export interface Ability { id: AbilityId; name: string; icon: string; desc: string }
+export interface Ability { id: AbilityId; name: string; desc: string }
 
 export const ABILITIES: Record<AbilityId, Ability> = {
-  horn: { id: 'horn', name: 'Horn Guard', icon: '🛡️', desc: 'Your horns block the next hit.' },
-  hiss: { id: 'hiss', name: 'Frill Hiss', icon: '😱', desc: 'Every raider freezes in fright for a few seconds.' },
-  hop: { id: 'hop', name: 'Wing Hop', icon: '🪽', desc: 'Hop over one wall or pit straight ahead.' },
-  fire: { id: 'fire', name: 'Fire Breath', icon: '🔥', desc: 'Dragon fire! Raiders panic and can be gobbled.' },
-  roar: { id: 'roar', name: 'Dragon Roar', icon: '🐉', desc: 'Horn Guard and Frill Hiss at once.' },
+  horn: { id: 'horn', name: 'Horn Guard', desc: 'Your horns block the next hit.' },
+  hiss: { id: 'hiss', name: 'Frill Hiss', desc: 'Every raider freezes in fright for a few seconds.' },
+  hop: { id: 'hop', name: 'Wing Hop', desc: 'Hop over one wall or pit straight ahead.' },
+  fire: { id: 'fire', name: 'Fire Breath', desc: 'Dragon fire! Raiders panic and can be gobbled.' },
+  roar: { id: 'roar', name: 'Dragon Roar', desc: 'Horn Guard and Frill Hiss at once.' },
 };
 
 export interface Stage {
@@ -64,36 +64,35 @@ export interface Stage {
   /** Beating this boss level (global level id) reaches the stage. 0 = from the start. */
   afterLevel: number;
   ability: AbilityId | null;
-  emoji: string;
   blurb: string;
   /** Lines for the evolution cutscene. */
   lines: Line[];
 }
 
 export const STAGES: Stage[] = [
-  { stage: 0, name: 'Hatchling Snake', afterLevel: 0, ability: null, emoji: '🐍', blurb: 'Tiny, green, with an egg-tooth.', lines: [] },
+  { stage: 0, name: 'Hatchling Snake', afterLevel: 0, ability: null, blurb: 'Tiny, green, with an egg-tooth.', lines: [] },
   {
-    stage: 1, name: 'Horned Snake', afterLevel: 10, ability: 'horn', emoji: '🦎', blurb: 'Little horns and a scaly crest.',
+    stage: 1, name: 'Horned Snake', afterLevel: 10, ability: 'horn', blurb: 'Little horns and a scaly crest.',
     lines: [{ who: 'saffra', text: 'Horns! You\'re tougher than you look, little one.' }, { who: 'ember', text: 'Bonk! Ha!' }],
   },
   {
-    stage: 2, name: 'Frilled Wyrmling', afterLevel: 30, ability: 'hiss', emoji: '🦕', blurb: 'A neck frill and stubby legs.',
+    stage: 2, name: 'Frilled Wyrmling', afterLevel: 30, ability: 'hiss', blurb: 'A neck frill and stubby legs.',
     lines: [{ who: 'ember', text: 'Hsss! Whoa, did that come out of me?' }, { who: 'saffra', text: 'It did. Raiders hate a good hiss.' }],
   },
   {
-    stage: 3, name: 'Winged Drake', afterLevel: 50, ability: 'hop', emoji: '🐲', blurb: 'Small wings, big ideas.',
+    stage: 3, name: 'Winged Drake', afterLevel: 50, ability: 'hop', blurb: 'Small wings, big ideas.',
     lines: [{ who: 'saffra', text: 'Wings, little one. Only small ones, but they\'ll carry you over a wall.' }, { who: 'ember', text: 'I can FLY! …A bit!' }],
   },
   {
-    stage: 4, name: 'Fire Drake', afterLevel: 70, ability: 'fire', emoji: '🔥', blurb: 'A glowing belly and smoky nostrils.',
+    stage: 4, name: 'Fire Drake', afterLevel: 70, ability: 'fire', blurb: 'A glowing belly and smoky nostrils.',
     lines: [{ who: 'ember', text: '*hic* …Fire!' }, { who: 'saffra', text: 'Now they\'ll run.' }],
   },
   {
-    stage: 5, name: 'Elder Dragon', afterLevel: 100, ability: 'roar', emoji: '🐉', blurb: 'Full wings and golden horns.',
+    stage: 5, name: 'Elder Dragon', afterLevel: 100, ability: 'roar', blurb: 'Full wings and golden horns.',
     lines: [{ who: 'saffra', text: 'You\'re nearly as big as me. Go. Bring the last of them home.' }, { who: 'ember', text: 'ROOOAR! …Sorry. Still getting used to that.' }],
   },
   {
-    stage: 6, name: 'Oasis Guardian', afterLevel: 110, ability: 'roar', emoji: '👑', blurb: 'Crowned, with a mane of palm fronds.',
+    stage: 6, name: 'Oasis Guardian', afterLevel: 110, ability: 'roar', blurb: 'Crowned, with a mane of palm fronds.',
     lines: [{ who: 'saffra', text: 'The Great Clutch is home. And it has a new guardian.' }],
   },
 ];
@@ -110,20 +109,20 @@ export interface EggDef {
   stars: number;
 }
 
-export interface Hatchling { world: number; name: string; emoji: string; color: string; look: string }
+export interface Hatchling { world: number; name: string; color: string; look: string }
 
 export const HATCHLINGS: Hatchling[] = [
-  { world: 1, name: 'Pip', emoji: '🌴', color: '#e8c070', look: 'Sandy gold, a date-palm leaf on its head' },
-  { world: 2, name: 'Mossy', emoji: '🌿', color: '#5aa040', look: 'Green, covered in moss' },
-  { world: 3, name: 'Coral', emoji: '🐚', color: '#f08aa0', look: 'Pink, with a shell helmet' },
-  { world: 4, name: 'Prism', emoji: '💎', color: '#9ad8f0', look: 'See-through crystal scales' },
-  { world: 5, name: 'Rivet', emoji: '🔩', color: '#5a80a8', look: 'Steel blue, with goggles' },
-  { world: 6, name: 'Sprinkles', emoji: '🍬', color: '#f0a8d8', look: 'Pastel, spotted like candy' },
-  { world: 7, name: 'Wisp', emoji: '🕯️', color: '#d8e0f0', look: 'Pale, glows in the dark' },
-  { world: 8, name: 'Zephyr', emoji: '☁️', color: '#f4f8ff', look: 'Cloud white, big ears' },
-  { world: 9, name: 'Byte', emoji: '⚡', color: '#40f0d0', look: 'Neon stripes' },
-  { world: 10, name: 'Tick', emoji: '⚙️', color: '#c09040', look: 'Bronze, with a tail like a spring' },
-  { world: 11, name: 'Luna', emoji: '🌙', color: '#c8ccd8', look: 'Silver, with a crescent mark' },
+  { world: 1, name: 'Pip', color: '#e8c070', look: 'Sandy gold, a date-palm leaf on its head' },
+  { world: 2, name: 'Mossy', color: '#5aa040', look: 'Green, covered in moss' },
+  { world: 3, name: 'Coral', color: '#f08aa0', look: 'Pink, with a shell helmet' },
+  { world: 4, name: 'Prism', color: '#9ad8f0', look: 'See-through crystal scales' },
+  { world: 5, name: 'Rivet', color: '#5a80a8', look: 'Steel blue, with goggles' },
+  { world: 6, name: 'Sprinkles', color: '#f0a8d8', look: 'Pastel, spotted like candy' },
+  { world: 7, name: 'Wisp', color: '#d8e0f0', look: 'Pale, glows in the dark' },
+  { world: 8, name: 'Zephyr', color: '#f4f8ff', look: 'Cloud white, big ears' },
+  { world: 9, name: 'Byte', color: '#40f0d0', look: 'Neon stripes' },
+  { world: 10, name: 'Tick', color: '#c09040', look: 'Bronze, with a tail like a spring' },
+  { world: 11, name: 'Luna', color: '#c8ccd8', look: 'Silver, with a crescent mark' },
 ];
 
 export const WORLD_COUNT = 11;
@@ -211,49 +210,36 @@ export const WORLD_STORY: WorldStory[] = [
 // ------------------------------------------------------------------ cutscenes
 
 export interface Shot {
-  /** What the player sees, as a big emoji tableau plus an accessible description. */
-  art: string;
+  /** What the player sees: a small 3D diorama (see art.ts), and a description for screen readers. */
+  scene: Diorama;
   alt: string;
-  /** Background of the frame (CSS). */
-  bg: string;
   lines: Line[];
 }
 
 export interface Cutscene { id: string; title: string; shots: Shot[] }
 
-const NIGHT = 'linear-gradient(180deg, #1c2346 0%, #3a3a6a 60%, #d08a4a 100%)';
-const SMOKE = 'linear-gradient(180deg, #4a2a1a 0%, #b8351f 55%, #ffb45a 100%)';
-const DAWN = 'linear-gradient(180deg, #ffd9a0 0%, #ffe9c8 60%, #e8c070 100%)';
-const GREEN = 'linear-gradient(180deg, #a8e0ff 0%, #d8f4c8 60%, #62c24a 100%)';
-const MOON = 'linear-gradient(180deg, #0a0c1c 0%, #2a2e4a 70%, #8a8ea8 100%)';
 
 export const INTRO: Cutscene = {
   id: 'intro',
   title: 'The Stolen Clutch',
   shots: [
     {
-      art: '🌴🥚🐉🥚🌴', alt: 'Night at the oasis: palm trees, a pool, and the old dragon Saffra curled around a ring of eggs.', bg: NIGHT,
-      lines: [{ who: 'saffra', text: 'Sleep, little ones. The Great Clutch is safe with me.' }],
+      scene: INTRO_ART[0]!, alt: 'Night at the oasis: palm trees, a pool, and the old dragon Saffra curled around a ring of eggs.', lines: [{ who: 'saffra', text: 'Sleep, little ones. The Great Clutch is safe with me.' }],
     },
     {
-      art: '🔥🥸🔥', alt: 'Torches on the dunes, and the silhouette of an enormous mustache.', bg: NIGHT,
-      lines: [{ who: 'baron', text: 'Magnificent! Dragon eggs, for my Museum of Magnificent Me! Men, fetch!' }],
+      scene: INTRO_ART[1]!, alt: 'Torches on the dunes, and the silhouette of an enormous mustache.', lines: [{ who: 'baron', text: 'Magnificent! Dragon eggs, for my Museum of Magnificent Me! Men, fetch!' }],
     },
     {
-      art: '💂🔥🧑‍🌾💨🦹🥚', alt: 'Chaos: tin-helmeted raiders trample the gardens, farmers wave torches, and a hooded thief stuffs eggs into a sack.', bg: SMOKE,
-      lines: [{ who: 'magpie', text: 'Thirty-three shiny eggs, one sneaky me. Ta-ta!' }],
+      scene: INTRO_ART[2]!, alt: 'Chaos: tin-helmeted raiders trample the gardens, farmers wave torches, and a hooded thief stuffs eggs into a sack.', lines: [{ who: 'magpie', text: 'Thirty-three shiny eggs, one sneaky me. Ta-ta!' }],
     },
     {
-      art: '🐉💥💨💨💨', alt: 'Saffra roars, and the raiders scatter in every direction with the eggs.', bg: SMOKE,
-      lines: [{ who: 'saffra', text: 'Thieves! Come back here!' }],
+      scene: INTRO_ART[3]!, alt: 'Saffra roars, and the raiders scatter in every direction with the eggs.', lines: [{ who: 'saffra', text: 'Thieves! Come back here!' }],
     },
     {
-      art: '🌫️🥚🌫️', alt: 'Morning. Ash everywhere. One left-behind egg wobbles… and cracks.', bg: DAWN,
-      lines: [{ who: 'narrator', text: 'In the ashes, one egg was left behind. It wobbled. It cracked.' }, { who: 'ember', text: '…Hi?' }],
+      scene: INTRO_ART[4]!, alt: 'Morning. Ash everywhere. One left-behind egg wobbles… and cracks.', lines: [{ who: 'narrator', text: 'In the ashes, one egg was left behind. It wobbled. It cracked.' }, { who: 'ember', text: '…Hi?' }],
     },
     {
-      art: '🐉 🐍', alt: 'The old dragon leans down to a tiny green snake.', bg: DAWN,
-      lines: [
+      scene: INTRO_ART[5]!, alt: 'The old dragon leans down to a tiny green snake.', lines: [
         { who: 'saffra', text: 'Small as you are, you have dragon fire in you somewhere.' },
         { who: 'saffra', text: 'Follow the cart tracks, Ember. Bring them home.' },
         { who: 'ember', text: 'On it! …What\'s a cart?' },
@@ -267,32 +253,26 @@ export const ENDING: Cutscene = {
   title: 'Home',
   shots: [
     {
-      art: '🏛️🥚🥚🥚🥸', alt: 'The Baron\'s moon museum: glass cases full of dragon eggs. The Baron clutches his singed mustache.', bg: MOON,
-      lines: [{ who: 'baron', text: 'Bah! Fine! Take them! My mustache needs a trim anyway.' }],
+      scene: ENDING_ART[0]!, alt: 'The Baron\'s moon museum: glass cases full of dragon eggs. The Baron clutches his singed mustache.', lines: [{ who: 'baron', text: 'Bah! Fine! Take them! My mustache needs a trim anyway.' }],
     },
     {
-      art: '🦹➡️🥚', alt: 'The Magpie pulls back her hood and holds out the very last egg.', bg: MOON,
-      lines: [{ who: 'magpie', text: 'You know what? Stealing eggs from a kid isn\'t a good look. Here. The last one.' }],
+      scene: ENDING_ART[1]!, alt: 'The Magpie pulls back her hood and holds out the very last egg.', lines: [{ who: 'magpie', text: 'You know what? Stealing eggs from a kid isn\'t a good look. Here. The last one.' }],
     },
     {
-      art: '🐣🐣🐣🐣🐣', alt: 'Crack, crack, crack: the whole clutch hatches into a crowd of tiny dragons.', bg: MOON,
-      lines: [{ who: 'hatchlings', text: 'Squeak! Squeak squeak!' }, { who: 'ember', text: 'Everyone, follow me. We\'re going home!' }],
+      scene: ENDING_ART[2]!, alt: 'Crack, crack, crack: the whole clutch hatches into a crowd of tiny dragons.', lines: [{ who: 'hatchlings', text: 'Squeak! Squeak squeak!' }, { who: 'ember', text: 'Everyone, follow me. We\'re going home!' }],
     },
     {
-      art: '🐉🐲🐲🐲💨💂💂🏃', alt: 'The dragons fight back: a flying parade over every world, raiders running for the hills.', bg: SMOKE,
-      lines: [{ who: 'narrator', text: 'And the dragons fought back. Over jungle and reef, city and sky, the raiders ran for the hills.' }],
+      scene: ENDING_ART[3]!, alt: 'The dragons fight back: a flying parade over every world, raiders running for the hills.', lines: [{ who: 'narrator', text: 'And the dragons fought back. Over jungle and reef, city and sky, the raiders ran for the hills.' }],
     },
     {
-      art: '🌴🌸🐉🌸🌴', alt: 'The oasis regrows: palms, flowers, a full pool and glowing nests. Ember has become the Oasis Guardian.', bg: GREEN,
-      lines: [
+      scene: ENDING_ART[4]!, alt: 'The oasis regrows: palms, flowers, a full pool and glowing nests. Ember has become the Oasis Guardian.', lines: [
         { who: 'saffra', text: 'The Great Clutch is home. And it has a new guardian.' },
         { who: 'ember', text: '…Can I still eat castles?' },
         { who: 'saffra', text: 'Raider castles. Go on.' },
       ],
     },
     {
-      art: '🐍➡️🐉', alt: 'Thanks for playing.', bg: GREEN,
-      lines: [{ who: 'narrator', text: 'Thanks for playing! Find every golden egg to hatch all eleven hatchlings.' }],
+      scene: ENDING_ART[5]!, alt: 'Thanks for playing.', lines: [{ who: 'narrator', text: 'Thanks for playing! Find every golden egg to hatch all eleven hatchlings.' }],
     },
   ],
 };
@@ -306,7 +286,7 @@ export function evolutionCutscene(stage: number): Cutscene {
   return {
     id: `evolve:${stage}`,
     title: s.name,
-    shots: [{ art: `${prev.emoji} ✨ ${s.emoji}`, alt: `Ember glows and grows: from ${prev.name} to ${s.name}.`, bg: DAWN, lines: s.lines }],
+    shots: [{ scene: evolutionArt(stage), alt: `Ember glows and grows: from ${prev.name} to ${s.name}.`, lines: s.lines }],
   };
 }
 
