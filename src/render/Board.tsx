@@ -5,7 +5,7 @@ import { fromIdx } from '../game/board.ts';
 import { GRID, SIZE, type Tile, type Vec } from '../game/types.ts';
 import type { Theme } from '../game/themes.ts';
 import { laserOn, type GameState } from '../game/engine.ts';
-import { arrowTexture } from './textures.ts';
+import { arrowTexture, patternTexture } from './textures.ts';
 
 const PORTAL_COLORS = ['#22d3ee', '#f0abfc', '#fde047', '#86efac'];
 
@@ -57,7 +57,7 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
     wall: new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.85 }),
     cap: new THREE.MeshStandardMaterial({ color: theme.wallTop, roughness: 0.7 }),
     pit: new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
-    ice: new THREE.MeshPhysicalMaterial({ color: '#e0f2fe', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.75 }),
+    ice: new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', emissive: '#0ea5e9', emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.8, map: patternTexture('ice', '#bae6fd', '#ffffff') }),
   }), [theme]);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 

@@ -5,7 +5,7 @@
  */
 import type { Auth, User } from 'firebase/auth';
 import { api, setTokenSource } from './api.ts';
-import { adoptServerProgress, getState, localProgressForMigration, setAccount, toast } from './store.ts';
+import { adoptServerProgress, getState, localProgressForMigration, resetLocalProgress, setAccount, toast } from './store.ts';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyBliFfBxydbDb3HfFmfdormcGS4AkUVgFM',
@@ -151,6 +151,7 @@ export async function resetPassword(email: string): Promise<void> {
 export async function signOut(): Promise<void> {
   const { auth, m } = await firebase();
   await m.signOut(auth);
+  resetLocalProgress();
   // continue as a fresh guest
   await m.signInAnonymously(auth).catch(() => undefined);
 }

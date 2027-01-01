@@ -149,9 +149,9 @@ const HAND: Record<string, string[]> = {
   gearIntro: [
     '.................',
     '.................',
-    '..>>>>>>v........',
-    '........v........',
-    '........v........',
+    '..>>>>>>>>v......',
+    '..........v......',
+    '..........v......',
     '.................',
     '.................',
     '.................',
@@ -159,9 +159,9 @@ const HAND: Record<string, string[]> = {
     '.................',
     '.................',
     '.................',
-    '........^........',
-    '........^........',
-    '........^<<<<<<..',
+    '......^..........',
+    '......^..........',
+    '......^<<<<<<<<..',
     '.................',
     '.................',
   ],
@@ -393,6 +393,14 @@ function baseScore(l: Omit<LevelDef, 'stars' | 'maxScore' | 'minTimeMs'>): numbe
   }
 }
 
+const STAR_MULT: Record<Objective['type'], [number, number]> = {
+  castles: [3.0, 4.6],
+  hunt: [1.7, 2.6],
+  gems: [2.2, 3.3],
+  boss: [1.1, 1.45],
+  survive: [1.6, 3.0],
+};
+
 function roundTo(n: number, step: number): number {
   return Math.round(n / step) * step;
 }
@@ -461,7 +469,10 @@ function build(): LevelDef[] {
         seed,
       };
       const base = baseScore(def);
-      const stars: [number, number] = [roundTo(base * 1.3 + 400, 50), roundTo(base * 2.2 + 600, 50)];
+      // Multipliers calibrated against the bot (tests/unit/calib.test.ts): a steady player earns two stars,
+      // three stars needs combos, power-ups and few hits.
+      const [m2, m3] = STAR_MULT[def.objective.type];
+      const stars: [number, number] = [roundTo(base * m2, 50), roundTo(base * m3, 50)];
       const maxScore = (base + 60 * 100) * 5 * 1.5 + 3 * 200 + (def.timeLimit ?? 0) * 10 + 20000;
       const minItems = def.objective.type === 'castles' ? def.objective.count : def.objective.type === 'hunt' ? def.objective.count : 1;
       const minTimeMs = def.objective.type === 'survive' ? def.objective.seconds * 1000 : Math.round(minItems * 2 * speed.min * 0.6);

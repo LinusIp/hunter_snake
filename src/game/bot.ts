@@ -73,7 +73,7 @@ function pathTo(s: GameState, goals: Vec[], blocked: Uint8Array): Dir | null {
     const i = queue.shift() as number;
     if (goalSet.has(i)) return DIRS[first[i] as number] as Dir;
     const p = fromIdx(i);
-    const forced = ARROW_DIR[s.tiles[i] as never];
+    const forced = ARROW_DIR[s.tiles[i] as never] as Dir | undefined;
     const dirs = forced ? [forced] : DIRS;
     for (const d of dirs) {
       const q = stepFrom(s, p, d);

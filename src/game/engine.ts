@@ -366,7 +366,8 @@ function stepSnake(s: GameState): void {
 
   const tile = tileAt(s, next);
   const arrow = ARROW_DIR[tile];
-  if (arrow) {
+  // an arrow turns the snake, but never straight back into its own neck
+  if (arrow && arrow !== OPPOSITE[s.dir]) {
     s.dir = arrow;
     s.queue = [];
   }

@@ -270,6 +270,11 @@ export function setAccount(a: Account): void {
   set({ account: a });
 }
 
+/** After signing out, this device starts fresh (the account's progress stays in the cloud). */
+export function resetLocalProgress(): void {
+  setProgress(newProgress());
+}
+
 export function localProgressForMigration(): Progress {
   return state.progress;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, WORLDS } from '../../src/game/levels.ts';
 import { parseMap, reachable, idx } from '../../src/game/board.ts';
-import { createGame, resultOf } from '../../src/game/engine.ts';
+import { createGame, resultOf, update } from '../../src/game/engine.ts';
 import { autoplay } from '../../src/game/bot.ts';
 
 describe('levels', () => {
@@ -52,4 +52,26 @@ describe('every level can be won', () => {
       expect(wins, notes.join(' | ')).toBeGreaterThan(0);
     });
   }
+});
+
+describe('engine rules', () => {
+  it('an arrow never turns the snake back into itself', async () => {
+    const { createGame, update, pushDirection } = await import('../../src/game/engine.ts');
+    const level = { ...LEVELS[0]!, map: ['.................', '.................', '.................', '.................', '.................', '.................', '........v........', ...Array.from({ length: 10 }, () => '.................')], knights: 0 };
+    const s = createGame(level);
+    for (let i = 0; i < 4; i++) update(s, s.nextStepAt - s.time);
+    expect(s.status).toBe('playing');
+    expect(s.snake[0]).toEqual({ x: 0, z: -4 });
+    pushDirection(s, 'LEFT');
+    update(s, s.nextStepAt - s.time);
+    expect(s.status).toBe('playing');
+  });
+
+  it('the first seconds of every level are safe when you do nothing', () => {
+    for (const level of LEVELS) {
+      const s = createGame({ ...level, knights: 0, chasers: 0, ghosts: 0, guards: [], boss: undefined });
+      update(s, 900);
+      expect(s.status, `level ${level.id}`).not.toBe('lost');
+    }
+  });
 });

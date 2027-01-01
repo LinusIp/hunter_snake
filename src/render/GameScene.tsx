@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { SoftShadows } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { THEMES } from '../game/themes.ts';
@@ -134,7 +133,6 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
 
   return (
     <>
-      {quality === 'high' && <SoftShadows size={15} focus={0.5} samples={8} />}
       <Environment />
       <ambientLight intensity={theme.ambientIntensity} color={theme.lightColor} />
       <directionalLight
@@ -142,6 +140,9 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
         intensity={dark ? 0.6 : 1.5}
         castShadow={quality === 'high'}
         shadow-mapSize={[2048, 2048]}
+        shadow-radius={3}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
         shadow-camera-left={-14}
         shadow-camera-right={14}
         shadow-camera-top={14}
