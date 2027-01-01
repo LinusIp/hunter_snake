@@ -1,93 +1,49 @@
 /**
- * The flagship dragon's own parts: bent, scalloped wings with the fingers inside the membrane, a dorsal plate and
- * belly for every segment, and swept horns. Still blocky underneath; these sit on the shared bevelled cubes.
+ * The flagship dragon's own parts, after docs/concepts/01: a flat gold plate on every block, a dark belly, a spiked
+ * tail, and small bat wings with bone struts, round knuckles and a scalloped membrane that bends as it beats.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ball, Kit, model, rb, taper, type V3 } from './clay.ts';
 import type { SnakeFrame } from './Snake.tsx';
 
-export const DRAGON = { horn: '#ecd3a0', belly: '#e0aa62', plate: '#5e130f', groove: '#7a1913', membrane: '#8e3216', finger: '#bd2c1f' } as const;
+export const DRAGON = { belly: '#4c1822', gold: '#b08a4a', membrane: '#8c2327', bone: '#dba98d', tip: '#b93631' } as const;
 
-// ---------------------------------------------------------------- per-segment armour
-
-function painted(g: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  const n = (out.attributes.position as THREE.BufferAttribute).count;
-  const c = new THREE.Color(color);
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
-  out.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return out;
-}
-
-function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const out = new THREE.BufferGeometry();
-  for (const key of ['position', 'normal', 'color']) {
-    const all = parts.map((p) => (p.attributes[key] as THREE.BufferAttribute).array as Float32Array);
-    const arr = new Float32Array(all.reduce((n, a) => n + a.length, 0));
-    let o = 0;
-    for (const a of all) {
-      arr.set(a, o);
-      o += a.length;
-    }
-    out.setAttribute(key, new THREE.BufferAttribute(arr, 3));
-  }
-  return out;
-}
-
-/** One dorsal plate in its groove, and the belly: vertex-coloured, so it is a single instanced mesh. */
-export function dragonArmour(): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  // a shark-fin profile, leaning back (x = backwards along the body, y = up)
-  s.moveTo(-0.36, 0);
-  s.quadraticCurveTo(-0.08, 0.16, 0.16, 0.5);
-  s.quadraticCurveTo(0.24, 0.56, 0.27, 0.46);
-  s.quadraticCurveTo(0.24, 0.2, 0.36, 0);
-  s.closePath();
-  const fin = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2, curveSegments: 6 });
-  fin.translate(0, 0, -0.05).rotateY(-Math.PI / 2).translate(0, 0.43, 0);
-  const groove = new RoundedBoxGeometry(0.36, 0.08, 0.86, 2, 0.035).translate(0, 0.44, 0);
-  const belly = new RoundedBoxGeometry(0.93, 0.26, 0.8, 2, 0.08).translate(0, -0.34, 0);
-  return merge([painted(fin, DRAGON.plate), painted(groove, DRAGON.groove), painted(belly, DRAGON.belly)]);
-}
-
-// ---------------------------------------------------------------- horns
-
-/** A tube that follows the points and narrows to a tip. */
-export function taperedTube(points: [number, number, number][], r0: number, r1: number, around = 10): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  const along = 14;
-  const g = new THREE.TubeGeometry(curve, along, 1, around, false);
+/** A dome-topped gold plate. */
+function goldPlate(): THREE.BufferGeometry {
+  const g = rb(0.46, 0.16, 0.5, 0.06, 3);
   const pos = g.attributes.position as THREE.BufferAttribute;
-  const c = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  for (let i = 0; i <= along; i++) {
-    curve.getPointAt(i / along, c);
-    const r = r0 + (r1 - r0) * Math.pow(i / along, 1.3);
-    for (let j = 0; j <= around; j++) {
-      const k = i * (around + 1) + j;
-      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
-      pos.setXYZ(k, v.x, v.y, v.z);
-    }
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0) {
+    const k = 1 - 0.16;
+    pos.setX(i, pos.getX(i) * k);
+    pos.setZ(i, pos.getZ(i) * k);
+    pos.setY(i, pos.getY(i) + 0.03 * (1 - Math.min(1, Math.hypot(pos.getX(i), pos.getZ(i)) / 0.3)));
   }
   g.computeVertexNormals();
   return g;
 }
+export const dragonPlates = (): THREE.BufferGeometry => model('dragon-plates', () => new Kit().add(goldPlate(), DRAGON.gold, { p: [0, 0.47, 0] }).build());
+
+/** A four-sided arrowhead, point backwards. */
+export const dragonTail = (): THREE.BufferGeometry => model('dragon-tail', () => {
+  const g = new THREE.ConeGeometry(0.3, 0.6, 4, 1).toNonIndexed();
+  g.computeVertexNormals();
+  return new Kit().add(g, '#8a6434', { r: [Math.PI / 2, 0, 0], p: [0, 0, 0.26], to: '#c49a5c' }).build();
+});
 
 // ---------------------------------------------------------------- wings
 
 type P2 = [number, number]; // x = outwards, z = backwards
-const SPAN = 1.72;
+const SPAN = 1.5;
 const ROOT: P2 = [0, -0.22];
-const WRIST: P2 = [0.74, -0.5];
-const TIPS: P2[] = [[SPAN, 0.02], [1.38, 0.66], [0.8, 0.98]];
-const REAR: P2 = [0, 0.56];
+const WRIST: P2 = [0.62, -0.5];
+const TIPS: P2[] = [[SPAN, 0.0], [1.22, 0.62], [0.68, 0.9]];
+const REAR: P2 = [0, 0.5];
 const quad = (a: P2, c: P2, b: P2, t: number): P2 => [0, 1].map((k) => (1 - t) ** 2 * a[k]! + 2 * t * (1 - t) * c[k]! + t * t * b[k]!) as P2;
 
 /** Front edge: shoulder, wrist, tip. */
-const front = (u: number): P2 => (u < 0.42 ? quad(ROOT, [0.34, -0.52], WRIST, u / 0.42) : quad(WRIST, [1.3, -0.52], TIPS[0]!, (u - 0.42) / 0.58));
+const front = (u: number): P2 => (u < 0.42 ? quad(ROOT, [0.34, -0.52], WRIST, u / 0.42) : quad(WRIST, [1.12, -0.52], TIPS[0]!, (u - 0.42) / 0.58));
 /** Back edge: scallops hung between the finger tips. */
 const back = (u: number): P2 => {
   const pts: P2[] = [REAR, TIPS[2]!, TIPS[1]!, TIPS[0]!];
@@ -96,12 +52,12 @@ const back = (u: number): P2 => {
   const b = pts[k + 1]!;
   const mid: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   // pull each scallop in towards the wrist
-  const c: P2 = [mid[0] + (WRIST[0] - mid[0]) * 0.42, mid[1] + (WRIST[1] - mid[1]) * 0.42];
+  const c: P2 = [mid[0] + (WRIST[0] - mid[0]) * 0.5, mid[1] + (WRIST[1] - mid[1]) * 0.5];
   return quad(a, c, b, u * 3 - k);
 };
 
 /** Flat rest positions as (x, lift, z); the frame loop bends them along the span. */
-interface Flat { geo: THREE.BufferGeometry; rest: Float32Array }
+interface Flat { geo: THREE.BufferGeometry; rest: Float32Array; /** kept and turned for the bones; the thin skin recomputes its own */ normals?: Float32Array }
 
 function membrane(): Flat {
   const U = 42;
@@ -131,20 +87,18 @@ function membrane(): Flat {
 }
 
 function fingers(): Flat {
-  const line = (f: (t: number) => P2, r0: number, r1: number) =>
-    taperedTube(Array.from({ length: 9 }, (_, i) => { const p = f(i / 8); return [p[0], 0.02, p[1]] as [number, number, number]; }), r0, r1, 7);
-  const to = (tip: P2) => (t: number): P2 => quad(WRIST, [(WRIST[0] + tip[0]) / 2 + 0.06, (WRIST[1] + tip[1]) / 2 - 0.02], tip, t * 0.96);
-  const parts = [line((t) => front(t * 0.42), 0.085, 0.06), line((t) => front(0.42 + t * 0.57), 0.06, 0.018), line(to(TIPS[1]!), 0.048, 0.014), line(to(TIPS[2]!), 0.048, 0.014)];
-  const flat = parts.map((p) => (p.toNonIndexed().attributes.position as THREE.BufferAttribute).array as Float32Array);
-  const rest = new Float32Array(flat.reduce((n, a) => n + a.length, 0));
-  let o = 0;
-  for (const a of flat) {
-    rest.set(a, o);
-    o += a.length;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(rest.slice(), 3));
-  return { geo, rest };
+  const line = (f: (t: number) => P2, r0: number, r1: number) => taper(Array.from({ length: 9 }, (_, i) => { const p = f(i / 8); return [p[0], 0.03, p[1]] as V3; }), r0, r1, 8);
+  const to = (tip: P2) => (t: number): P2 => quad(WRIST, [(WRIST[0] + tip[0]) / 2 + 0.06, (WRIST[1] + tip[1]) / 2 - 0.02], tip, t * 0.98);
+  const k = new Kit()
+    .add(line((t) => front(t * 0.42), 0.085, 0.07), DRAGON.bone)
+    .add(line((t) => front(0.42 + t * 0.58), 0.065, 0.035), DRAGON.bone, { axis: 'x', to: '#cf7a66' })
+    .add(line(to(TIPS[1]!), 0.058, 0.032), DRAGON.bone)
+    .add(line(to(TIPS[2]!), 0.058, 0.032), DRAGON.bone)
+    .add(ball(0.115, 16, 12), DRAGON.bone, { p: [WRIST[0], 0.03, WRIST[1]] })
+    .add(ball(0.15, 14, 10), DRAGON.tip, { p: [0, 0, ROOT[1]] });
+  for (const t of TIPS) k.add(ball(0.046, 10, 8), DRAGON.tip, { p: [t[0] * 0.985, 0.03, t[1]], s: [1, 1, 1.3] });
+  const geo = k.build();
+  return { geo, rest: ((geo.attributes.position as THREE.BufferAttribute).array as Float32Array).slice(), normals: ((geo.attributes.normal as THREE.BufferAttribute).array as Float32Array).slice() };
 }
 
 /** Bends a flat wing into an arc: `a` is the angle at the shoulder, `b` how much it changes by the tip. */
@@ -159,9 +113,15 @@ function bend(w: Flat, a: number, b: number): void {
     out[i] = r * (Math.sin(th) - Math.sin(a)) - lift * Math.sin(th);
     out[i + 1] = r * (Math.cos(a) - Math.cos(th)) + lift * Math.cos(th);
     out[i + 2] = w.rest[i + 2]!;
+    if (w.normals) {
+      const nor = (w.geo.attributes.normal as THREE.BufferAttribute).array as Float32Array;
+      nor[i] = w.normals[i]! * Math.cos(th) - w.normals[i + 1]! * Math.sin(th);
+      nor[i + 1] = w.normals[i]! * Math.sin(th) + w.normals[i + 1]! * Math.cos(th);
+    }
   }
   pos.needsUpdate = true;
-  w.geo.computeVertexNormals();
+  if (w.normals) w.geo.attributes.normal!.needsUpdate = true;
+  else w.geo.computeVertexNormals();
 }
 
 interface WingPose { flap: number; f: SnakeFrame | null }
@@ -169,8 +129,8 @@ interface WingPose { flap: number; f: SnakeFrame | null }
 export function DragonWings({ pose, calm }: { pose: React.RefObject<WingPose>; calm?: boolean }) {
   const parts = useMemo(() => ({ skin: membrane(), bone: fingers() }), []);
   const mats = useMemo(() => ({
-    skin: new THREE.MeshStandardMaterial({ color: DRAGON.membrane, roughness: 0.7, side: THREE.DoubleSide, emissive: '#7a1c08', emissiveIntensity: 0.25 }),
-    bone: new THREE.MeshStandardMaterial({ color: DRAGON.finger, roughness: 0.55 }),
+    skin: new THREE.MeshStandardMaterial({ color: DRAGON.membrane, roughness: 0.6, side: THREE.DoubleSide, emissive: '#6a1014', emissiveIntensity: 0.25 }),
+    bone: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
   }), []);
   useEffect(() => () => {
     parts.skin.geo.dispose();
@@ -186,16 +146,16 @@ export function DragonWings({ pose, calm }: { pose: React.RefObject<WingPose>; c
     amp.current += (want - amp.current) * Math.min(1, delta * 4);
     const w = calm ? P.flap * 0.3 : P.flap;
     // the outer half lags behind the shoulder
-    const a = 0.62 + Math.sin(w) * amp.current;
-    const b = -0.85 + Math.sin(w - 1) * amp.current * 1.1;
+    const a = 1.1 + Math.sin(w) * amp.current;
+    const b = -1.3 + Math.sin(w - 1) * amp.current * 1.1;
     bend(parts.skin, a, b);
     bend(parts.bone, a, b);
   });
   return (
-    <group position={[0, 0.3, 0.05]}>
+    <group position={[0, 0.22, 0.05]}>
       {[1, -1].map((side) => (
         <group key={side} scale={[side, 1, 1]}>
-          <group position={[0.36, 0, 0]} rotation={[0.1, -0.3, 0]}>
+          <group position={[0.38, 0, 0]} rotation={[0.15, -0.35, 0]}>
             <mesh geometry={parts.skin.geo} material={mats.skin} castShadow frustumCulled={false} />
             <mesh geometry={parts.bone.geo} material={mats.bone} castShadow frustumCulled={false} />
           </group>

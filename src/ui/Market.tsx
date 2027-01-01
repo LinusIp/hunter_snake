@@ -130,7 +130,7 @@ export function Market({ onBack }: { onBack: () => void }) {
       <div className="flex min-h-0 grow flex-col gap-3 px-3 pb-3 md:flex-row md:gap-5 md:px-5 md:pb-5">
         {/* the try-on stand */}
         <div className="tile flex shrink-0 overflow-hidden md:w-[320px] md:flex-col">
-          <Preview look={look} paint={tint(item ? RARITY[item.rarity].color : '#d6bd8c', 0.6)} className="h-[168px] w-[42%] shrink-0 md:h-auto md:min-h-0 md:w-full md:grow" />
+          <Preview look={look} glow={item ? RARITY[item.rarity].color : '#d6bd8c'} paint={tint(item ? RARITY[item.rarity].color : '#d6bd8c', 0.6)} className="h-[168px] w-[42%] shrink-0 md:h-auto md:min-h-0 md:w-full md:grow" />
           {item && (
             <div className="flex min-w-0 grow flex-col justify-center p-3 md:grow-0 md:p-5">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

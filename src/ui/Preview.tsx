@@ -28,7 +28,7 @@ function FitCamera() {
   return null;
 }
 
-function Stage({ look, spin }: { look: Look; spin: boolean }) {
+function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow: string }) {
   const g = useRef<THREE.Group>(null);
   const clock = useRef(0);
   useFrame((_, d) => {
@@ -62,6 +62,11 @@ function Stage({ look, spin }: { look: Look; spin: boolean }) {
         <cylinderGeometry args={[3.5, 3.5, 0.16, 64]} />
         <meshStandardMaterial color="#fff1d2" roughness={0.9} />
       </mesh>
+      {/* a lit ring in the item's rarity colour */}
+      <mesh position={[0, -0.485, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[3.12, 3.24, 96]} />
+        <meshBasicMaterial color={glow} toneMapped={false} />
+      </mesh>
       <mesh position={[0, -0.82, 0]} receiveShadow castShadow>
         <cylinderGeometry args={[3.75, 3.6, 0.4, 64]} />
         <meshStandardMaterial color="#96602f" roughness={0.75} />
@@ -70,7 +75,7 @@ function Stage({ look, spin }: { look: Look; spin: boolean }) {
   );
 }
 
-export function Preview({ look, paint, className = '', spin = true }: { look: Look; paint: string; className?: string; spin?: boolean }) {
+export function Preview({ look, paint, glow, className = '', spin = true }: { look: Look; paint: string; glow: string; className?: string; spin?: boolean }) {
   return (
     <div className={className}>
       <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}>
@@ -79,7 +84,7 @@ export function Preview({ look, paint, className = '', spin = true }: { look: Lo
         <Env />
         <ambientLight intensity={0.6} />
         <directionalLight position={[4, 8, 5]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
-        <Stage look={look} spin={spin} />
+        <Stage look={look} spin={spin} glow={glow} />
       </Canvas>
     </div>
   );

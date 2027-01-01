@@ -58,7 +58,7 @@ type SkinRow = [id: string, name: string, rarity: Rarity, pattern: Pattern, head
 
 // The original six come first and stay free.
 const SKIN_ROWS: SkinRow[] = [
-  ['classic', 'Emerald', 'common', 'solid', '#10b981', '#065f46', '#fde047', '#ff0000', 'The forest guardian'],
+  ['classic', 'Emerald', 'common', 'solid', '#43a437', '#a9d92b', '#fde047', '#15110f', 'The forest guardian'],
   ['fire', 'Inferno', 'common', 'solid', '#fb923c', '#dc2626', '#fde047', '#fef3c7', 'Born from the flames'],
   ['ice', 'Glacier', 'common', 'solid', '#22d3ee', '#0e7490', '#bae6fd', '#ffffff', 'Frozen heart, sharp fangs'],
   ['gold', 'Midas', 'common', 'solid', '#fbbf24', '#d97706', '#fff7ed', '#000000', 'Royal and radiant'],
@@ -152,9 +152,9 @@ const SKIN_ROWS: SkinRow[] = [
 type ShapedRow = [id: string, name: string, shape: ShapeId, pattern: Pattern, head: string, body: string, accent: string, eye: string, price: number, desc: string];
 // The top tier: shaped, animated skins.
 const SHAPED_ROWS: ShapedRow[] = [
-  ['x_dragon', 'Dragon', 'dragon', 'solid', '#c8281c', '#ad2219', '#fbbf24', '#ffb020', 9000, 'Horned, plated and winged. Its wings beat as it hunts, and embers fly when it feeds.'],
-  ['x_phoenix', 'Phoenix', 'phoenix', 'lava', '#fb923c', '#c2410c', '#fde047', '#fff7ed', 9000, 'Wings of flame and a trail of feathers.'],
-  ['x_mech', 'Mecha Serpent', 'mech', 'metal', '#94a3b8', '#475569', '#22d3ee', '#22d3ee', 8000, 'Armour panels, glowing joints and a visor eye.'],
+  ['x_dragon', 'Dragon', 'dragon', 'solid', '#b93631', '#b3322e', '#b08a4a', '#ffb020', 9000, 'Horned, plated and winged. Its wings beat as it hunts, and embers fly when it feeds.'],
+  ['x_phoenix', 'Phoenix', 'phoenix', 'solid', '#ffb84f', '#dd4620', '#ffcf4d', '#c8600c', 9000, 'Wings of flame and a trail of feathers.'],
+  ['x_mech', 'Mecha Serpent', 'mech', 'metal', '#1f7f7c', '#4b4a4d', '#25e6ff', '#25e6ff', 8000, 'Armour panels, glowing joints and a visor eye.'],
   ['x_crystal', 'Crystal Serpent', 'crystal', 'ice', '#a5f3fc', '#818cf8', '#f0abfc', '#ffffff', 7500, 'Faceted gems that shimmer as it moves.'],
   ['x_skeleton', 'Bone Serpent', 'skeleton', 'solid', '#f5f5f4', '#d6d3d1', '#a8a29e', '#84cc16', 6500, 'A rattling spine with a grinning skull.'],
   ['x_kraken', 'Sea Serpent', 'kraken', 'scales', '#0d9488', '#134e4a', '#5eead4', '#fde047', 7500, 'Fins down its back and tentacle whiskers.'],
