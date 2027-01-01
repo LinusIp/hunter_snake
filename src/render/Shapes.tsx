@@ -342,7 +342,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color(), top: new THREE.Color(look.top), alt: new THREE.Color(look.alt), red: new THREE.Color('#ff3b2f') }), [look]);
   const tail = useRef(new THREE.Vector3());
   const mech = look.face === 'mech' && concept;
-  const plates = def.attach === 'armour' && st >= 0.8;
+  const plates = def.attach === 'armour' && st >= 0.9;
 
   useFrame((state, delta) => {
     const f = frame();
@@ -458,7 +458,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
           if (!plates) continue;
           // one flat gold plate on each block, shrinking towards the tail
           const u = i / Math.max(2, n - 1);
-          const ps = Math.min(1, st - 0.8) * (1 - u * 0.2);
+          const ps = Math.min(1, 0.5 + (st - 0.9) * 0.3) * (1 - u * 0.2);
           tmp.m.multiply(OFFSET.compose(tmp.p.set(0, bh / 2 - 0.01, -0.02), tmp.q.identity(), tmp.s.set(ps, 1, ps)));
         }
         if (def.attach === 'spines') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(2, n)) * 0.35, 1 - (i / Math.max(2, n)) * 0.2));
@@ -568,7 +568,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         {def.wings && wingSize > 0.01 && (def.wings.kind === 'bat'
           ? <BatWings pose={pose} calm={calm} low={low} size={wingSize} />
           : def.wings.kind === 'feather'
-            ? <FeatherWings pose={pose} calm={calm} low={low} />
+            ? <FeatherWings pose={pose} calm={calm} low={low} size={calm ? 1 : 0.72} />
             : <Wings pose={pose} kind={def.wings.kind} size={def.wings.size} color={skin.accent} color2={skin.body} />)}
       </group>
       {skin.shape === 'phoenix' && <EmberCloud pose={pose} />}

@@ -67,7 +67,7 @@ export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1,
   useEffect(() => () => chin.dispose(), [chin]);
   useFrame(() => {
     const r = R.current;
-    if (jaw.current) jaw.current.rotation.x = r.open * 0.62;
+    if (jaw.current) jaw.current.rotation.x = -r.open * 0.62;
     brows.current.forEach((b) => {
       if (!b) return;
       // furrowed at rest; angrier when hunting, raised when it eats or is hurt
@@ -184,7 +184,7 @@ export function CuteHead({ frame, look, mat, calm, nubs = 0, brows: alwaysBrows 
           </group>
           {look.blush && <mesh geometry={C.blush()} material={blushMat(look.blush)} position={[0.34 * s, -0.06, -0.455]} scale={[1.1, 0.62, 0.3]} />}
           <mesh ref={(m) => { if (m) browRefs.current[i] = m; }} geometry={C.brow()} material={matte('#2a2118', 0.7)} position={[0.22 * s, 0.33, -0.47]} visible={false} />
-          {nubs > 0 && <mesh geometry={C.nub()} material={hornMat()} position={[0.26 * s, 0.5, 0.1]} rotation={[0.5, 0, -0.25 * s]} scale={nubs} castShadow />}
+          {nubs > 0 && <mesh geometry={C.nub()} material={matte('#8e5b2c', 0.5)} position={[0.26 * s, 0.5, 0.1]} rotation={[0.5, 0, -0.25 * s]} scale={nubs} castShadow />}
         </group>
       ))}
       <mesh ref={smile} geometry={C.smile()} material={matte('#2a1a12', 0.6)} position={[0, -0.06, -0.465]} rotation={[0, 0, Math.PI]} />

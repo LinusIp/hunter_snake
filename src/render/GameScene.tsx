@@ -6,7 +6,7 @@ import { powerActive, isInvincible } from '../game/engine.ts';
 import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import type { Session } from '../state/session.ts';
 import { Board, FogOfWar } from './Board.tsx';
-import { EnemyView, PickupView } from './Actors.tsx';
+import { EatenSquash, EnemyView, PickupView } from './Actors.tsx';
 import { Scenery } from './Scenery.tsx';
 import { SnakeBody, type SnakeFrame } from './Snake.tsx';
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
@@ -141,6 +141,7 @@ function Actors({ session }: { session: Session }) {
       {s.pickups.map((p) => (
         <PickupView key={p.id} pickup={p} theme={theme} state={get} />
       ))}
+      <EatenSquash state={get} />
     </group>
   );
 }

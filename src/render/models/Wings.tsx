@@ -159,7 +159,7 @@ function featherWingGeo(low: boolean): THREE.BufferGeometry {
         g.rotateY(Math.PI); // cup faces the front
         g.rotateZ(ang - Math.PI / 2);
         g.translate(p.x, p.y - r.down, p.z + r.z + i * 0.004);
-        parts.push(g.toNonIndexed());
+        parts.push(g.index ? g.toNonIndexed() : g);
       }
     }
     const arm = taperedTube(ARM.points.map((v) => [v.x, v.y, v.z] as [number, number, number]), 0.13, 0.05, low ? 8 : 12, low ? 10 : 20);

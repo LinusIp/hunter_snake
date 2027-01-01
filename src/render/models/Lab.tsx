@@ -43,14 +43,14 @@ function Cam() {
     const c = camera as THREE.PerspectiveCamera;
     const n = num('n', 14);
     if (m === 'people') {
-      c.position.set(0, 1.4, 9);
-      c.lookAt(0, 0.1, 0);
+      c.position.set(0, 1.6, 7.2);
+      c.lookAt(0, 0.55, -0.6);
     } else if (m === 'apple') {
       c.position.set(0, 0.9, 2.4);
       c.lookAt(0, -0.1, 0);
     } else if (m === 'evo') {
-      c.position.set(6, 4.2, 10);
-      c.lookAt(6, -0.3, 0.6);
+      c.position.set(0, 6.5, 15);
+      c.lookAt(0, -0.3, -2.4);
     } else if (view === 'side') {
       const cx = (n - 2) / 2;
       c.position.set(cx, 1.4, Math.max(7, n * 1.75));
@@ -93,7 +93,7 @@ function People() {
   return (
     <group>
       {kinds.map((k, i) => (
-        <group key={k} position={[(i - (kinds.length - 1) / 2) * 1.35, -0.5, 0]} rotation={[0, num('yaw', -0.35), 0]}>
+        <group key={k} position={[((i % 3) - 1) * 1.5, -0.5 + (i < 3 ? 1.35 : 0), i < 3 ? -1.2 : 0]} rotation={[0, num('yaw', -0.3), 0]}>
           <PersonModel kind={k} act={act} seed={i} />
         </group>
       ))}

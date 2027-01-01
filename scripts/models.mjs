@@ -3,7 +3,7 @@
 // With no views given it renders the standard set into docs/screenshots/models.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 
 const [out = 'docs/screenshots/models', ...args] = process.argv.slice(2);
 const BASE = process.env.LAB ?? 'http://localhost:5173/src/render/models/lab.html';
@@ -12,7 +12,7 @@ const STANDARD = [
   ['dragon-three', 'm=dragon&view=three&n=9', '01-dragon-sheet'],
   ['dragon-front', 'm=dragon&view=front&n=5', '01-dragon-sheet'],
   ['dragon-hunt', 'm=dragon&view=three&n=9&mouth=1&rage=1', '01-dragon-sheet'],
-  ['dragon-breath', 'm=dragon&view=three&n=9&eat=1', '01-dragon-sheet'],
+  ['dragon-breath', 'm=dragon&view=three&n=9&eat=1&eatAt=0', '01-dragon-sheet'],
   ['lime-three', 'm=lime&view=three&n=7', '02-overall-style'],
   ['phoenix-three', 'm=phoenix&view=three&n=12', '03-phoenix'],
   ['phoenix-front', 'm=phoenix&view=front&n=5', '03-phoenix'],
@@ -36,8 +36,11 @@ for (const [name, qs, concept] of views) {
   const shot = `${out}/${name}.png`;
   await page.screenshot({ path: shot });
   if (concept && !process.env.NOPAIR) {
-    execFileSync('python3', ['-I', 'scripts/pair.py', `docs/concepts/${concept}.webp`, shot, `${out}/${name}-vs-concept.webp`]);
+    execFileSync('python3', ['scripts/pair.py', `docs/concepts/${concept}.webp`, shot, `${out}/${name}-vs-concept.webp`]);
   }
+  // keep the repo light: the render is stored as webp
+  execFileSync('python3', ['-I', '-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2], quality=80)', shot, shot.replace(/\.png$/, '.webp')]);
+  rmSync(shot);
   console.log('ok', name);
 }
 if (logs.length) console.log(logs.slice(0, 20).join('\n'));

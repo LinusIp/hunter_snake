@@ -17,6 +17,26 @@ export function softDot(): THREE.Texture | null {
   return dot;
 }
 
+/**
+ * Points with their own colour, opacity and size per particle, normally blended so they read on light
+ * backgrounds too (additive sparks vanish on a sunny board).
+ */
+export function particleMaterial(map: THREE.Texture | null, size: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: map }, uSize: { value: size }, uScale: { value: 600 } },
+    vertexShader: `attribute vec3 color; attribute float alpha; attribute float psize; varying vec3 vC; varying float vA;
+      uniform float uSize; uniform float uScale;
+      void main() { vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uSize * psize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec3 vC; varying float vA;
+      void main() { float a = texture2D(uMap, gl_PointCoord).a * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
 let flake: THREE.Texture | null = null;
 /** A small flame-shaped ember (the phoenix's floating sparks). */
 export function emberFlake(): THREE.Texture | null {

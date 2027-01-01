@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { memo, useMemo, useRef, useState } from 'react';
+import { PersonModel, type Act, type PersonKind } from './models/People.tsx';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Theme } from '../game/themes.ts';
@@ -172,177 +172,7 @@ function Flag({ color }: { color: string }) {
   );
 }
 
-// ---------------------------------------------------------------- people
-
-// Chunky clay people (ART.md): big heads, stubby limbs, faces with character.
-const P_GEO = {
-  foot: new THREE.CapsuleGeometry(0.075, 0.08, 4, 10).rotateX(Math.PI / 2),
-  leg: new THREE.CapsuleGeometry(0.07, 0.12, 4, 10),
-  torso: new THREE.CapsuleGeometry(0.2, 0.16, 6, 16),
-  belt: new THREE.TorusGeometry(0.2, 0.035, 8, 24).rotateX(Math.PI / 2),
-  arm: new THREE.CapsuleGeometry(0.055, 0.18, 4, 10),
-  hand: new THREE.SphereGeometry(0.065, 12, 10),
-  head: new THREE.SphereGeometry(0.25, 28, 20),
-  eye: new THREE.SphereGeometry(0.042, 14, 10),
-  shine: new THREE.SphereGeometry(0.013, 8, 6),
-  cheek: new THREE.SphereGeometry(0.04, 10, 8),
-  dome: new THREE.SphereGeometry(0.27, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-  brim: new THREE.CylinderGeometry(0.42, 0.42, 0.03, 28),
-  crownTop: new THREE.CylinderGeometry(0.15, 0.19, 0.16, 20),
-  hood: new THREE.ConeGeometry(0.33, 0.5, 20, 1, true),
-  plume: new THREE.CapsuleGeometry(0.05, 0.22, 4, 8).rotateX(Math.PI / 2.4),
-  blade: new RoundedBoxGeometry(0.06, 0.5, 0.02, 2, 0.01),
-  guard: new RoundedBoxGeometry(0.2, 0.045, 0.06, 2, 0.02),
-  shaft: new THREE.CylinderGeometry(0.022, 0.022, 1.0, 8),
-  tip: new THREE.ConeGeometry(0.05, 0.16, 8),
-  shield: new THREE.CylinderGeometry(0.19, 0.19, 0.05, 24).rotateZ(Math.PI / 2),
-  boss: new THREE.SphereGeometry(0.06, 12, 10),
-  bow: new THREE.TorusGeometry(0.24, 0.018, 6, 20, Math.PI),
-  lantern: new THREE.SphereGeometry(0.07, 12, 10),
-};
-const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#111018', roughness: 0.1, clearcoat: 1 });
-const whiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-const cheekMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.9, transparent: true, opacity: 0.55 });
-const bootMat = new THREE.MeshStandardMaterial({ color: '#2b2118', roughness: 0.8 });
-const steelMat = new THREE.MeshStandardMaterial({ color: '#d6dbe3', metalness: 0.85, roughness: 0.25 });
-const woodMat = new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.75 });
-const strawMat = new THREE.MeshStandardMaterial({ color: '#e8c15a', roughness: 0.95 });
-
-type Headgear = 'helmet' | 'straw' | 'hood' | 'cap' | 'crown' | 'none';
-type Face = 'calm' | 'scared' | 'angry';
-
-function Person({ body, skinTone, accent, headgear, gearColor, weapon, face = 'calm', scale = 1, glowEyes }: {
-  body: string; skinTone: string; accent: string; headgear: Headgear; gearColor?: string; weapon: 'sword' | 'spear' | 'bow' | 'pitchfork' | 'none';
-  face?: Face; scale?: number; glowEyes?: string;
-}) {
-  const arm = useRef<THREE.Group>(null);
-  const legs = useRef<THREE.Group>(null);
-  const mats = useMemo(() => ({
-    body: new THREE.MeshStandardMaterial({ color: body, roughness: 0.65 }),
-    skin: new THREE.MeshStandardMaterial({ color: skinTone, roughness: 0.6 }),
-    accent: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.55 }),
-    gear: new THREE.MeshStandardMaterial({ color: gearColor ?? accent, roughness: headgear === 'helmet' || headgear === 'crown' ? 0.3 : 0.7, metalness: headgear === 'helmet' || headgear === 'crown' ? 0.7 : 0 }),
-    glow: glowEyes ? new THREE.MeshBasicMaterial({ color: glowEyes }) : null,
-  }), [body, skinTone, accent, gearColor, headgear, glowEyes]);
-  useEffect(() => () => Object.values(mats).forEach((m) => m?.dispose()), [mats]);
-  useFrame((s) => {
-    const t = s.clock.elapsedTime;
-    if (arm.current) arm.current.rotation.x = -0.4 + Math.sin(t * 4) * (face === 'scared' ? 0.6 : 0.25);
-    if (legs.current) legs.current.children.forEach((l, i) => (l.rotation.x = Math.sin(t * 9 + i * Math.PI) * 0.35));
-  });
-  const eyeY = 0.84;
-  return (
-    <group scale={scale}>
-      <group ref={legs}>
-        {[0.09, -0.09].map((x) => (
-          <group key={x} position={[x, 0.2, 0]}>
-            <mesh geometry={P_GEO.leg} material={mats.body} position={[0, -0.06, 0]} castShadow />
-            <mesh geometry={P_GEO.foot} material={bootMat} position={[0, -0.17, 0.03]} castShadow />
-          </group>
-        ))}
-      </group>
-      <mesh geometry={P_GEO.torso} material={mats.body} position={[0, 0.42, 0]} castShadow />
-      <mesh geometry={P_GEO.belt} material={mats.accent} position={[0, 0.34, 0]} />
-      {/* off arm */}
-      <group position={[-0.24, 0.5, 0]} rotation={[0, 0, -0.35]}>
-        <mesh geometry={P_GEO.arm} material={mats.body} position={[0, -0.08, 0]} castShadow />
-        <mesh geometry={P_GEO.hand} material={mats.skin} position={[0, -0.2, 0]} />
-        {weapon === 'sword' && <mesh geometry={P_GEO.shield} material={mats.gear} position={[-0.06, -0.1, 0.05]} castShadow />}
-        {weapon === 'spear' && (
-          <group position={[0, -0.24, 0.06]}>
-            <mesh geometry={P_GEO.lantern}>
-              <meshStandardMaterial color="#fde68a" emissive="#fbbf24" emissiveIntensity={2} />
-            </mesh>
-          </group>
-        )}
-      </group>
-      {/* weapon arm */}
-      <group ref={arm} position={[0.24, 0.5, 0]} rotation={[0, 0, 0.35]}>
-        <mesh geometry={P_GEO.arm} material={mats.body} position={[0, -0.08, 0]} castShadow />
-        <mesh geometry={P_GEO.hand} material={mats.skin} position={[0, -0.2, 0]} />
-        {weapon === 'sword' && (
-          <group position={[0, -0.2, 0.06]} rotation={[Math.PI / 2.2, 0, 0]}>
-            <mesh geometry={P_GEO.blade} material={steelMat} position={[0, 0.3, 0]} castShadow />
-            <mesh geometry={P_GEO.guard} material={mats.accent} position={[0, 0.05, 0]} />
-          </group>
-        )}
-        {(weapon === 'spear' || weapon === 'pitchfork') && (
-          <group position={[0, -0.2, 0.05]} rotation={[0.25, 0, -0.35]}>
-            <mesh geometry={P_GEO.shaft} material={woodMat} position={[0, 0.3, 0]} />
-            {weapon === 'spear' ? (
-              <mesh geometry={P_GEO.tip} material={steelMat} position={[0, 0.86, 0]} />
-            ) : (
-              [-0.05, 0, 0.05].map((x) => <mesh key={x} geometry={P_GEO.tip} material={steelMat} position={[x, 0.84, 0]} scale={[0.4, 0.8, 0.4]} />)
-            )}
-          </group>
-        )}
-        {weapon === 'bow' && <mesh geometry={P_GEO.bow} material={woodMat} position={[0, -0.2, 0.05]} rotation={[0, Math.PI / 2, Math.PI / 2]} />}
-      </group>
-      {/* head and face */}
-      <mesh geometry={P_GEO.head} material={mats.skin} position={[0, 0.82, 0]} castShadow />
-      {[0.085, -0.085].map((x) => (
-        <group key={x} position={[x, eyeY, 0.22]}>
-          <mesh geometry={P_GEO.eye} material={mats.glow ?? eyeMat} scale={face === 'scared' ? [1.15, 1.35, 0.7] : [1, 1.25, 0.7]} />
-          {!mats.glow && <mesh geometry={P_GEO.shine} material={whiteMat} position={[0.012, 0.02, 0.03]} />}
-          {face === 'angry' && (
-            <mesh position={[0, 0.07, 0.01]} rotation={[0, 0, x > 0 ? 0.45 : -0.45]}>
-              <boxGeometry args={[0.09, 0.02, 0.02]} />
-              <meshBasicMaterial color="#1f1408" />
-            </mesh>
-          )}
-        </group>
-      ))}
-      {[0.15, -0.15].map((x) => (
-        <mesh key={x} geometry={P_GEO.cheek} material={cheekMat} position={[x, 0.77, 0.19]} scale={[1, 0.6, 0.4]} />
-      ))}
-      {face === 'scared' && (
-        <mesh position={[0, 0.74, 0.235]} scale={[1, 1.3, 0.5]}>
-          <sphereGeometry args={[0.028, 10, 8]} />
-          <meshBasicMaterial color="#3b0a0a" />
-        </mesh>
-      )}
-      {headgear === 'helmet' && (
-        <group position={[0, 0.86, 0]}>
-          <mesh geometry={P_GEO.dome} material={mats.gear} scale={[1.02, 1, 1.02]} castShadow />
-          <mesh position={[0, 0.02, 0.2]} material={mats.gear}>
-            <boxGeometry args={[0.36, 0.04, 0.12]} />
-          </mesh>
-          <mesh geometry={P_GEO.plume} material={mats.accent} position={[0, 0.3, -0.05]} />
-        </group>
-      )}
-      {headgear === 'cap' && (
-        <group position={[0, 0.9, 0]}>
-          <mesh material={mats.gear} castShadow>
-            <cylinderGeometry args={[0.21, 0.26, 0.34, 20]} />
-          </mesh>
-          <mesh material={mats.accent} position={[0, -0.12, 0.2]} rotation={[0.3, 0, 0]}>
-            <boxGeometry args={[0.24, 0.03, 0.14]} />
-          </mesh>
-        </group>
-      )}
-      {headgear === 'straw' && (
-        <group position={[0, 0.98, 0]}>
-          <mesh geometry={P_GEO.brim} material={strawMat} castShadow />
-          <mesh geometry={P_GEO.crownTop} material={strawMat} position={[0, 0.08, 0]} />
-          <mesh position={[0, 0.03, 0]} material={mats.accent}>
-            <cylinderGeometry args={[0.195, 0.195, 0.04, 20]} />
-          </mesh>
-        </group>
-      )}
-      {headgear === 'hood' && <mesh geometry={P_GEO.hood} material={mats.gear} position={[0, 0.98, -0.04]} castShadow />}
-      {headgear === 'crown' && (
-        <group position={[0, 1.08, 0]}>
-          <mesh material={mats.gear}>
-            <cylinderGeometry args={[0.18, 0.2, 0.12, 20, 1, true]} />
-          </mesh>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <mesh key={i} geometry={P_GEO.boss} material={mats.gear} position={[Math.cos((i / 5) * Math.PI * 2) * 0.18, 0.1, Math.sin((i / 5) * Math.PI * 2) * 0.18]} />
-          ))}
-        </group>
-      )}
-    </group>
-  );
-}
+// ---------------------------------------------------------------- people (see models/People.tsx)
 
 function GhostModel({ color }: { color: string }) {
   const ref = useRef<THREE.Group>(null);
@@ -376,21 +206,22 @@ function GhostModel({ color }: { color: string }) {
   );
 }
 
-function BossModel({ theme, kind }: { theme: Theme; kind: number }) {
-  return (
-    <group>
-      <Person body={theme.humanBody} skinTone={theme.humanHead} accent={theme.castleAccent} headgear="crown" gearColor="#fbbf24" weapon={kind % 2 ? 'spear' : 'sword'} face="angry" scale={1.7} glowEyes="#f43f5e" />
-      <mesh position={[0, 0.95, -0.3]} rotation={[0.18, 0, 0]}>
-        <planeGeometry args={[0.75, 1.15, 1, 4]} />
-        <meshStandardMaterial color={theme.castleRoof} side={THREE.DoubleSide} roughness={0.7} />
-      </mesh>
-    </group>
-  );
+const VILLAGERS: PersonKind[] = ['farmer', 'woman', 'beret', 'traveller'];
+
+/** What a person is doing, read every frame from the game state (no re-render). */
+function personAct(st: GameState, e: Enemy, kind: EnemyKind, x: number, z: number): Act {
+  const head = st.snake[0];
+  const dist = head ? Math.hypot(head.x - x, head.z - z) : 99;
+  const afraid = kind === 'villager' || (st.time < st.power.rage && kind !== 'boss');
+  if (afraid && dist < 1.8) return 'cower';
+  if (afraid && dist < 4.5) return 'flee';
+  return st.time - (e.movedAt ?? -1000) < 420 ? 'walk' : 'idle';
 }
 
 export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossIndex }: { id: number; kind: EnemyKind; state: () => GameState; theme: Theme; bossIndex: number }) {
   const ref = useRef<THREE.Group>(null);
   const yaw = useRef(0);
+  const act = useRef<Act>('idle');
   useFrame((s, delta) => {
     const g = ref.current;
     const st = state();
@@ -401,31 +232,35 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
     const x = e.prev.x + (e.pos.x - e.prev.x) * k;
     const z = e.prev.z + (e.pos.z - e.prev.z) * k;
     const t = s.clock.elapsedTime;
-    const hop = kind === 'ghost' ? 0 : Math.abs(Math.sin(t * 5 + id * 1.7)) * 0.12 * (kind === 'boss' ? 0.5 : 1);
+    act.current = kind === 'ghost' ? 'idle' : personAct(st, e, kind, x, z);
+    const hop = kind === 'ghost' ? 0 : act.current === 'walk' ? Math.abs(Math.sin(t * 5 + id * 1.7)) * 0.05 : 0;
     g.position.set(x, hop - 0.5, z);
     const head = st.snake[0];
     let target = yaw.current;
-    if (kind === 'villager' && head) target = Math.atan2(x - head.x, z - head.z);
+    if ((act.current === 'flee' || act.current === 'cower') && head) target = Math.atan2(x - head.x, z - head.z) + (act.current === 'cower' ? Math.PI : 0);
     else if (head && (kind === 'chaser' || kind === 'boss' || kind === 'ghost')) target = Math.atan2(head.x - x, head.z - z);
     else target = { UP: Math.PI, DOWN: 0, LEFT: -Math.PI / 2, RIGHT: Math.PI / 2 }[e.facing];
     let d = target - yaw.current;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     yaw.current += d * Math.min(1, delta * 8);
-    g.rotation.y = yaw.current + (kind === 'knight' ? Math.sin(t * 0.8 + id) * 0.3 : 0);
+    g.rotation.y = yaw.current;
     const stunned = e.stunnedUntil !== undefined && e.stunnedUntil > st.time;
     g.rotation.z = stunned ? Math.sin(t * 20) * 0.15 : 0;
-    const raging = st.time < st.power.rage && kind !== 'villager';
-    g.scale.setScalar(raging && kind !== 'boss' ? 0.9 + Math.sin(t * 10) * 0.05 : 1);
   });
+  const getAct = useMemo(() => () => act.current, []);
   return (
     <group ref={ref}>
-      {kind === 'knight' && <Person body={theme.humanBody} skinTone="#f2c7a0" accent={theme.humanAccent === '#000000' ? '#b91c1c' : theme.humanAccent} headgear="helmet" gearColor="#c7ccd6" weapon="sword" face="angry" />}
-      {kind === 'villager' && <Person body="#4d7c0f" skinTone="#f4cfa8" accent="#92400e" headgear="straw" weapon="pitchfork" face="scared" scale={0.9} />}
-      {kind === 'guard' && <Person body="#1e3a8a" skinTone="#e8b98f" accent="#facc15" headgear="cap" gearColor="#172554" weapon="spear" face="calm" />}
-      {kind === 'chaser' && <Person body="#7f1d1d" skinTone="#d9a27a" accent="#1c1917" headgear="hood" gearColor="#450a0a" weapon="bow" face="angry" glowEyes="#f87171" />}
+      {kind === 'knight' && <PersonModel kind="knight" act={getAct} seed={id} tunic={theme.humanBody} />}
+      {kind === 'villager' && <PersonModel kind={VILLAGERS[id % VILLAGERS.length] as PersonKind} act={getAct} seed={id} />}
+      {kind === 'guard' && <PersonModel kind="guard" act={getAct} seed={id} />}
+      {kind === 'chaser' && <PersonModel kind="traveller" act={getAct} seed={id} angry glowEyes="#f87171" />}
       {kind === 'ghost' && <GhostModel color={theme.glow ?? '#a7f3d0'} />}
-      {kind === 'boss' && <BossModel theme={theme} kind={bossIndex} />}
+      {kind === 'boss' && (
+        <group scale={1.7}>
+          <PersonModel kind={bossIndex % 2 ? 'guard' : 'knight'} act={getAct} seed={id} angry crown tunic={theme.humanBody} />
+        </group>
+      )}
       {(kind === 'chaser' || kind === 'guard') && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.38, 0.46, 24]} />
@@ -435,6 +270,45 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
     </group>
   );
 });
+
+/**
+ * When the snake eats a person, they don't just vanish: a clay copy squashes flat under the snake for half a
+ * second. Mount once next to the enemies.
+ */
+export function EatenSquash({ state }: { state: () => GameState }) {
+  const seen = useRef(new Map<number, { kind: EnemyKind; x: number; z: number }>());
+  const [gone, setGone] = useState<{ key: number; kind: EnemyKind; x: number; z: number; at: number }[]>([]);
+  useFrame(() => {
+    const st = state();
+    const now = performance.now();
+    const alive = new Set<number>();
+    let changed = false;
+    const add: typeof gone = [];
+    for (const e of st.enemies) {
+      alive.add(e.id);
+      seen.current.set(e.id, { kind: e.kind, x: e.pos.x, z: e.pos.z });
+    }
+    const head = st.snake[0];
+    for (const [id, v] of seen.current) {
+      if (alive.has(id)) continue;
+      seen.current.delete(id);
+      // only when the snake is on top of them (not a level reset or a despawn far away)
+      if (v.kind !== 'ghost' && head && Math.abs(head.x - v.x) + Math.abs(head.z - v.z) <= 1) add.push({ key: id, ...v, at: now });
+    }
+    const keep = gone.filter((g) => now - g.at < 650);
+    if (keep.length !== gone.length) changed = true;
+    if (add.length || changed) setGone([...keep, ...add]);
+  });
+  return (
+    <>
+      {gone.map((g) => (
+        <group key={g.key} position={[g.x, -0.5, g.z]}>
+          <PersonModel kind={g.kind === 'villager' ? (VILLAGERS[g.key % VILLAGERS.length] as PersonKind) : g.kind === 'chaser' ? 'traveller' : g.kind === 'guard' ? 'guard' : 'knight'} act="squash" squashAge={() => (performance.now() - g.at) / 1000} />
+        </group>
+      ))}
+    </>
+  );
+}
 
 // ---------------------------------------------------------------- pickups
 
