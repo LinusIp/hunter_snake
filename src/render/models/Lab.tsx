@@ -157,10 +157,21 @@ function TestPart({ part }: { part: string }) {
 function Scene() {
   return (
     <>
-      <SoftEnvironment top="#fffaf2" horizon="#f1e9de" ground="#b9ab98" intensity={0.55} />
-      <hemisphereLight args={['#fff6ea', '#b8a894', 0.75]} />
-      <directionalLight position={[-5, 9, 7]} intensity={2.1} color="#fff3e2" castShadow shadow-mapSize={m === 'fit' ? [1024, 1024] : [2048, 2048]} shadow-radius={8} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} />
-      <directionalLight position={[4, 4, -8]} intensity={0.7} color="#e8eeff" />
+      {m === 'fit' ? (
+        <>
+          {/* the concept sheets' studio: a big soft key from the upper left, lots of fill, a faint rim */}
+          <SoftEnvironment top="#fff8f0" horizon="#efe6dd" ground="#b5a79c" intensity={0.6} />
+          <hemisphereLight args={['#fff4ea', '#b09a8e', 0.8]} />
+          <directionalLight position={view === 'sheet-side' || view === 'side' || view === 'row' ? [-7, 9, -2] : [3.5, 9, -7]} intensity={1.15} color="#fff2e4" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={9} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
+        </>
+      ) : (
+        <>
+        <SoftEnvironment top="#fffaf2" horizon="#f1e9de" ground="#b9ab98" intensity={0.55} />
+          <hemisphereLight args={['#fff6ea', '#b8a894', 0.75]} />
+          <directionalLight position={[-5, 9, 7]} intensity={2.1} color="#fff3e2" castShadow shadow-mapSize={[2048, 2048]} shadow-radius={8} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} />
+          <directionalLight position={[4, 4, -8]} intensity={0.7} color="#e8eeff" />
+        </>
+      )}
       <Cam />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow>
         <planeGeometry args={[80, 80]} />
@@ -174,7 +185,7 @@ function Scene() {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <Canvas shadows="percentage" dpr={1} camera={{ fov: 32, near: 0.1, far: 200 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, preserveDrawingBuffer: true }}>
-    <color attach="background" args={['#e8e3dc']} />
+    <color attach="background" args={[m === 'fit' ? '#d3cbc5' : '#e8e3dc']} />
     <Scene />
   </Canvas>,
 );
