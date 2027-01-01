@@ -194,6 +194,9 @@ function priceFor(rarity: Rarity, i: number): number {
   return Math.max(50, base + (rarity === 'common' ? bump / 2 : rarity === 'rare' ? bump : bump * 4));
 }
 
+/** Models still being made: kept here with their prices, but not in the game yet. */
+const DRAFTS = new Set(['x_glacier', 'x_shadow', 'x_sakura', 'x_jade']);
+
 export const SKINS: SkinItem[] = [
   ...SKIN_ROWS.map(([id, name, rarity, pattern, head, body, accent, eye, desc], i): SkinItem => ({
     kind: 'skin', id, name, rarity, pattern, head, body, accent, eye, desc,
@@ -201,7 +204,7 @@ export const SKINS: SkinItem[] = [
     free: i < 6 ? true : undefined,
     unlock: EARNED[id],
   })),
-  ...SHAPED_ROWS.map(([id, name, shape, pattern, head, body, accent, eye, price, desc]): SkinItem => ({
+  ...SHAPED_ROWS.filter(([id]) => !DRAFTS.has(id)).map(([id, name, shape, pattern, head, body, accent, eye, price, desc]): SkinItem => ({
     kind: 'skin', id, name, rarity: 'exotic', shape, pattern, head, body, accent, eye, price, desc,
   })),
 ];
