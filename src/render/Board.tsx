@@ -46,7 +46,7 @@ function Instanced({ cells, geometry, material, y = 0, scaleY = 1, cast = true }
 
 const planeGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
 
-export function Board({ state, theme }: { state: () => GameState; theme: Theme }) {
+export function Board({ state, theme, quality = 'high' }: { state: () => GameState; theme: Theme; quality?: 'high' | 'low' }) {
   const s0 = state();
   const tiles = s0.tiles;
   const pits = useCells(tiles, 'pit');
@@ -64,7 +64,7 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
 
   return (
     <group>
-      <Floor tiles={tiles} theme={theme} />
+      <Floor tiles={tiles} theme={theme} low={quality === 'low'} />
       <Walls tiles={tiles} theme={theme} />
       <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-1.0} cast={false} />
       <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.495} cast={false} />
@@ -89,7 +89,7 @@ const ICE_TILE = iceTile('#d6f1ff');
  * The board's floor: one chunky bevelled block per cell, instanced per tile variant. Each instance gets a seeded
  * tint, and the story's damage scorches some of them. Pits have no tile: the hole shows the blocks' sides.
  */
-function Floor({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
+function Floor({ tiles, theme, low }: { tiles: Tile[]; theme: Theme; low: boolean }) {
   const style = styleFor(theme);
   const mood = useWorldMood();
   const scorch = mood.restored ? 0 : Math.round(mood.damage * 10) / 10;
@@ -106,10 +106,11 @@ function Floor({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
     return [...byVariant.entries()].map(([v, cells]) => {
       const k = new Kit();
       k.ground = -0.5;
+      k.lite = low;
       (v < 0 ? ICE_TILE : (style.tiles[v] ?? style.tiles[0]!))(k, hash(v + 1, 17) * 0.999);
       return { v, cells, built: k.build() };
     });
-  }, [tiles, style]);
+  }, [tiles, style, low]);
   useEffect(() => () => groups.forEach((g) => g.built.forEach((b) => b.geometry.dispose())), [groups]);
   return (
     <group>
@@ -236,14 +237,11 @@ function PortalTile({ pos, color }: { pos: Vec; color: string }) {
   });
   return (
     <group position={[pos.x, -0.5, pos.z]}>
-      {/* a sunken whirlpool: bevelled stone rim, a spinning spiral, motes drawn into it */}
-      <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <torusGeometry args={[0.38, 0.08, 12, 32]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.55} />
-      </mesh>
-      <mesh position={[0, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.38, 0.03, 8, 32]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} />
+      {/* a whirlpool in a ring of stones, with motes drawn into it */}
+      <mesh geometry={stoneRing()} material={kitMaterials().clay} castShadow receiveShadow />
+      <mesh position={[0, 0.035, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.36, 0.022, 8, 32]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.4} />
       </mesh>
       <mesh ref={swirl} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.34, 32]} />
@@ -260,6 +258,20 @@ function PortalTile({ pos, color }: { pos: Vec; color: string }) {
       <pointLight position={[0, 0.5, 0]} intensity={0.6} color={color} distance={2.5} />
     </group>
   );
+}
+
+let ringGeo: THREE.BufferGeometry | null = null;
+/** Thirteen rounded stones around the whirlpool (concept 06), built once. */
+function stoneRing(): THREE.BufferGeometry {
+  if (ringGeo) return ringGeo;
+  const k = new Kit();
+  k.ground = 0;
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2;
+    k.rock(i % 3 ? '#9aa2a6' : '#7f8a8c', Math.cos(a) * 0.42, 0.03, Math.sin(a) * 0.42, 0.1 + hash(i, 1) * 0.03, 0.07, 0.085, { ry: -a, seg: 1 });
+  }
+  ringGeo = (k.build()[0] as Built).geometry;
+  return ringGeo;
 }
 
 function spiralTexture(color: string): THREE.CanvasTexture {

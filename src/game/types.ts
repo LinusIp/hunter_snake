@@ -102,6 +102,7 @@ export type GameEvent =
   | { t: 'bossHit'; pos: Vec; hpLeft: number }
   | { t: 'shrink'; radius: number }
   | { t: 'die'; cause: string }
+  | { t: 'ability'; ability: 'horn' | 'hiss' | 'hop' | 'fire' | 'roar'; pos: Vec }
   | { t: 'win' };
 
 export type Status = 'playing' | 'won' | 'lost';

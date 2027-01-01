@@ -51,12 +51,12 @@ export interface Art {
 export const THEMES: Record<ThemeId, Theme> = {
   VALLEY: {
     id: 'VALLEY', name: 'Green Valley',
-    art: { skyTop: '#ffb86b', skyHorizon: '#ffe3b3', boardA: '#a6d85f', boardB: '#95cc50', trim: '#7a5a3a', key: '#fff1d6', keyIntensity: 1.92, fillSky: '#cfe8ff', fillGround: '#8fbf5a', fillIntensity: 0.68, rim: '#ffd6a0', rimIntensity: 1.2, exposure: 1.0 },
+    art: { skyTop: '#7fb0f0', skyHorizon: '#fbd5cf', boardA: '#a6d85f', boardB: '#95cc50', trim: '#7a5a3a', key: '#ffeccb', keyIntensity: 2.05, fillSky: '#dbe6ff', fillGround: '#c7a777', fillIntensity: 0.72, rim: '#ffc9a8', rimIntensity: 1.3, exposure: 1.0 },
     sky: '#f97316', ground: '#9ccf5a', grid: '#a3e635',
     ambientIntensity: 0.9, lightColor: '#ffffff', sunColor: '#ffffff', sunPosition: [-40, 15, -40],
-    fogColor: '#fed7aa', fogNear: 15, fogFar: 70, treeColor: '#15803d', hillColor: '#84cc16', prop: 'tree',
+    fogColor: '#fed7aa', fogNear: 18, fogFar: 62, treeColor: '#15803d', hillColor: '#84cc16', prop: 'tree',
     landmark: 'windmill', windmillColor: '#78350f', windmillPos: [15, 0, -5], isNight: false,
-    castleStyle: 'classic', castleBase: '#7c3aed', castleRoof: '#fb7185', castleAccent: '#fbbf24',
+    castleStyle: 'classic', castleBase: '#d8ccb8', castleRoof: '#e0662f', castleAccent: '#e0442f',
     humanBody: '#92400e', humanHead: '#fed7aa', humanAccent: '#dc2626',
     wall: '#78716c', wallTop: '#4d7c0f',
     weather: [{ count: 46, color: '#8fce4a', size: 0.17, speed: 1.1, sway: 1.8, glow: false, windX: 0.5, windZ: 0.5, shape: 'leaves' }],
@@ -127,7 +127,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   REEF: {
     id: 'REEF', name: 'Sunken Reef',
-    art: { skyTop: '#0e5a86', skyHorizon: '#5ec4e6', boardA: '#7fd3e8', boardB: '#6cc6de', trim: '#d8b77a', key: '#e0fbff', keyIntensity: 1.6, fillSky: '#9fe7ff', fillGround: '#f5dfa3', fillIntensity: 0.68, rim: '#7ff0ff', rimIntensity: 1.3, exposure: 1.0 },
+    art: { skyTop: '#4cc4e6', skyHorizon: '#1f8dbb', boardA: '#55d2d0', boardB: '#3fc3c6', trim: '#d8b77a', key: '#e0fbff', keyIntensity: 1.6, fillSky: '#9fe7ff', fillGround: '#3f9fae', fillIntensity: 0.75, rim: '#7ff0ff', rimIntensity: 1.3, exposure: 1.0 },
     sky: '#0c4a6e', ground: '#f5dfa3', grid: '#38bdf8',
     ambientIntensity: 0.8, lightColor: '#bae6fd', sunColor: '#e0f2fe', sunPosition: [0, 40, -30],
     fogColor: '#075985', fogNear: 12, fogFar: 50, treeColor: '#f472b6', hillColor: '#0e7490', prop: 'coral',
@@ -139,7 +139,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   CRYSTAL: {
     id: 'CRYSTAL', name: 'Crystal Caverns',
-    art: { skyTop: '#1b1740', skyHorizon: '#4b3f8f', boardA: '#6f6bc9', boardB: '#635fbb', trim: '#2b255a', key: '#dcd8ff', keyIntensity: 1.28, fillSky: '#7a70d0', fillGround: '#3b3567', fillIntensity: 0.6, rim: '#67e8f9', rimIntensity: 1.8, exposure: 1.05 },
+    art: { skyTop: '#1b1740', skyHorizon: '#4b3f8f', boardA: '#8d89e6', boardB: '#7c77da', trim: '#2b255a', key: '#e6e2ff', keyIntensity: 1.7, fillSky: '#a79ff0', fillGround: '#5b5299', fillIntensity: 0.9, rim: '#67e8f9', rimIntensity: 1.8, exposure: 1.05 },
     sky: '#1e1b4b', ground: '#3b3567', grid: '#a5b4fc',
     ambientIntensity: 0.55, lightColor: '#e0e7ff', sunColor: '#a5f3fc', sunPosition: [30, 20, -40],
     fogColor: '#1e1b4b', fogNear: 12, fogFar: 50, treeColor: '#67e8f9', hillColor: '#3730a3', prop: 'crystal',
@@ -211,7 +211,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   CLOCKWORK: {
     id: 'CLOCKWORK', name: 'Clockwork Citadel',
-    art: { skyTop: '#3d1f0b', skyHorizon: '#a0612b', boardA: '#4d5560', boardB: '#444b55', trim: '#b07a2c', key: '#fff1da', keyIntensity: 1.95, fillSky: '#d9d2c8', fillGround: '#6b4a2a', fillIntensity: 0.75, rim: '#fde68a', rimIntensity: 1.3, exposure: 1.0 },
+    art: { skyTop: '#8a5420', skyHorizon: '#c9832f', boardA: '#5a5552', boardB: '#4f4a48', trim: '#b07a2c', key: '#ffe3b4', keyIntensity: 2.3, fillSky: '#ffe6c2', fillGround: '#8a5a2a', fillIntensity: 1.1, rim: '#ffc15a', rimIntensity: 2.2, exposure: 1.0 },
     sky: '#451a03', ground: '#6b3e17', grid: '#b45309',
     ambientIntensity: 0.75, lightColor: '#fde68a', sunColor: '#fbbf24', sunPosition: [-35, 20, -40],
     fogColor: '#5b2e0a', fogNear: 14, fogFar: 55, treeColor: '#a16207', hillColor: '#713f12', prop: 'gear',

@@ -384,6 +384,12 @@ const CITY: WorldStyle = {
   under: 'girder',
   reach: 3.5,
   wobble: 0.6,
+  rimWall: (k, o) => {
+    if (o.post) {
+      k.cyl('#facc15', 0, 0.18, 0, 0.07, 0.08, 0.36, { seg: 10, mat: 'gloss' });
+      k.cyl('#1f2937', 0, 0.26, 0, 0.082, 0.082, 0.06, { seg: 10 });
+    }
+  },
   wall: wallSet({
     body: '#d9dde4', cap: '#c3c8d2', look: 'plain',
     extra: (k, nb) => {
@@ -635,6 +641,14 @@ const NEON: WorldStyle = {
   reach: 3.2,
   wobble: 0.4,
   wall: wallSet({ body: '#1e1b4b', cap: '#22d3ee', look: 'glass', mat: 'gloss', capMat: 'glow' }),
+  rimWall: (k, o) => {
+    const [w, d] = o.along === 'x' ? [1.0, 0.12] : [0.12, 1.0];
+    k.box('#f0abfc', 0, 0.28, 0, w, 0.05, d, { mat: 'glow', glow: 1.6, b: 0.2 });
+    if (o.post) {
+      k.box('#1e1b4b', 0, 0.2, 0, 0.18, 0.4, 0.18, { b: 0.2, mat: 'gloss' });
+      k.box('#22d3ee', 0, 0.42, 0, 0.2, 0.04, 0.2, { mat: 'glow', glow: 2, b: 0.2 });
+    }
+  },
   life: [{ kind: 'spark', count: 26, colors: ['#22d3ee', '#f0abfc'], r: [8.5, 14], y: [-1, 2], speed: 0.9 }],
   dress: (c) => {
     const { k } = c;
@@ -703,6 +717,11 @@ const MOON: WorldStyle = {
   under: 'rock',
   reach: 3.8,
   wobble: 1.4,
+  rimWall: (k, o) => {
+    if (!o.post) return;
+    k.cyl('#9ca3af', 0, 0.25, 0, 0.06, 0.08, 0.5, { seg: 8, mat: 'metal' });
+    k.ball('#60a5fa', 0, 0.54, 0, 0.07, 0.07, 0.07, { mat: 'glow', glow: 2, seg: 8 });
+  },
   wall: wallSet({ body: '#d4d8df', cap: '#e5e7eb', post: '#9ca3af', knob: '#60a5fa', knobMat: 'glow', look: 'panel', mat: 'metal', extra: (k, nb) => {
     const along = nb.e || nb.w || !(nb.n || nb.s);
     for (const s of [-1, 1]) k.box('#60a5fa', along ? 0 : s * 0.41, 0.5, along ? s * 0.41 : 0, along ? 0.7 : 0.01, 0.05, along ? 0.01 : 0.7, { mat: 'glow', glow: 1.8, b: 0.2 });

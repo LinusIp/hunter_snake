@@ -6,6 +6,7 @@
 import {
   BUNDLES, FREE_ITEMS, ITEM_BY_ID, bundlePrice, dailyReward, dayKey, levelReward, priceToday, type ItemKind,
 } from './catalog.ts';
+import { CUTSCENE_IDS } from '../story/data.ts';
 
 export interface LevelRecord { stars: number; best: number; bestTimeMs: number; clears: number }
 export interface Stats {
@@ -22,6 +23,8 @@ export interface Progress {
   stats: Stats;
   achievements: string[];
   daily: { last: string; streak: number };
+  /** Story cutscenes already watched (see src/story). Eggs and evolution follow from `levels`. */
+  story: { seen: string[] };
 }
 
 export interface RunResult {
@@ -37,6 +40,7 @@ export function newProgress(): Progress {
     stats: { castles: 0, hunted: 0, foes: 0, gems: 0, bossesBeaten: [], bestCombo: 1, flawlessBoss: false, runs: 0, wins: 0, coinsEarned: 0, bestScore: 0 },
     achievements: [],
     daily: { last: '', streak: 0 },
+    story: { seen: [] },
   };
 }
 
@@ -256,6 +260,7 @@ export function sanitize(input: unknown, maxLevel: number): Progress {
   }
   if (Array.isArray(o.achievements)) p.achievements = o.achievements.filter((a) => typeof a === 'string' && ACHIEVEMENTS.some((x) => x.id === a));
   if (o.daily && typeof o.daily === 'object') p.daily = { last: typeof o.daily.last === 'string' ? o.daily.last.slice(0, 10) : '', streak: num(o.daily.streak, 10000) };
+  if (o.story && typeof o.story === 'object' && Array.isArray(o.story.seen)) p.story.seen = sanitizeSeen(o.story.seen);
   if (o.equipped && typeof o.equipped === 'object') {
     const e = o.equipped;
     if (typeof e.skin === 'string' && p.owned.includes(e.skin)) p.equipped.skin = e.skin;
@@ -263,4 +268,21 @@ export function sanitize(input: unknown, maxLevel: number): Progress {
     if (typeof e.trail === 'string' && p.owned.includes(e.trail)) p.equipped.trail = e.trail;
   }
   return p;
+}
+
+// ------------------------------------------------------------------ story
+
+/** Known cutscene ids only, no duplicates. */
+export function sanitizeSeen(ids: unknown[]): string[] {
+  const out: string[] = [];
+  for (const id of ids) if (typeof id === 'string' && CUTSCENE_IDS.includes(id) && !out.includes(id)) out.push(id);
+  return out;
+}
+
+/** Record cutscenes as watched. Returns false when nothing changed. */
+export function markSeen(p: Progress, ids: unknown[]): boolean {
+  const add = sanitizeSeen(ids).filter((id) => !p.story.seen.includes(id));
+  if (!add.length) return false;
+  p.story.seen.push(...add);
+  return true;
 }

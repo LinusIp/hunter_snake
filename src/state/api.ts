@@ -46,6 +46,7 @@ export const api = {
   buy: (b: { itemId?: string; bundleId?: string }) => post<ApiProgressResponse>('buy', b),
   equip: (kind: ItemKind, id: string | null) => post<ApiProgressResponse>('equip', { kind, id }),
   daily: () => post<ApiProgressResponse>('daily', {}),
+  story: (seen: string[]) => post<ApiProgressResponse>('story', { seen }),
   rename: (name: string) => post<MeResponse>('name', { name }),
   board: (board: string, level?: number) => call<BoardResponse>(`leaderboard?board=${encodeURIComponent(board)}${level ? '&level=' + level : ''}`),
 };

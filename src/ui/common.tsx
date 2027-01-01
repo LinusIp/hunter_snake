@@ -1,23 +1,25 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { GameIcon, type IconName } from './icons.tsx';
+import { ART } from './art.ts';
+import { WORLDS } from '../game/levels.ts';
+import { THEMES } from '../game/themes.ts';
 import { RARITY, type Item, type Pattern, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import { play } from '../audio/sfx.ts';
-import { ArrowLeft, Coins, Crown, Droplets, Flame, Flower2, Ghost, Grid2x2, Heart, Leaf, Music, PartyPopper, Rainbow, Snowflake, Sparkles, Star, Wind, Zap } from 'lucide-react';
+import { ArrowLeft, Building2, Candy, Castle, Cloud, Cog, Gem, Lock, Moon, Shell, TreePalm, Coins, Crown, Droplets, Flame, Flower2, Ghost, Grid2x2, Heart, Leaf, Music, PartyPopper, Rainbow, Snowflake, Sparkles, Star, Wind, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-/** Coins read as a honey-coloured token; the number stays in ink. */
-export function Coin({ n, className = '' }: { n: number; className?: string }) {
+/** Coins: a clay coin token; the number stays in the text colour. */
+export function Coin({ n, className = '', size }: { n: number; className?: string; size?: number }) {
   return (
     <span className={`num inline-flex items-center gap-1.5 ${className}`}>
-      <span aria-hidden className="relative inline-block h-[1.05em] w-[1.05em] rounded-full bg-honey shadow-[inset_0_-0.14em_0_#e59c17,0_0_0_0.1em_#a8660a]">
-        <span className="absolute inset-[30%] rounded-[2px] bg-[#a8660a]" />
-      </span>
+      <GameIcon name="coin" size={size ?? 0} className={size ? '' : 'h-[1.15em] w-[1.15em]'} />
       <span>{n.toLocaleString()}</span>
     </span>
   );
 }
 
 export function StarIcon({ on = true, size = 18 }: { on?: boolean; size?: number }) {
-  return <Star aria-hidden size={size} strokeWidth={2.25} color={on ? '#a8660a' : '#cfb488'} fill={on ? '#ffc43d' : '#eddcb8'} className="inline-block shrink-0" />;
+  return <GameIcon name={on ? 'star' : 'star-empty'} size={size} />;
 }
 
 export function Stars({ n, size = 18, of = 3 }: { n: number; size?: number; of?: number }) {
@@ -26,6 +28,55 @@ export function Stars({ n, size = 18, of = 3 }: { n: number; size?: number; of?:
       {Array.from({ length: of }, (_, i) => <StarIcon key={i} on={i < n} size={size} />)}
     </span>
   );
+}
+
+/** A counter pill for the top bar: an icon sitting on the left end, the number on the right. */
+export function Counter({ icon, value, label, className = '' }: { icon: IconName; value: ReactNode; label: string; className?: string }) {
+  return (
+    <span className={`chip relative flex h-11 items-center rounded-full pr-4 pl-11 ${className}`} role="group" aria-label={label}>
+      <GameIcon name={icon} size={38} className="absolute -left-1 top-1/2 -translate-y-1/2" />
+      <span className="num text-lg leading-none">{value}</span>
+    </span>
+  );
+}
+
+/** A short celebratory burst of clay bits and a ring, for rewards. Hidden under reduced motion. */
+export function Burst({ colors = ['#ffc43d', '#62c24a', '#e44d33', '#4aa8e8', '#fff6e1'], n = 14, dist = 80, delay = 0 }: { colors?: string[]; n?: number; dist?: number; delay?: number }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      <span className="ring-fx" style={{ ['--delay' as string]: `${delay}s` }} />
+      {Array.from({ length: n }, (_, i) => (
+        <span
+          key={i}
+          className="particle"
+          style={{
+            ['--a' as string]: `${(360 / n) * i + (i % 2) * 9}deg`, ['--d' as string]: `${-dist * (0.75 + ((i * 37) % 10) / 20)}px`,
+            ['--c' as string]: colors[i % colors.length], ['--s' as string]: `${7 + ((i * 53) % 6)}px`, ['--delay' as string]: `${delay}s`,
+            borderRadius: i % 3 === 0 ? '50%' : '3px',
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** A number that counts up to its value once, quickly. Shows the value at once under reduced motion. */
+export function CountUp({ to, ms = 900, delay = 0 }: { to: number; ms?: number; delay?: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('.reduced-motion');
+    if (still) return setV(to);
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const step = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / ms));
+      setV(Math.round(to * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms, delay]);
+  return <>{v.toLocaleString()}</>;
 }
 
 /** Ink or cream, whichever reads on this colour. */
@@ -39,12 +90,19 @@ export function RarityTag({ rarity }: { rarity: Item['rarity'] }) {
   return <span className="display shrink-0 rounded-full px-3 py-1 text-[13px]" style={{ background: r.color, color: inkOn(r.color) }}>{r.label}</span>;
 }
 
-/** The title, as extruded voxel letters. */
+/** The title as chunky clay letters, each tipped a little, like toy blocks set down by hand. */
+const TIP = [-4, 3, -2, 4, -3, 2, -3, 3, -2, 4, -4];
 export function Logo({ className = '' }: { className?: string }) {
+  if (ART.logo) return <h1 className={className}><img src={ART.logo} alt="Hunter Snake" className="mx-auto block w-full max-w-[520px] sm:mx-0" /></h1>;
+  const word = (w: string, c: string, x: string, k: number) => (
+    <span aria-hidden>
+      {[...w].map((ch, i) => <span key={i} className="l" style={{ ['--c' as string]: c, ['--x' as string]: x, ['--r' as string]: `${TIP[(i + k) % TIP.length]}deg`, ['--y' as string]: `${(i + k) % 2 ? -0.02 : 0.02}em` }}>{ch}</span>)}
+    </span>
+  );
   return (
     <h1 className={`logo ${className}`} aria-label="Hunter Snake">
-      <span aria-hidden className="text-leaf" style={{ ['--x' as string]: '#2f7d2c' }}>HUNTER</span>
-      <span aria-hidden className="text-paper" style={{ ['--x' as string]: '#c9a873' }}>SNAKE</span>
+      {word('HUNTER', '#7ad35e', '#2f7d2c', 0)}
+      {word('SNAKE', '#fff6e1', '#c9a873', 3)}
     </h1>
   );
 }
@@ -124,10 +182,11 @@ export function ItemSwatch({ item, size = 44 }: { item: Item; size?: number }) {
   );
 }
 
-export function Screen({ title, onBack, children, right, wide }: { title: string; onBack: () => void; children: ReactNode; right?: ReactNode; wide?: boolean }) {
+/** A full screen: a framed board with a back button and a title. `dark` is the market's night stage. */
+export function Screen({ title, onBack, children, right, wide, dark, icon }: { title: string; onBack: () => void; children: ReactNode; right?: ReactNode; wide?: boolean; dark?: boolean; icon?: IconName }) {
   return (
     <div className="pointer-events-auto absolute inset-0 flex items-stretch justify-center p-2 pb-4 sm:items-center sm:p-6" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
-      <section className={`panel float-in flex max-h-full w-full flex-col overflow-hidden ${wide ? 'max-w-6xl sm:h-[min(100%,820px)]' : 'max-w-3xl'}`} aria-label={title}>
+      <section className={`${dark ? 'panel-dark dark' : 'panel'} float-in flex max-h-full w-full flex-col overflow-hidden ${wide ? 'max-w-6xl sm:h-[min(100%,820px)]' : 'max-w-3xl'}`} aria-label={title}>
         <header className="flex shrink-0 items-center gap-3 px-3 py-3 sm:px-5 sm:py-4">
           <button
             className="btn h-12 w-12 shrink-0"
@@ -137,9 +196,10 @@ export function Screen({ title, onBack, children, right, wide }: { title: string
             }}
             aria-label="Back"
           >
-            <ArrowLeft size={22} strokeWidth={2.5} />
+            <ArrowLeft size={24} strokeWidth={2.75} />
           </button>
-          <h2 className="grow truncate text-2xl sm:text-[28px]">{title}</h2>
+          {icon && <span className="-mr-1 hidden sm:block"><GameIcon name={icon} size={40} /></span>}
+          <h2 className="grow truncate text-2xl sm:text-[30px]">{title}</h2>
           {right}
         </header>
         {children}
@@ -160,7 +220,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
             play('click');
             onChange(t.id);
           }}
-          className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[15px] whitespace-nowrap ${value === t.id ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-line/60'}`}
+          className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[15px] whitespace-nowrap transition-colors duration-150 ${value === t.id ? 'tab-on' : 'tab-off'}`}
         >
           {t.label}
         </button>
@@ -177,9 +237,34 @@ export function Toggle({ label, hint, on, onChange }: { label: string; hint?: st
         <span className="block text-base font-bold">{label}</span>
         {hint && <span className="block text-sm text-ink-3">{hint}</span>}
       </span>
-      <span aria-hidden className={`h-8 w-14 shrink-0 rounded-full p-1 transition-colors duration-150 ${on ? 'bg-leaf' : 'bg-line'}`}>
-        <span className={`block h-6 w-6 rounded-full bg-card shadow-[0_2px_0_rgba(59,36,21,0.3)] transition-transform duration-150 ${on ? 'translate-x-6' : ''}`} />
+      <span aria-hidden className={`h-8 w-14 shrink-0 rounded-full p-1 transition-colors duration-150 ${on ? 'bg-leaf' : 'bg-line'}`} style={{ boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.14)' }}>
+        <span className={`block h-6 w-6 rounded-full shadow-[0_2px_0_rgba(59,36,21,0.35)] transition-transform duration-150 ${on ? 'translate-x-6' : ''}`} style={{ background: 'linear-gradient(#fff, #f4e5c5)' }} />
       </span>
     </button>
+  );
+}
+
+const WORLD_GLYPH: LucideIcon[] = [Castle, TreePalm, Shell, Gem, Building2, Candy, Ghost, Cloud, Zap, Cog, Moon];
+
+/** A world's round medallion: its board colour, a rim in its trim, a glyph; or its Tripo picture. */
+export function WorldEmblem({ world, size = 48, locked = false }: { world: number; size?: number; locked?: boolean }) {
+  const w = WORLDS[world - 1] ?? WORLDS[0]!;
+  const art = THEMES[w.theme].art;
+  const pic = ART.worlds[world];
+  const Glyph = WORLD_GLYPH[world - 1] ?? Castle;
+  if (pic && !locked) return <img src={pic} alt="" aria-hidden width={size} height={size} className="shrink-0 object-contain" draggable={false} />;
+  const face = locked ? '#e2cda3' : art.boardA;
+  return (
+    <span
+      aria-hidden
+      className="relative grid shrink-0 place-items-center rounded-full"
+      style={{
+        width: size, height: size, color: locked ? '#9b7f5c' : inkOn(face),
+        background: `radial-gradient(circle at 35% 28%, color-mix(in srgb, ${face} 55%, #fff) 0%, ${face} 55%)`,
+        boxShadow: `inset 0 0 0 ${Math.max(3, size * 0.08)}px ${locked ? '#c9a873' : art.trim}, inset 0 -${size * 0.1}px 0 ${size * 0.08}px rgba(0,0,0,0.18), 0 ${size * 0.06}px 0 rgba(43,25,13,0.45)`,
+      }}
+    >
+      {locked ? <Lock size={size * 0.4} strokeWidth={2.75} /> : <Glyph size={size * 0.46} strokeWidth={2.5} />}
+    </span>
   );
 }

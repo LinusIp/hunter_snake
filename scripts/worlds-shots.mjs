@@ -19,6 +19,19 @@ if (!process.env.MENU) await page.addInitScript(() => {
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && logs.push(`[error] ${m.text()}`));
 const mood = process.env.MOOD ?? '';
+// the story's cutscenes open over the game: mark them all as seen
+const SEEN = ['intro', 'ending', ...Array.from({ length: 11 }, (_, i) => `world:${i + 1}`), ...Array.from({ length: 11 }, (_, i) => `hatch:${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `evolve:${i + 1}`)];
+await page.addInitScript((seen) => {
+  const cur = JSON.parse(localStorage.getItem('hs_progress_v2') ?? '{}');
+  localStorage.setItem('hs_progress_v2', JSON.stringify({ ...cur, story: { seen } }));
+}, SEEN);
+const skipStory = async () => {
+  const b = page.getByText('Skip', { exact: true });
+  for (let i = 0; i < 6 && (await b.count()); i++) {
+    await b.first().click({ timeout: 1500 }).catch(() => undefined);
+    await page.waitForTimeout(200);
+  }
+};
 await page.goto(`http://localhost:4173/?debug${mood ? '&' + mood.replace(':', '=') : ''}`);
 if (!process.env.MENU) await page.waitForFunction(() => !!window.__hs, null, { timeout: 30000 });
 else await page.waitForTimeout(2000);
@@ -32,14 +45,18 @@ for (const id of levels) {
     }, id);
     await page.evaluate(() => localStorage.setItem('hs_menu_only', '1'));
     await page.reload();
+    await page.waitForTimeout(1500);
+    await skipStory();
     await page.waitForTimeout(Number(process.env.WAIT ?? 3000));
     await page.addStyleTag({ content: '.z-20{opacity:0!important}' });
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/menu${String(id).padStart(3, '0')}${process.env.MOBILE ? '-phone' : ''}.png` });
     continue;
   }
+  await skipStory();
   await page.evaluate((id) => window.__hs.start(id), id);
   await page.waitForTimeout(700);
+  await skipStory();
   await page.evaluate(() => { window.__hs.session?.setPaused(true); });
   await page.addStyleTag({ content: '.z-20{opacity:0!important}' });
   await page.waitForTimeout(Number(process.env.WAIT ?? 2500));

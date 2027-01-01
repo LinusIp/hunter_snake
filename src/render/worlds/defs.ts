@@ -173,6 +173,19 @@ const CLOCKWORK: WorldStyle = {
   reach: 3,
   wobble: 0.5,
   wall: wallSet({ body: BRASS, cap: '#b07e32', post: '#2f2d2c', knob: '#e0ad4a', look: 'panel', mat: 'metal' }),
+  rimWall: (k, o) => {
+    const [w, d] = o.along === 'x' ? [1.0, 0.56] : [0.56, 1.0];
+    if (!o.corner) {
+      k.box(BRASS, 0, 0.2, 0, w, 0.4, d, { b: 0.08, mat: 'metal' });
+      k.box('#a87a30', 0, 0.43, 0, w + 0.02, 0.08, d + 0.04, { b: 0.3, mat: 'metal' });
+      for (const t of [-0.32, 0.32]) for (const s of [-1, 1]) k.ball('#e0ad4a', o.along === 'x' ? t : s * 0.285, 0.2, o.along === 'x' ? s * 0.285 : t, 0.03, 0.03, 0.03, { seg: 6, mat: 'metal', noAo: true });
+    }
+    if (o.post) {
+      k.box('#2f2d2c', 0, 0.32, 0, 0.6, 0.64, 0.6, { b: 0.12, mat: 'metal' });
+      k.box('#3a3836', 0, 0.68, 0, 0.66, 0.08, 0.66, { b: 0.3, mat: 'metal' });
+      k.ball('#e0ad4a', 0, 0.86, 0, 0.17, 0.15, 0.17, { seg: 12, mat: 'metal' });
+    }
+  },
   life: [{ kind: 'spark', count: 14, colors: ['#ffd27a'], r: [9, 14], y: [0, 3] }],
   dress: (c) => {
     const { k } = c;
