@@ -8,6 +8,7 @@ import type { WorldCtx, WorldStyle } from './island.ts';
 import * as P from './props.ts';
 import { bloom, cloud, cloudSea, islet, nestState, ransack, ring, scatter, sprinkle } from './common.ts';
 import { capTile, flagTile, glassTile, plateTile, stoneTile, wallSet } from './tiles.ts';
+import { LAND as LAND_TOP } from './island.ts';
 import { MORE_STYLES } from './defs2.ts';
 
 const edgeness = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) / GRID;
@@ -37,7 +38,8 @@ const VALLEY: WorldStyle = {
   under: 'rock',
   reach: 4.2,
   wobble: 1.4,
-  lake: { deep: '#2f8fd0', shallow: '#6fd3f2', fall: '#a5e6ff', bed: '#b9a27a' },
+  lake: { deep: '#2f8fd0', shallow: '#6fd3f2', fall: '#a5e6ff', bed: '#b9a27a', river: true, pool: true },
+  vines: true,
   wall: wallSet({ body: '#aaa3b8', cap: '#86c24d', post: '#9d96ab', look: 'stone', drip: true }),
   life: [
     { kind: 'bird', count: 7, colors: ['#ffffff', '#f1f5f9'], r: [10, 18], y: [4, 8] },
@@ -50,7 +52,7 @@ const VALLEY: WorldStyle = {
     if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#e7dfd2', roof: '#f0793a', banner: '#c0392b', burnt: ruinCastle }));
     const wm = c.take(3, 5, { back: true });
     if (wm) {
-      k.at(wm.x, wm.top, wm.z, Math.atan2(wm.x, wm.z) + Math.PI, 1, () => P.windmillBody(k, '#f1e4cc', '#b45a3c'));
+      k.at(wm.x, wm.top, wm.z, Math.atan2(wm.x, wm.z) + Math.PI, 1, () => P.windmillBody(k, '#f1e4cc', '#d2553a'));
       const a = Math.atan2(wm.x, wm.z) + Math.PI;
       if (!c.hurt(901)) c.anims.push({ pos: [wm.x + Math.sin(a) * 0.55, wm.top + 1.45, wm.z + Math.cos(a) * 0.55], rot: [0, a, 0], axis: 'z', speed: -1.2, draw: (kk) => P.windmillRotor(kk) });
     }
@@ -73,17 +75,42 @@ const VALLEY: WorldStyle = {
         const cell = lc[Math.floor(hash(i, 3) * lc.length)];
         if (cell) k.at(cell.x + (hash(i, 4) - 0.5) * 0.5, c.lake.level - 0.005, cell.z + (hash(i, 5) - 0.5) * 0.5, hash(i, 6) * 6, 0.9 + hash(i, 7) * 0.5, () => P.lilypad(k, 1, i % 3 === 0 ? '#fbcfe8' : undefined));
       }
-      const near = lc.reduce((a, b) => (Math.max(Math.abs(a.x), Math.abs(a.z)) < Math.max(Math.abs(b.x), Math.abs(b.z)) ? a : b));
-      if (near) k.at(near.x + 0.4, (c.lake?.level ?? -0.64) + 0.06, near.z, Math.PI / 2, 0.8, () => P.dock(k, '#b07a45', 2));
+      // wooden bridges across the river (concept 10), with rails
+      const rows = [...new Set(lc.map((w) => w.z))].sort((a, b) => a - b);
+      for (const rz of [rows[Math.floor(rows.length * 0.35)], rows[Math.floor(rows.length * 0.75)]]) {
+        if (rz === undefined) continue;
+        const row = lc.filter((w) => w.z === rz);
+        const mid = row.reduce((a, w) => a + w.x, 0) / row.length;
+        k.at(mid, LAND_TOP + 0.02, rz, Math.PI / 2, 1, () => {
+          P.dock(k, '#b07a45', Math.max(1, row.length));
+          for (const sx of [-0.42, 0.42]) {
+            k.box('#8a5a30', sx, 0.3, 0, 0.05, 0.05, row.length + 0.9, { b: 0.3 });
+            for (let j = 0; j <= row.length; j++) k.block('#8a5a30', sx, 0, -row.length / 2 - 0.2 + j * ((row.length + 0.4) / Math.max(1, row.length)), 0.08, 0.36, 0.08, { b: 0.3 });
+          }
+        });
+      }
     }
-    sprinkle(c, 36, () => P.flower(k, '#ffffff', 1.3));
+    scatter(c, 2, 2, 4, () => P.lanternPost(k, '#6b4423', '#ffcf6b', 1.3));
+    scatter(c, 3, 2, 5, () => P.crate(k, '#b07a45', 0.7));
+    scatter(c, 10, 1, 6, (i) => {
+      for (let j = 0; j < 5; j++) k.at(Math.cos(j * 1.3) * 0.18, 0, Math.sin(j * 1.3) * 0.18, j, 1.2, () => P.flower(k, (i + j) % 3 ? '#ffffff' : '#f9a8d4', 1.1));
+      k.ball('#5ea43e', 0, 0.06, 0, 0.22, 0.08, 0.22, { seg: 7 });
+    }, { scale: [0.9, 1.2] });
+    sprinkle(c, 30, () => P.flower(k, '#ffffff', 1.3));
     sprinkle(c, 50, () => P.tuft(k, '#6fae3c'));
     ransack(c, { cloth: '#e9d8b4', stripe: '#b91c1c', load: 'eggs' });
     bloom(c, ['#f472b6', '#fde047', '#a78bfa', '#ffffff']);
   },
   backdrop: (c) => {
     const f = c.far;
-    cloudSea(c, '#fff4ea', -12, 34);
+    cloudSea(c, '#f6e4f0', -12, 34);
+    // far mesas with thin waterfalls (concept 10)
+    ring(c, 7, 62, 78, (i, x, z) => f.at(x, -16, z, hash(i, 21) * 6, 0.8 + hash(i, 22) * 0.4, () => {
+      const h = 10 + hash(i, 23) * 6;
+      f.cone('#b88a98', 0, h / 2, 0, 5, h, { seg: 7, flat: true });
+      f.cyl('#8f6a8a', 0, h + 0.6, 0, 2.2, 3.2, 1.6, { seg: 7, flat: true });
+      f.box('#f3f6ff', 1.6, h * 0.55, 2.4, 0.5, h * 0.7, 0.1, { b: 0.2, noAo: true });
+    }), 0.7);
     ring(c, 9, 24, 40, (i, x, z) => f.at(x, -6 + hash(i, 3) * 8, z, hash(i, 4) * 6, 0.8 + hash(i, 5) * 0.6, () => islet(f, '#8fcb50', '#8d5b36', '#7d6f86', 1, (kk) => P.pine(kk, { leaf: '#4f9a3c' }))), 0.3);
     ring(c, 10, 45, 75, (i, x, z) => f.at(x, 8 + hash(i, 6) * 14, z, hash(i, 7) * 6, 1, () => cloud(f, '#ffffff', 2.5 + hash(i, 8) * 2.5, i)));
   },

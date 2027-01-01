@@ -23,6 +23,7 @@ interface BuiltWorld {
   smokes: THREE.Vector3[];
   lights: WorldCtx['lights'];
   lake: THREE.BufferGeometry | null;
+  pool: THREE.BufferGeometry | null;
   fall: THREE.BufferGeometry | null;
 }
 
@@ -93,13 +94,14 @@ export function buildWorld(theme: Theme, style: WorldStyle, low: boolean, damage
     g.computeVertexNormals();
     fall = g;
   }
-  return { near: k.build(), far: far.build(), anims, fires: ctx.fires, smokes: ctx.smokes, lights: ctx.lights, lake: lake && lake.cells.length ? lakeGeometry(lake) : null, fall };
+  return { near: k.build(), far: far.build(), anims, fires: ctx.fires, smokes: ctx.smokes, lights: ctx.lights, lake: lake && lake.cells.length ? lakeGeometry(lake) : null, pool: lake?.pool ? new THREE.CircleGeometry(lake.pool.r, 24).rotateX(-Math.PI / 2).translate(lake.pool.x, lake.pool.y + 0.05, lake.pool.z) : null, fall };
 }
 
 function disposeWorld(w: BuiltWorld) {
   for (const b of [...w.near, ...w.far]) b.geometry.dispose();
   for (const a of w.anims) for (const b of a.built) b.geometry.dispose();
   w.lake?.dispose();
+  w.pool?.dispose();
   w.fall?.dispose();
 }
 
@@ -248,6 +250,7 @@ export function WorldScene({ theme, quality, still = false, damage, restored }: 
         <Anim key={`${mk}-${i}`} spec={a.spec} built={a.built} still={still} />
       ))}
       {world.lake && water && <mesh geometry={world.lake} material={water} renderOrder={1} />}
+      {world.pool && water && <mesh geometry={world.pool} material={water} renderOrder={1} />}
       {world.fall && fall && <mesh geometry={world.fall} material={fall} renderOrder={1} />}
       {style.caustics ? <Caustics strength={style.caustics} /> : null}
       {style.rays && !low ? <Rays color={style.rays.color} count={style.rays.count} strength={style.rays.strength ?? 0.18} /> : null}

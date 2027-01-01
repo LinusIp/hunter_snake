@@ -19,7 +19,6 @@ import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Soc
 import { getState, markStorySeen, refreshDay } from '../state/store.ts';
 import { setAbility } from '../game/engine.ts';
 import { INTRO, type Line } from '../story/data.ts';
-import { setWorldMood } from '../render/worlds/index.ts';
 import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore, worldRestored } from '../story/logic.ts';
 import { StoryPlayer, stepSeenId, type StoryStep } from '../story/ui/StoryPlayer.tsx';
 import { AbilityButton, LineToast } from '../story/ui/Hud.tsx';
@@ -127,12 +126,12 @@ export function App() {
   // the land heals as its levels are cleared, and blooms once its boss is beaten
   const world = active.level.world;
   const healed = isChallenge(active.level.id) || worldRestored(progress, world);
-  useEffect(() => {
-    if (/[?&](damage|restored)/.test(location.search)) return; // previews set it by hand
+  // set when a level starts, so the scenery isn't rebuilt at the moment it's won
+  const damage = useMemo(() => {
     const p = getState().progress;
     const done = LEVELS.filter((l) => l.world === world && (p.levels[String(l.id)]?.stars ?? 0) > 0).length;
-    setWorldMood({ restored: healed, damage: healed ? 0 : 0.8 * (1 - done / 10) });
-  }, [active, world, healed]);
+    return 0.8 * (1 - done / 10);
+  }, [active, world]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a new day brings new quests, also when the tab was left open overnight
   useEffect(() => {
@@ -195,6 +194,8 @@ export function App() {
           popupLayer={popupLayer}
           showcase={active === demo}
           resting={resting}
+          damage={healed ? 0 : damage}
+          restored={healed}
           onFrame={active === demo ? undefined : onPlayFrame}
         />
       </div>
