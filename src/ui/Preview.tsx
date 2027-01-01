@@ -28,7 +28,7 @@ function FitCamera() {
   return null;
 }
 
-function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow: string }) {
+function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow?: string }) {
   const g = useRef<THREE.Group>(null);
   const clock = useRef(0);
   useFrame((_, d) => {
@@ -57,33 +57,51 @@ function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow: string }
       <group position={[0, 0, 0]}>
         <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail />
       </group>
-      {/* a turned wooden stand with a painted top */}
-      <mesh position={[0, -0.57, 0]} receiveShadow>
-        <cylinderGeometry args={[3.5, 3.5, 0.16, 64]} />
-        <meshStandardMaterial color="#fff1d2" roughness={0.9} />
-      </mesh>
-      {/* a lit ring in the item's rarity colour */}
-      <mesh position={[0, -0.485, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[3.12, 3.24, 96]} />
-        <meshBasicMaterial color={glow} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, -0.82, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[3.75, 3.6, 0.4, 64]} />
-        <meshStandardMaterial color="#96602f" roughness={0.75} />
-      </mesh>
+      {glow ? (
+        <>
+          {/* the shop's stage: a two-tier stone pedestal with a ring of light in the item's rarity colour */}
+          <mesh position={[0, -0.6, 0]} receiveShadow>
+            <cylinderGeometry args={[3.45, 3.55, 0.2, 64]} />
+            <meshStandardMaterial color="#3a3f5c" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.5, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[3.5, 0.07, 12, 96]} />
+            <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={1.15} />
+          </mesh>
+          <mesh position={[0, -0.92, 0]} receiveShadow castShadow>
+            <cylinderGeometry args={[3.9, 4.1, 0.46, 64]} />
+            <meshStandardMaterial color="#262a40" roughness={0.9} />
+          </mesh>
+          <pointLight position={[0, 0.4, 0]} color={glow} intensity={6} distance={7} />
+        </>
+      ) : (
+        <>
+          {/* a turned wooden stand with a painted top */}
+          <mesh position={[0, -0.57, 0]} receiveShadow>
+            <cylinderGeometry args={[3.5, 3.5, 0.16, 64]} />
+            <meshStandardMaterial color="#fff1d2" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, -0.82, 0]} receiveShadow castShadow>
+            <cylinderGeometry args={[3.75, 3.6, 0.4, 64]} />
+            <meshStandardMaterial color="#96602f" roughness={0.75} />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }
 
-export function Preview({ look, paint, glow, className = '', spin = true }: { look: Look; paint: string; glow: string; className?: string; spin?: boolean }) {
+/** The try-on stand. With `glow`, it is the shop's dark stage (transparent, so the page's stage light shows through). */
+export function Preview({ look, paint, className = '', spin = true, glow }: { look: Look; paint?: string; className?: string; spin?: boolean; glow?: string }) {
   return (
     <div className={className}>
-      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}>
-        <color attach="background" args={[paint]} />
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true, alpha: !paint, toneMapping: THREE.NeutralToneMapping }}>
+        {paint && <color attach="background" args={[paint]} />}
         <FitCamera />
         <Env />
-        <ambientLight intensity={0.6} />
-        <directionalLight position={[4, 8, 5]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
+        <ambientLight intensity={glow ? 0.45 : 0.6} />
+        <directionalLight position={[4, 8, 5]} intensity={glow ? 1.9 : 1.6} castShadow shadow-mapSize={[1024, 1024]} />
+        {glow && <directionalLight position={[-5, 3, -4]} intensity={1.2} color={glow} />}
         <Stage look={look} spin={spin} glow={glow} />
       </Canvas>
     </div>
