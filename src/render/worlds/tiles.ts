@@ -7,7 +7,7 @@ import { hash, tone, type Kit, type Mat } from './kit.ts';
 import type { Nb, TileFn } from './island.ts';
 
 type C = THREE.ColorRepresentation;
-const T = 0.94;
+const T = 0.925;
 
 function specks(k: Kit, c: C, v: number, n: number, r = 0.06, mat: Mat = 'clay') {
   for (let i = 0; i < n; i++) {
@@ -41,8 +41,9 @@ export function capTile(body: C, top: C, o: { drip?: boolean; speck?: C; tuft?: 
 /** A plain block with a speckled top: stone, sand, regolith, paving. */
 export function stoneTile(c: C, speck?: C, o: { mat?: Mat; bevel?: number; n?: number; side?: C } = {}): TileFn {
   return (k, v) => {
-    k.box(c, 0, -0.25, 0, T, 0.5, T, { b: o.bevel ?? 0.1, mat: o.mat });
-    if (o.side) k.box(o.side, 0, -0.38, 0, T + 0.004, 0.2, T + 0.004, { b: 0.2, mat: o.mat });
+    // the top slab in the tile's colour over a darker body, so the gaps read as soft shadow
+    k.box(o.side ?? tone(c, -0.14), 0, -0.29, 0, T, 0.42, T, { b: 0.08, mat: o.mat });
+    k.box(c, 0, -0.06, 0, T + 0.01, 0.12, T + 0.01, { b: o.bevel ?? 0.35, mat: o.mat });
     if (speck && !k.lite) specks(k, speck, v, o.n ?? 4, 0.07, o.mat);
   };
 }
