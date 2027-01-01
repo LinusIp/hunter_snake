@@ -19,7 +19,7 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.getByRole('button', { name: "Let's go!" }).click();
   await expect(page.getByText('Eat 5 castles')).toBeVisible();
   // wait for the countdown to finish, then steer
-  await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 60_000 });
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'LEFT', null, { timeout: 10_000 });
   await page.keyboard.press('Escape');
@@ -27,7 +27,7 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.getByText('Paused', { exact: true })).toBeHidden();
   // let the snake crash into the wall
-  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 100_000 });
   expect(errors).toEqual([]);
 });
 
@@ -85,7 +85,7 @@ test('daily challenge: plays as its own level, without powers, and today has thr
   await page.evaluate((level) => (window as any).__hs.start(level), id);
   await expect(page.getByText('Daily', { exact: true })).toBeVisible();
   // run into the wall: a result that isn't one of the 110 levels must still show
-  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 100_000 });
   const saved = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(saved).toContain('quests');
   expect(errors).toEqual([]);

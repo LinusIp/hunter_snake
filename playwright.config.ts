@@ -2,8 +2,9 @@ import { defineConfig } from '@playwright/test';
 const PORT = 4173;
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 60_000,
-  fullyParallel: false,
+  timeout: 150_000, // a software-drawn frame takes about a second, so a played level needs room
+  fullyParallel: true,
+  workers: 2,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:' + PORT + '/',
