@@ -38,6 +38,7 @@ async function run(kind) {
   await page.waitForTimeout(1200);
   await shot('02-menu');
 
+  if (!process.env.SKIP_PLAY) {
   await btn(/^Play$/).click();
   await page.waitForTimeout(1500);
   await shot('03-levels');
@@ -52,7 +53,14 @@ async function run(kind) {
     await shot('04-prelevel');
     await btn(/^Start level$/).click();
   }
-  await page.waitForTimeout(1200);
+  // the story may play first: skip scenes and close the world card
+  for (let k = 0; k < 4; k++) {
+    await page.waitForTimeout(700);
+    const go = page.getByRole('button', { name: /Let's go|^Skip/ }).first();
+    if (await go.isVisible().catch(() => false)) await go.click().catch(() => undefined);
+    else break;
+  }
+  await page.waitForTimeout(600);
   await shot('05-countdown');
   await page.waitForTimeout(2600);
   await shot('06-hud');
@@ -71,6 +79,7 @@ async function run(kind) {
   });
   await page.waitForTimeout(1200);
   await shot('09-result-lose');
+  }
 
   await home();
   await btn(/^Shop$/).click();
@@ -106,6 +115,6 @@ async function run(kind) {
 }
 
 for (const k of process.env.ONLY_KIND ? [process.env.ONLY_KIND] : ['phone', 'desktop']) {
-  try { await run(k); } catch (e) { console.log(`[${k}] failed: ${e.message.split('\n')[0]}`); }
+  try { await run(k); } catch (e) { console.log(`[${k}] failed: ${e.message.split('\n').slice(0,6).join(' | ')}`); }
 }
 await browser.close();

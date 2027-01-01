@@ -31,13 +31,16 @@ export function Stars({ n, size = 18, of = 3 }: { n: number; size?: number; of?:
 }
 
 /** A counter pill for the top bar: an icon sitting on the left end, the number on the right. */
-export function Counter({ icon, value, label, className = '' }: { icon: IconName; value: ReactNode; label: string; className?: string }) {
-  return (
-    <span className={`chip relative flex h-11 items-center rounded-full pr-4 pl-11 ${className}`} role="group" aria-label={label}>
+export function Counter({ icon, value, label, className = '', onClick }: { icon: IconName; value: ReactNode; label: string; className?: string; onClick?: () => void }) {
+  const body = (
+    <>
       <GameIcon name={icon} size={38} className="absolute -left-1 top-1/2 -translate-y-1/2" />
       <span className="num text-lg leading-none">{value}</span>
-    </span>
+    </>
   );
+  const cls = `chip relative flex h-11 items-center rounded-full pr-4 pl-11 ${className}`;
+  if (onClick) return <button className={`${cls} on-scene lift cursor-pointer`} onClick={onClick} aria-label={label}>{body}</button>;
+  return <span className={cls} role="group" aria-label={label}>{body}</span>;
 }
 
 /** A short celebratory burst of clay bits and a ring, for rewards. Hidden under reduced motion. */
@@ -85,9 +88,23 @@ export function inkOn(hex: string): string {
   return 0.2126 * v[0]! + 0.7152 * v[1]! + 0.0722 * v[2]! > 0.23 ? '#3b2415' : '#fff6e1';
 }
 
-export function RarityTag({ rarity }: { rarity: Item['rarity'] }) {
-  const r = RARITY[rarity];
-  return <span className="display shrink-0 rounded-full px-3 py-1 text-[13px]" style={{ background: r.color, color: inkOn(r.color) }}>{r.label}</span>;
+/** Rarity as the interface paints it (docs/concepts/09): gray, blue, purple, gold, pink, teal. */
+export const RARITY_UI: Record<Item['rarity'], { color: string; deep: string }> = {
+  common: { color: '#a3acb8', deep: '#4b5360' },
+  rare: { color: '#3d9bf5', deep: '#154f8f' },
+  epic: { color: '#a466f5', deep: '#4f2597' },
+  legendary: { color: '#ffc43d', deep: '#8a5a06' },
+  mythic: { color: '#f45fa8', deep: '#8c1f58' },
+  exotic: { color: '#1fc4a6', deep: '#0b6a5a' },
+};
+
+export function RarityTag({ rarity, small = false }: { rarity: Item['rarity']; small?: boolean }) {
+  const r = RARITY_UI[rarity];
+  return (
+    <span className={`display inline-block shrink-0 rounded-full uppercase tracking-[0.04em] ${small ? 'px-2 py-px text-[11px]' : 'px-3 py-0.5 text-[13px]'}`} style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${r.color} 70%, #fff), ${r.color} 60%)`, color: inkOn(r.color) === '#3b2415' ? '#2a1a08' : '#fff', boxShadow: `0 2px 0 ${r.deep}` }}>
+      {RARITY[rarity].label}
+    </span>
+  );
 }
 
 /** The title as chunky clay letters, each tipped a little, like toy blocks set down by hand. */
@@ -182,8 +199,13 @@ export function ItemSwatch({ item, size = 44 }: { item: Item; size?: number }) {
   );
 }
 
+/** The gold title on a dark chip (docs/concepts/09). */
+export function TitleChip({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <h2 className={`title-chip ${className}`}><span className="truncate">{children}</span></h2>;
+}
+
 /** A full screen: a framed board with a back button and a title. `dark` is the market's night stage. */
-export function Screen({ title, onBack, children, right, wide, dark, icon }: { title: string; onBack: () => void; children: ReactNode; right?: ReactNode; wide?: boolean; dark?: boolean; icon?: IconName }) {
+export function Screen({ title, onBack, children, right, wide, dark }: { title: string; onBack: () => void; children: ReactNode; right?: ReactNode; wide?: boolean; dark?: boolean; icon?: IconName }) {
   return (
     <div className="pointer-events-auto absolute inset-0 flex items-stretch justify-center p-2 pb-4 sm:items-center sm:p-6" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
       <section className={`${dark ? 'panel-dark dark' : 'panel'} float-in flex max-h-full w-full flex-col overflow-hidden ${wide ? 'max-w-6xl sm:h-[min(100%,820px)]' : 'max-w-3xl'}`} aria-label={title}>
@@ -198,8 +220,9 @@ export function Screen({ title, onBack, children, right, wide, dark, icon }: { t
           >
             <ArrowLeft size={24} strokeWidth={2.75} />
           </button>
-          {icon && <span className="-mr-1 hidden sm:block"><GameIcon name={icon} size={40} /></span>}
-          <h2 className="grow truncate text-2xl sm:text-[30px]">{title}</h2>
+          <div className="flex min-w-0 grow items-center">
+            <h2 className="title-chip min-w-0"><span className="truncate">{title}</span></h2>
+          </div>
           {right}
         </header>
         {children}

@@ -34,7 +34,7 @@ test('menu, level select, play, pause, result', async ({ page }) => {
 test('market, trophies, leaderboard and profile open', async ({ page }) => {
   await page.goto('/?menu');
   await page.getByRole('button', { name: /Shop/ }).click();
-  await expect(page.getByText('Shop', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Shop' })).toBeVisible();
   await page.getByRole('tab', { name: /Skins/ }).click();
   await expect(page.getByRole('button', { name: /Emerald/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
