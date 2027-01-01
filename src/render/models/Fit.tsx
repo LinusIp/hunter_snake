@@ -5,8 +5,11 @@ import * as THREE from 'three';
 import { eyeBall, eyeTexture, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
 import { SculptDragon, useDragonParts } from './SculptDragon.tsx';
+import { SoftEnvironment } from '../GameScene.tsx';
 import { COIL, STANCE } from './ShopPose.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
+import { EmberSnake, useEmberParts } from './EmberSnake.tsx';
+import { EMBER_POSES, type EmberPose } from './emberPoses.ts';
 
 /** view -> [yaw from the front, pitch, centre, world height of the frame] */
 export const FRAMES: Record<string, [number, number, [number, number, number], number]> = {
@@ -75,4 +78,43 @@ export function FitDragon({ skin, row, q }: { skin: string; row: boolean; q: URL
     if (parts && ++n > 6) (window as unknown as { __ready: boolean }).__ready = true;
   });
   return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm spine={row ? undefined : spec.feathers ? COIL : STANCE} />;
+}
+
+// ------------------------------------------------------------------ Ember, in the poses of the hatchling sheet
+Object.assign(FRAMES, {
+  'ember-front': [0.01, 0.02, [0, 0.6, 0], 2.64],
+  'ember-side': [-Math.PI / 2, 0.02, [0, 0.6, 0.34], 2.64],
+  'ember-three': [0.367, -0.03, [0.117, 0.619, 0.045], 2.63],
+  'ember-row': [-Math.PI / 2, 0.08, [0, 0.118, 1.2], 4.28],
+  'ember-face': [0.253, 0.02, [-0.0735, 1.003, -0.019], 1.685],
+  'ember-top': [Math.PI + 0.4, 1.0, [0, 0.4, 0.5], 3.6],
+  'ember-back': [Math.PI - 0.5, 0.35, [0, 0.6, 0.4], 3.2],
+} satisfies typeof FRAMES);
+/** the hatchling sheet's studio: one very big soft light above and a little to the left, and lots of bounce */
+export function EmberStudio({ view }: { view: string }) {
+  const side = view === 'ember-side' || view === 'ember-row';
+  return (
+    <>
+      <SoftEnvironment top="#fff8f0" horizon="#efe6dd" ground="#b5a79c" intensity={0.6} />
+      <hemisphereLight args={['#fff6ec', '#b8a494', 0.9]} />
+      <directionalLight position={side ? [-9, 2, -2] : [1, 2, -9]} intensity={0.45} color="#fff4e6" />
+      <directionalLight position={side ? [-4, 11, -2] : [2, 11, -4]} intensity={1.1} color="#fff4e6" castShadow shadow-intensity={0.4} shadow-mapSize={[1024, 1024]} shadow-radius={14} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} />
+    </>
+  );
+}
+export function FitEmber({ view, q }: { view: string; q: URLSearchParams }) {
+  const parts = useEmberParts(true);
+  const on = (k: string) => q.get(k) === '1';
+  const frame = useMemo(() => {
+    const segs = Array.from({ length: Number(q.get('n') ?? 5) }, (_, i) => ({ x: 0, z: i }));
+    const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: on('rage'), shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: !on('live'), mouth: on('mouth') ? 1 : 0 };
+    return () => f;
+  }, [q]);
+  let n = 0;
+  useFrame(() => {
+    if (parts && ++n > 6) (window as unknown as { __ready: boolean }).__ready = true;
+  });
+  const key = q.get('pose') ?? view.slice(6);
+  const pose = (EMBER_POSES as Record<string, EmberPose>)[key === 'top' || key === 'back' ? 'side' : key];
+  return parts && <EmberSnake parts={parts} frame={frame} calm pose={key === 'board' ? undefined : pose} />;
 }

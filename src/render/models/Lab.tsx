@@ -22,7 +22,7 @@ import { EvolutionLineup } from './Evolution.tsx';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { GlbLab } from './Glb.tsx';
 import { ShopSnake } from './ShopPose.tsx';
-import { FitCam, FitDragon, FitModel } from './Fit.tsx';
+import { EmberStudio, FitCam, FitDragon, FitEmber, FitModel } from './Fit.tsx';
 import { DragonHead } from './Heads.tsx';
 import { DRAGON_LOOK } from './looks.ts';
 import { clay } from './clay.ts';
@@ -157,7 +157,7 @@ function TestPart({ part }: { part: string }) {
 function Scene() {
   return (
     <>
-      {m === 'fit' ? (
+      {m === 'fit' && view.startsWith('ember') ? <EmberStudio view={view} /> : m === 'fit' ? (
         <>
           {/* the concept sheets' studio: a big soft key from the upper left, lots of fill, a faint rim */}
           <SoftEnvironment top="#fff8f0" horizon="#efe6dd" ground="#b5a79c" intensity={0.6} />
@@ -177,7 +177,7 @@ function Scene() {
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'fit' ? <><FitCam view={view} />{view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {m === 'fit' ? <><FitCam view={view} />{view.startsWith('ember') ? <FitEmber view={view} q={q} /> : view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
     </>
   );
