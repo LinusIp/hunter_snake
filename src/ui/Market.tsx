@@ -12,19 +12,11 @@ import { ART } from './art.ts';
 import { GameIcon } from './icons.tsx';
 import { Preview } from './Preview.tsx';
 import { ThumbFactory, useThumb } from './Thumbs.tsx';
-import { Check, ChevronLeft, Clock, EyeOff, Lock, X } from 'lucide-react';
+import { Check, ChevronLeft, EyeOff, Lock, Tag, X } from 'lucide-react';
 import type { Look } from '../render/GameScene.tsx';
 
 type Tab = 'deals' | 'skin' | 'hat' | 'trail' | 'bundles';
 
-function untilReset(now: number): string {
-  const next = new Date(now);
-  next.setUTCHours(24, 0, 0, 0);
-  const ms = next.getTime() - now;
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  return `${h}h ${m}m`;
-}
 
 function unlockText(item: Item): string | null {
   if (!item.unlock) return null;
@@ -45,19 +37,20 @@ function CardPicture({ item, size = 44 }: { item: Item; size?: number }) {
 }
 
 
+const DAILY_PCT = DEAL_DISCOUNT * 100;
 const BUNDLE_ITEMS = [...new Set(BUNDLES.flatMap((b) => b.items))];
 
 const EARN: [string, string][] = [
   ['Clear a level for the first time', '50'], ['Beat a boss for the first time', '120'], ['Each new star', '25'], ['Every win', '10, plus 4 a star'], ['Trophies', '50 to 2,000'], ['Daily reward', '60 to 250'],
 ];
 
-export function Market({ onBack }: { onBack: () => void }) {
+export function Market({ onBack, initialItem }: { onBack: () => void; initialItem?: string | null }) {
   const { progress, busy, account } = useApp();
   const canBuy = account.status === 'signed-in';
-  const [tab, setTab] = useState<Tab>('deals');
+  const [tab, setTab] = useState<Tab>(() => { const k = initialItem ? ITEM_BY_ID.get(initialItem)?.kind : undefined; return k ?? 'deals'; });
   const [rarity, setRarity] = useState<Rarity | 'all'>('all');
   const [owned, setOwned] = useState<'all' | 'owned' | 'new'>('all');
-  const [selected, setSelected] = useState<string>(progress.equipped.skin);
+  const [selected, setSelected] = useState<string>(initialItem ?? progress.equipped.skin);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -196,7 +189,7 @@ export function Market({ onBack }: { onBack: () => void }) {
       <div className="pt-2 pb-3">
         {tab === 'deals' && (
           <>
-            <p className="mb-3 flex items-center gap-2 text-base text-[#e9dccb]"><Clock size={18} strokeWidth={2.5} className="shrink-0" />{DEAL_DISCOUNT * 100}% off until the shelf changes in <b className="num text-white">{untilReset(now)}</b></p>
+            <p className="mb-3 flex items-center gap-2 text-base text-[#e9dccb]"><Tag size={18} strokeWidth={2.5} className="shrink-0" />Today's deals, {DAILY_PCT}% off. New ones tomorrow.</p>
             <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">{deals.map((id) => card(ITEM_BY_ID.get(id) as Item, true))}</div>
             <h3 className="mt-8 flex items-center gap-2 text-xl text-white"><GameIcon name="coin" size={28} />How to earn coins</h3>
             <dl className="mt-2 grid gap-x-10 sm:grid-cols-2">

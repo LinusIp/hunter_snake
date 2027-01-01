@@ -47,6 +47,7 @@ export function App() {
   const [outcome, setOutcome] = useState<FinishOutcome | null>(null);
   const [daily, setDaily] = useState(false);
   const [board, setBoard] = useState<'stars' | 'daily'>('stars');
+  const [shopItem, setShopItem] = useState<string | null>(null);
   // the title card shows once per visit; ?menu skips it (tests, screenshots)
   const [titleDone, setTitleDone] = useState(() => location.search.includes('menu') || sessionStorage.getItem('hs_title') === '1');
   useEffect(() => { if (titleDone) sessionStorage.setItem('hs_title', '1'); }, [titleDone]);
@@ -244,10 +245,16 @@ export function App() {
             eggs={eggCount(progress)}
             onGo={(id) => { play('click'); if (id === 'daily') setDaily(true); else setScreen(id); }}
             onContinue={(id) => start(id)}
+            onGoal={(g) => {
+              if (g.kind === 'hatch') setScreen('nest');
+              else if (g.itemId) { setShopItem(g.itemId); setScreen('market'); }
+              else if (g.levelId) start(g.levelId);
+              else setDaily(true);
+            }}
           />
         )}
         {screen === 'levels' && <LevelSelect onBack={() => setScreen('menu')} onPlay={start} />}
-        {screen === 'market' && <Market onBack={() => setScreen('menu')} />}
+        {screen === 'market' && <Market initialItem={shopItem} onBack={() => { setShopItem(null); setScreen('menu'); }} />}
         {screen === 'board' && <Leaderboard initial={board} onBack={() => { setBoard('stars'); setScreen('menu'); }} />}
         {screen === 'trophies' && <Trophies onBack={() => setScreen('menu')} />}
         {screen === 'profile' && <Profile onBack={() => setScreen('menu')} />}

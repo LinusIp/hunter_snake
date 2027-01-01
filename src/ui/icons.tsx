@@ -8,7 +8,7 @@ import { ART } from './art.ts';
  */
 export type IconName =
   | 'coin' | 'star' | 'star-empty' | 'heart' | 'heart-empty' | 'egg' | 'gem' | 'key' | 'lock' | 'gift' | 'trophy'
-  | 'crown' | 'skull' | 'medal' | 'chest' | 'bolt' | 'shield' | 'magnet' | 'snail' | 'flame' | 'clock' | 'bag' | 'shard' | 'calendar';
+  | 'crown' | 'skull' | 'medal' | 'chest' | 'bolt' | 'shield' | 'magnet' | 'snail' | 'flame' | 'clock' | 'bag' | 'shard' | 'calendar' | 'wing';
 
 type Paint = { top: string; base: string; edge: string };
 const P: Record<string, Paint> = {
@@ -110,6 +110,16 @@ function draw(name: IconName, u: string): { defs: [string, Paint][]; body: React
             <Part d="M9 12H39a3 3 0 0 1 3 3V21H6V15a3 3 0 0 1 3-3Z" paint={P.red!} id={g('b')} depth={1.4} />
             <path d="M15 7v8M33 7v8" stroke="#5c361a" strokeWidth="3.4" strokeLinecap="round" />
             <path d="M24 25.5l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z" fill="#ffc43d" stroke="#b86e08" strokeWidth="1" strokeLinejoin="round" />
+          </>
+        ),
+      };
+    case 'wing':
+      return {
+        defs: [['a', P.blue!], ['b', P.cream!]],
+        body: (
+          <>
+            <Part d="M7 31C7 18 18 7 35 7C39 7 42 8 43 9.5C37 11.5 33 14.5 31 18C36 17 40 18 42 20C36 21.5 31 24.5 29 27.5C32 27.5 35 28.5 37 30.5C31 31.5 26 33.5 23 36.5C19 41 7 41 7 31Z" paint={P.blue!} id={g('a')} shine="M12 27c0-7 5-13 12-15.5c1-.3 1.4 1 .5 1.5C18 16 14.5 21 14 27c-.1 1.5-2 1.5-2 0Z" />
+            <path d="M15 33c3-6 9-10 16-12M14 28c3-7 9-12 17-14" stroke="#1f6da3" strokeWidth="1.6" strokeLinecap="round" fill="none" opacity="0.5" />
           </>
         ),
       };

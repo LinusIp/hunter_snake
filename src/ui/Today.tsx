@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { claimDailyReward, swapQuest, useApp } from '../state/store.ts';
+import { useMemo } from 'react';
 import { canClaimDaily } from '../shared/progress.ts';
 import { DAILY_REWARDS } from '../shared/catalog.ts';
 import { CHALLENGE_AFTER, MAX_SHIELDS, QUEST_COINS, localDay, nextStreak, questDef, type Quest } from '../shared/habits.ts';
@@ -12,7 +13,14 @@ import { objectiveText } from '../game/engine.ts';
 import { play } from '../audio/sfx.ts';
 import { Burst, Coin, Stars, WorldEmblem } from './common.tsx';
 import { GameIcon } from './icons.tsx';
-import { Check, Lock, Moon, Play, RefreshCw, Trophy } from 'lucide-react';
+import { Check, ChevronRight, Lock, Moon, Play, RefreshCw, Trophy } from 'lucide-react';
+import { nextUp, type Goal, type GoalKind } from '../shared/next-up.ts';
+import { SHARDS_PER_EGG, SHARD_COINS, allEggsHome } from '../shared/nest.ts';
+import { EGGS } from '../story/data.ts';
+import { eggFound } from '../story/logic.ts';
+import { WORLDS } from '../game/levels.ts';
+import { nest } from '../state/store.ts';
+import type { IconName } from './icons.tsx';
 
 const SLOT = ['Easy', 'Medium', 'Hard'] as const;
 const SLOT_PAINT = ['#62c24a', '#4aa8e8', '#a466f5'] as const;
@@ -46,14 +54,17 @@ function QuestRing({ q, slot, size = 40 }: { q: Quest; slot: number; size?: numb
 }
 
 /** The menu's "Today" card: three quest rings and the challenge. Compact on phones, fuller beside the menu on wide screens. */
-export function TodayCard({ onOpen, onChallenge }: { onOpen: () => void; onChallenge: (id: number) => void }) {
+export function TodayCard({ onOpen, onChallenge, onGoal }: { onOpen: () => void; onChallenge: (id: number) => void; onGoal?: (g: Goal) => void }) {
+  // the "Continue" button already covers the next level
+  const top = useGoals(3).find((g) => g.kind !== 'level');
   const { progress } = useApp();
   const quests = progress.habit.quests;
   const done = quests.filter((q) => q.done).length;
   const ch = useChallenge();
   const claim = canClaimDaily(progress, Date.now());
   return (
-    <div className="chip float-in flex items-stretch gap-0 overflow-hidden rounded-[20px] p-0">
+    <div className="chip float-in overflow-hidden rounded-[20px] p-0">
+    <div className="flex items-stretch">
       <button className="lift flex min-h-[60px] min-w-0 grow items-center gap-2.5 py-2 pr-2 pl-3 text-left" onClick={onOpen} aria-label={`Today: ${done} of ${quests.length} quests done${claim ? ', daily reward ready' : ''}. Open`}>
         <span className="relative shrink-0">
           <GameIcon name="calendar" size={34} />
@@ -79,6 +90,9 @@ export function TodayCard({ onOpen, onChallenge }: { onOpen: () => void; onChall
           <span className="btn btn-primary pointer-events-none h-10 min-h-10 w-10 rounded-xl p-0"><Play size={18} fill="currentColor" strokeWidth={0} /></span>
         </button>
       )}
+    </div>
+    {/* phones: the nearest "next up" goal rides along; wider screens have their own card */}
+    {top && onGoal && <div className="border-t-2 border-line px-3 lg:hidden"><GoalRow g={top} onGoal={onGoal} dense /></div>}
     </div>
   );
 }
@@ -148,7 +162,6 @@ export function TodayPanel({ onClose, onChallenge, onDailyBoard }: { onClose: ()
         <section className="mt-5" aria-label="Quests">
           <div className="flex items-center justify-between">
             <h3 className="text-lg">Quests</h3>
-            <span className="flex items-center gap-1 text-sm font-bold text-ink-2" aria-label={`${h.shards} egg shards`}><GameIcon name="shard" size={24} />{h.shards} shards</span>
           </div>
           <ul className="stagger mt-2 grid gap-2">
             {h.quests.map((q, i) => {
@@ -188,6 +201,7 @@ export function TodayPanel({ onClose, onChallenge, onDailyBoard }: { onClose: ()
             })}
           </ul>
           <p className="mt-2 text-sm text-ink-3">{h.rerolled ? 'Swap used today. ' : 'One free swap a day. '}Rewards arrive by themselves. Finish all three on three days for a streak shield.</p>
+          <ShardTrade />
         </section>
 
         {/* the daily challenge */}
@@ -218,3 +232,80 @@ export function TodayPanel({ onClose, onChallenge, onDailyBoard }: { onClose: ()
   );
 }
 
+
+// ------------------------------------------------------------------ next up
+
+const GOAL_ICON: Record<GoalKind, IconName> = { level: 'star', star: 'star', evolution: 'flame', skin: 'bag', quest: 'calendar', hatch: 'egg', challenge: 'trophy' };
+
+export function useGoals(max = 3): Goal[] {
+  const { progress } = useApp();
+  return useMemo(() => nextUp(progress, Date.now(), max), [progress, max]);
+}
+
+/** One "next up" goal: what it is, how near, and a tap that leads to it. */
+export function GoalRow({ g, onGoal, dense = false }: { g: Goal; onGoal: (g: Goal) => void; dense?: boolean }) {
+  const k = Math.min(1, g.n / Math.max(1, g.need));
+  return (
+    <button className={`lift flex w-full min-w-0 items-center gap-2.5 text-left ${dense ? 'min-h-11 py-1' : 'min-h-[52px] py-1.5'}`} onClick={() => { play('click'); onGoal(g); }} aria-label={`${g.text}${g.need > 1 ? `, ${Math.round(k * 100)} percent` : ''}`}>
+      <GameIcon name={GOAL_ICON[g.kind]} size={dense ? 28 : 32} />
+      <span className="min-w-0 grow">
+        <span className={`display block truncate leading-tight ${dense ? 'text-sm' : 'text-[15px]'}`}>{g.text}</span>
+        {g.need > 1 && <span className="well mt-1 block h-2 overflow-hidden rounded-full"><span className="block h-full rounded-full" style={{ width: `${k * 100}%`, background: 'linear-gradient(#9be27f, #62c24a 60%)' }} /></span>}
+      </span>
+      <ChevronRight size={18} strokeWidth={3} className="shrink-0 text-ink-3" />
+    </button>
+  );
+}
+
+/** The menu's "Next up" card on wider screens. */
+export function NextUpCard({ onGoal }: { onGoal: (g: Goal) => void }) {
+  const goals = useGoals(3);
+  if (!goals.length) return null;
+  return (
+    <section className="chip float-in w-[320px] rounded-[20px] px-3.5 pt-2.5 pb-1.5" aria-label="Next up">
+      <h3 className="text-base">Next up</h3>
+      <div className="divide-y-2 divide-line">{goals.map((g) => <GoalRow key={g.kind + g.text} g={g} onGoal={onGoal} />)}</div>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ egg shards
+
+/** Five shards make an egg (of a world you have reached), or coins once every egg is home. */
+export function ShardTrade() {
+  const { progress, busy } = useApp();
+  const [choosing, setChoosing] = useState(false);
+  const shards = progress.habit.shards;
+  const full = allEggsHome(progress);
+  const eggs = EGGS.filter((e) => !eggFound(progress, e) && (progress.levels[String((e.world - 1) * 10 + 1)]?.stars ?? 0) > 0);
+  const enough = shards >= SHARDS_PER_EGG;
+  const can = enough && (full || eggs.length > 0);
+  return (
+    <div className="well mt-2 rounded-2xl p-3">
+      <div className="flex items-center gap-3">
+        <GameIcon name="shard" size={36} />
+        <div className="min-w-0 grow">
+          <p className="display text-[15px] leading-tight">{shards} egg shard{shards === 1 ? '' : 's'}</p>
+          <div className="mt-1 flex gap-1" aria-hidden>{Array.from({ length: SHARDS_PER_EGG }, (_, i) => <span key={i} className="h-2 grow rounded-full" style={{ background: i < shards ? '#a466f5' : '#e2cda3' }} />)}</div>
+        </div>
+        <button className={`btn ${can ? 'btn-gold' : ''} min-h-11 shrink-0 px-3 text-sm`} disabled={!can || busy} onClick={() => (full ? void nest({ do: 'shards', egg: '' }).then((ok) => ok && play('buy')) : setChoosing((c) => !c))}>
+          {full ? <>Trade for <Coin n={SHARD_COINS} /></> : <><GameIcon name="egg" size={20} />Trade {SHARDS_PER_EGG} for an egg</>}
+        </button>
+      </div>
+      {!enough && <p className="mt-1.5 text-sm text-ink-3">The hard quest gives one shard a day.</p>}
+      {enough && !full && eggs.length === 0 && <p className="mt-1.5 text-sm text-ink-3">Every egg of the worlds you've reached is home. Reach a new world to trade.</p>}
+      {choosing && can && !full && (
+        <ul className="mt-2 grid max-h-52 gap-1.5 overflow-y-auto" aria-label="Choose an egg">
+          {eggs.map((e) => (
+            <li key={e.id}>
+              <button className="btn min-h-11 w-full justify-start px-2.5 text-[15px]" disabled={busy} onClick={async () => { if (await nest({ do: 'shards', egg: e.id })) { play('buy'); setChoosing(false); } }}>
+                <WorldEmblem world={e.world} size={28} />
+                <span className="truncate">{WORLDS[e.world - 1]?.name}: {e.slot === 'golden' ? 'golden egg' : e.slot === 'boss' ? "boss's egg" : 'cart egg'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
