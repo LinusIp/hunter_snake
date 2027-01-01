@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 test('menu, level select, play, pause, result', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?debug');
+  await page.goto('/?debug&menu');
   await expect(page.getByRole('heading', { name: 'HUNTER' })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText('Select level')).toBeVisible();
@@ -23,14 +23,14 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.getByText('Paused', { exact: true })).toBeHidden();
   // let the snake crash into the wall
-  await expect(page.getByText(/Game over|Level clear/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
   expect(errors).toEqual([]);
 });
 
 test('market, trophies, leaderboard and profile open', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Market/ }).click();
-  await expect(page.getByText('Market', { exact: true })).toBeVisible();
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: /Shop/ }).click();
+  await expect(page.getByText('Shop', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: /Skins/ }).click();
   await expect(page.getByRole('button', { name: /Emerald/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -42,4 +42,10 @@ test('market, trophies, leaderboard and profile open', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: /Profile and settings/ }).click();
   await expect(page.getByText('Profile & settings')).toBeVisible();
+});
+
+test('the title card leads to the menu', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Tap to play/ }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 });
