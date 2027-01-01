@@ -8,7 +8,7 @@ import { ART } from './art.ts';
  */
 export type IconName =
   | 'coin' | 'star' | 'star-empty' | 'heart' | 'heart-empty' | 'egg' | 'gem' | 'key' | 'lock' | 'gift' | 'trophy'
-  | 'crown' | 'skull' | 'medal' | 'chest' | 'bolt' | 'shield' | 'magnet' | 'snail' | 'flame' | 'clock' | 'bag';
+  | 'crown' | 'skull' | 'medal' | 'chest' | 'bolt' | 'shield' | 'magnet' | 'snail' | 'flame' | 'clock' | 'bag' | 'shard' | 'calendar';
 
 type Paint = { top: string; base: string; edge: string };
 const P: Record<string, Paint> = {
@@ -87,6 +87,29 @@ function draw(name: IconName, u: string): { defs: [string, Paint][]; body: React
             <Part d="M24 5C33 5 39 20 39 28C39 37 32 43 24 43C16 43 9 37 9 28C9 20 15 5 24 5Z" paint={P.cream!} id={g('a')} />
             {[[18, 20, 2.6], [28, 16, 2], [30, 30, 3], [19, 33, 2.2], [25, 25, 1.6]].map(([x, y, r]) => <circle key={`${x}${y}`} cx={x} cy={y} r={r} fill="#7fcf63" />)}
             <ellipse cx="17" cy="14" rx="3" ry="4.5" fill="#fff" opacity="0.8" transform="rotate(25 17 14)" />
+          </>
+        ),
+      };
+    case 'shard':
+      return {
+        defs: [['a', P.cream!]],
+        body: (
+          <>
+            <Part d="M11 22L16 17L20 23L25 16L30 22L35 17L38 22C39 25 39 27 39 29C39 37 32 43 24 43C16 43 9 37 9 29C9 27 9.5 24.5 11 22Z" paint={P.cream!} id={g('a')} />
+            {[[18, 31, 2.6], [29, 27, 2.2], [26, 37, 2]].map(([x, y, r]) => <circle key={`${x}${y}`} cx={x} cy={y} r={r} fill="#7fcf63" />)}
+            <path d="M14 27c0-2 1-3.5 2.5-4.5" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" opacity="0.8" />
+          </>
+        ),
+      };
+    case 'calendar':
+      return {
+        defs: [['a', P.cream!], ['b', P.red!]],
+        body: (
+          <>
+            <Part d="M9 12H39a3 3 0 0 1 3 3V39a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V15a3 3 0 0 1 3-3Z" paint={P.cream!} id={g('a')} />
+            <Part d="M9 12H39a3 3 0 0 1 3 3V21H6V15a3 3 0 0 1 3-3Z" paint={P.red!} id={g('b')} depth={1.4} />
+            <path d="M15 7v8M33 7v8" stroke="#5c361a" strokeWidth="3.4" strokeLinecap="round" />
+            <path d="M24 25.5l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z" fill="#ffc43d" stroke="#b86e08" strokeWidth="1" strokeLinejoin="round" />
           </>
         ),
       };

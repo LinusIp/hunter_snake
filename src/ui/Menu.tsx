@@ -6,6 +6,7 @@ import type { LevelDef } from '../game/types.ts';
 import { Counter, Logo, SkinSwatch } from './common.tsx';
 import { GameIcon, type IconName } from './icons.tsx';
 import { EGG_TOTAL } from '../story/logic.ts';
+import { TodayCard } from './Today.tsx';
 import { Play, Settings, UserRound } from 'lucide-react';
 
 /** The title card: the logo over the living world, and one thing to do. */
@@ -62,7 +63,8 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
 
       <div className="float-in flex grow flex-col justify-between sm:w-[440px] sm:justify-center sm:gap-8 lg:ml-[4vw]">
         <Logo className="mt-4 text-center text-[clamp(50px,15vw,64px)] sm:mt-0 sm:text-left sm:text-[76px]" />
-        <div className="stagger flex flex-col gap-3.5">
+        <div className="stagger flex flex-col gap-3">
+          <TodayCard onOpen={() => onGo('daily')} onChallenge={onContinue} />
           <button className="chip on-scene lift flex h-12 items-center gap-2.5 self-center rounded-full pr-4 pl-2 sm:self-start" onClick={() => onGo('market')} aria-label={`Skin: ${skin.name}. Change skin`}>
             <span className="well grid h-9 place-items-center rounded-full px-2"><SkinSwatch skin={skin} size={24} /></span>
             <span className="display">{skin.name}</span>

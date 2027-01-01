@@ -67,6 +67,7 @@ the card's frame and the tint of its body; the chosen card gets a gold glow.
 | `Screen` | a full screen: framed board, back button, title, optional `icon` and `dark` |
 | `GameIcon name=…` | clay icons: coin, star, heart, gem, key, lock, gift, trophy, crown, skull, medal, chest, egg, power-ups |
 | `Counter` (pass `onClick` to make it a button), `Coin`, `Stars`, `WorldEmblem`, `Avatar` | top-bar counters, coin amounts, star rows, world medallions, player badges |
+| `TodayCard`, `TodayPanel`, `useChallenge` (Today.tsx) | the menu's Today card, the Today dialog (track, quests, challenge), today's challenge state |
 | `Burst`, `CountUp` | reward particles and a counting number (both still under reduced motion) |
 
 ## Motion
@@ -79,6 +80,11 @@ Every animation has a job. Timing tokens: press 70ms, quick 140ms, enter 260ms; 
   "Tap to play" bobs. Loading rows shimmer.
 - **Reduced motion** (the OS setting or the in-game toggle): entrances become a 150ms fade, loops and particles are gone,
   numbers show their final value at once.
+
+## Daily play (docs/retention.md)
+- Calm by design: no red, no countdowns, no claim buttons for quests (they pay by themselves). "New quests tomorrow" is the only time cue.
+- Quest sizes have their own paint: easy green, medium blue, hard purple. The hard one shows the egg shard.
+- After a daily challenge the main action is the daily board; "Menu" sits beside "Play again".
 
 ## Accessibility
 - Focus: a 3px ink outline with a 3px offset (white over the 3D scene and in the shop).

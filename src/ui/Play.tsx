@@ -10,7 +10,7 @@ import { ITEM_BY_ID } from '../shared/catalog.ts';
 import type { LevelResult } from '../game/engine.ts';
 import { Burst, CountUp, Toggle, WorldEmblem } from './common.tsx';
 import { GameIcon, POWER_ICON, POWER_NAME } from './icons.tsx';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LayoutGrid, Pause, Play, RotateCcw, RotateCw, Target } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Home, LayoutGrid, Trophy, Pause, Play, RotateCcw, RotateCw, Target } from 'lucide-react';
 
 /** Screen direction -> world direction, given the camera's quarter turns. */
 export function toWorld(screen: Dir, view: number): Dir {
@@ -244,8 +244,8 @@ export function PauseMenu({ onResume, onRestart, onQuit }: { onResume: () => voi
   );
 }
 
-export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels }: {
-  result: LevelResult; cause: string; outcome: FinishOutcome | null; onNext: (() => void) | null; onRetry: () => void; onLevels: () => void;
+export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels, onMenu, onDailyBoard }: {
+  result: LevelResult; cause: string; outcome: FinishOutcome | null; onNext: (() => void) | null; onRetry: () => void; onLevels: () => void; onMenu?: () => void; onDailyBoard?: () => void;
 }) {
   const level = findLevel(result.levelId);
   const challenge = isChallenge(result.levelId);
@@ -264,17 +264,17 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
   const next = useCallback(() => onNext?.(), [onNext]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') (result.won && onNext ? next : onRetry)();
+      if (e.key === 'Enter') (result.won && challenge && onDailyBoard ? onDailyBoard : result.won && onNext ? next : onRetry)();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [result, next, onNext, onRetry]);
+  }, [result, next, onNext, onRetry, challenge, onDailyBoard]);
   if (!level) return null;
   const unlocked = outcome?.unlocked.map((id) => ITEM_BY_ID.get(id)?.name).filter(Boolean) ?? [];
   const nextStar = level.stars.find((t) => result.score < t);
   const won = result.won;
   return (
-    <div className="scrim scroll-area pointer-events-auto absolute inset-0 grid place-items-center p-4">
+    <div className="scrim scroll-area pointer-events-auto absolute inset-0 grid grid-cols-1 place-items-center p-4">
       <div className="panel float-in relative mt-20 w-full max-w-[400px] px-6 pt-20 pb-6" role="dialog" aria-label={won ? 'Level clear' : 'Game over'}>
         {/* the stars (or a skull) sit on the frame, the ribbon across them */}
         <div className="absolute inset-x-0 -top-[76px] flex flex-col items-center">
@@ -301,7 +301,7 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
           )}
         </div>
         <div className="absolute inset-x-0 top-5 flex justify-center">
-          <h2 className={`ribbon ${won ? 'ribbon-green' : ''} text-[28px]`}>{won ? (level.boss_level ? 'Boss defeated!' : 'Level clear!') : 'Not this time'}</h2>
+          <h2 className={`ribbon ${won ? 'ribbon-green' : ''} text-[28px]`}>{won ? (challenge ? 'Challenge cleared!' : level.boss_level ? 'Boss defeated!' : 'Level clear!') : 'Not this time'}</h2>
         </div>
         <p className="mt-6 text-center text-lg font-bold text-ink-2">{won ? (challenge ? `Daily challenge: ${level.name}` : `${level.world}-${level.index} ${level.name}`) : cause}</p>
         <div className="well relative mt-4 rounded-[20px] px-4 py-3 text-center">
@@ -321,32 +321,64 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
             {unlocked.length > 0 && <span className="pop display flex min-h-12 items-center gap-2 rounded-full bg-[#d5edbb] px-4 text-base text-leaf-deep" style={{ animationDelay: '1.1s' }}><GameIcon name="gift" size={28} />Unlocked {unlocked.join(', ')}</span>}
           </div>
         ) : null}
-        {outcome && outcome.habits.quests.length > 0 && (
-          <ul className="mt-3 grid gap-2" aria-label="Quests finished">
-            {outcome.habits.quests.map((q) => (
-              <li key={q.id} className="flex items-center justify-between gap-3 rounded-2xl bg-[#d5edbb] px-4 py-2 font-bold text-leaf-deep">
-                <span>{q.text}</span>
-                <span className="num flex shrink-0 items-center gap-1"><GameIcon name="coin" size={22} />+{q.coins}</span>
-              </li>
-            ))}
-          </ul>
+        {outcome && (outcome.habits.quests.length > 0 || outcome.habits.fullDay) && (
+          <div className="mt-3 rounded-[20px] bg-[#fff0c2] p-2.5 shadow-[inset_0_0_0_2px_#ffd867]" aria-label="Quests finished">
+            <ul className="grid grid-cols-1 gap-1.5">
+              {outcome.habits.quests.map((q, i) => (
+                <li key={q.id} className="pop flex min-w-0 items-center gap-2.5 rounded-2xl bg-card px-3 py-2 shadow-[0_2px_0_#e8c878]" style={{ animationDelay: `${1.2 + i * 0.15}s` }}>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-leaf text-[#0f2e0c]"><Check size={16} strokeWidth={3.5} /></span>
+                  <span className="min-w-0 grow">
+                    <span className="block text-xs font-bold text-ink-3">Quest done</span>
+                    <span className="display block truncate text-[15px] leading-tight">{q.text}</span>
+                  </span>
+                  <span className="num flex shrink-0 items-center gap-1 text-base">+<GameIcon name="coin" size={22} />{q.coins}{q.shard && <GameIcon name="shard" size={24} label="and an egg shard" />}</span>
+                </li>
+              ))}
+            </ul>
+            {outcome.habits.fullDay && (
+              <p className="pop display mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[15px] text-[#6b4a06]" style={{ animationDelay: '1.6s' }}>
+                <span className="flex items-center gap-1.5 whitespace-nowrap"><GameIcon name="calendar" size={24} />All three quests done</span>{outcome.habits.shield && <span className="flex items-center gap-1.5 whitespace-nowrap"><GameIcon name="shield" size={24} />Streak shield earned</span>}
+              </p>
+            )}
+          </div>
         )}
         {outcome?.rejected && <p className="mt-3 text-center text-[15px] font-bold text-brick">Not saved online: {outcome.rejected}</p>}
         <div className="mt-5 grid gap-3">
-          {won && onNext && (
-            <button className="btn btn-primary btn-hero min-h-[64px]" onClick={next} autoFocus>
-              <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}>Next level<Play size={22} fill="#fff" stroke="#1d5a1b" strokeWidth={3} /></span>
-            </button>
+          {challenge ? (
+            <>
+              {won ? (
+                <button className="btn btn-primary btn-hero min-h-[64px]" onClick={onDailyBoard ?? onLevels} autoFocus>
+                  <span className="text-stroke flex items-center gap-2 text-[24px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><Trophy size={22} stroke="#1d5a1b" strokeWidth={3} />Daily board</span>
+                </button>
+              ) : (
+                <button className="btn btn-primary btn-hero min-h-[64px]" onClick={onRetry} autoFocus>
+                  <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><RotateCcw size={24} stroke="#1d5a1b" strokeWidth={3.5} />Try again</span>
+                </button>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                {won ? <button className="btn text-base" onClick={onRetry}><RotateCcw size={19} strokeWidth={2.75} />Play again</button>
+                  : <button className="btn text-base" onClick={onDailyBoard ?? onLevels}><Trophy size={19} strokeWidth={2.75} />Daily board</button>}
+                <button className="btn text-base" onClick={onMenu ?? onLevels}><Home size={19} strokeWidth={2.75} />Menu</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {won && onNext && (
+                <button className="btn btn-primary btn-hero min-h-[64px]" onClick={next} autoFocus>
+                  <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}>Next level<Play size={22} fill="#fff" stroke="#1d5a1b" strokeWidth={3} /></span>
+                </button>
+              )}
+              {!won && (
+                <button className="btn btn-primary btn-hero min-h-[64px]" onClick={onRetry} autoFocus>
+                  <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><RotateCcw size={24} stroke="#1d5a1b" strokeWidth={3.5} />Try again</span>
+                </button>
+              )}
+              <div className={won ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
+                {won && <button className="btn text-base" onClick={onRetry}><RotateCcw size={19} strokeWidth={2.75} />Play again</button>}
+                <button className="btn text-base" onClick={onLevels}><LayoutGrid size={19} strokeWidth={2.75} />All levels</button>
+              </div>
+            </>
           )}
-          {!won && (
-            <button className="btn btn-primary btn-hero min-h-[64px]" onClick={onRetry} autoFocus>
-              <span className="text-stroke flex items-center gap-2 text-[26px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><RotateCcw size={24} stroke="#1d5a1b" strokeWidth={3.5} />Try again</span>
-            </button>
-          )}
-          <div className={won ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
-            {won && <button className="btn text-base" onClick={onRetry}><RotateCcw size={19} strokeWidth={2.75} />Play again</button>}
-            <button className="btn text-base" onClick={onLevels}><LayoutGrid size={19} strokeWidth={2.75} />All levels</button>
-          </div>
         </div>
       </div>
     </div>
