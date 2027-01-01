@@ -9,7 +9,7 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?debug');
   await expect(page.getByRole('heading', { name: 'HUNTER' })).toBeVisible();
-  await page.getByRole('button', { name: /PLAY/ }).first().click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText('SELECT LEVEL')).toBeVisible();
   await page.getByRole('button', { name: /Green Valley/ }).click();
   await page.getByRole('button', { name: /START/ }).click();
