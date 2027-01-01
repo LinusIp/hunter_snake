@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { SkinItem } from '../shared/catalog.ts';
 import type { SnakeFrame } from './Snake.tsx';
+import { DRAGON, taperedTube } from './Dragon.tsx';
 
 export type HeadVariant = 'classic' | 'dragon' | 'ninja' | 'tiger';
 
@@ -19,7 +20,29 @@ const fangMat = new THREE.MeshPhysicalMaterial({ color: '#fffbeb', roughness: 0.
 const tongueMat = new THREE.MeshStandardMaterial({ color: '#f43f5e', roughness: 0.45, emissive: '#7f1d1d', emissiveIntensity: 0.25 });
 const nostrilMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.9 });
 
+const hornMat = new THREE.MeshStandardMaterial({ color: DRAGON.horn, roughness: 0.5 });
+const chinMat = new THREE.MeshStandardMaterial({ color: DRAGON.belly, roughness: 0.6 });
+const emberEye = new THREE.MeshStandardMaterial({ color: '#ffb020', emissive: '#ff8a00', emissiveIntensity: 1.5, roughness: 0.3 });
+
+/** A bevelled block that narrows towards the front (-z). */
+function wedge(w: number, h: number, l: number, r: number, narrow: number, drop: number): THREE.BufferGeometry {
+  const g = new RoundedBoxGeometry(w, h, l, 4, r);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const k = 0.5 - pos.getZ(i) / l;
+    pos.setX(i, pos.getX(i) * (1 - narrow * k));
+    if (pos.getY(i) > 0) pos.setY(i, pos.getY(i) * (1 - drop * k));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 const GEO = {
+  dSnout: wedge(0.84, 0.44, 0.86, 0.13, 0.32, 0.35),
+  dJaw: wedge(0.8, 0.2, 0.92, 0.08, 0.34, 0),
+  dHorn: taperedTube([[0, 0, 0], [0.08, 0.2, 0.16], [0.17, 0.33, 0.44], [0.2, 0.5, 0.76]], 0.115, 0.012),
+  dSpur: taperedTube([[0, 0, 0], [0.12, 0.0, 0.14], [0.17, 0.05, 0.36]], 0.075, 0.01),
+  dBrow: wedge(0.38, 0.15, 0.4, 0.05, 0.25, 0.3),
   cranium: new THREE.SphereGeometry(0.5, 32, 24),
   snout: new THREE.SphereGeometry(0.4, 28, 20),
   jaw: new THREE.SphereGeometry(0.36, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
@@ -34,10 +57,7 @@ const GEO = {
   fang: new THREE.ConeGeometry(0.036, 0.15, 10).rotateX(Math.PI),
   nostril: new THREE.SphereGeometry(0.035, 10, 8),
   tongue: new THREE.CapsuleGeometry(0.03, 0.32, 4, 8).rotateX(Math.PI / 2),
-  horn: new THREE.ConeGeometry(0.085, 0.5, 14),
   ear: new THREE.ConeGeometry(0.15, 0.3, 4),
-  hornBase: new THREE.CylinderGeometry(0.085, 0.12, 0.34, 12),
-  ridge: new RoundedBoxGeometry(0.34, 0.1, 0.22, 3, 0.04),
   // the original voxel look: a bevelled cube head
   bHead: new RoundedBoxGeometry(1.0, 0.8, 0.92, 4, 0.16),
   bSnout: new RoundedBoxGeometry(0.84, 0.36, 0.42, 4, 0.12),
@@ -52,6 +72,7 @@ export function ClayHead({ skin, material, frame, variant, blocky = false, outli
   const tongue = useRef<THREE.Mesh>(null);
   const iris = useMemo(() => new THREE.MeshPhysicalMaterial({ color: skin.eye, roughness: 0.15, clearcoat: 1, emissive: skin.eye, emissiveIntensity: 0.12 }), [skin.eye]);
   const accent = useMemo(() => new THREE.MeshStandardMaterial({ color: skin.accent, roughness: 0.5 }), [skin.accent]);
+  const dragon = variant === 'dragon' && blocky;
   const slit = variant === 'dragon' || variant === 'tiger';
   const open = useRef(0);
   const blink = useRef(0);
@@ -68,7 +89,7 @@ export function ClayHead({ skin, material, frame, variant, blocky = false, outli
     // blink every few seconds, and when hit
     const blinking = !still && (t % 3.9 < 0.13 || (f.hitAge < 0.4 && f.hitAge % 0.2 < 0.1));
     blink.current += ((blinking ? 1 : 0) - blink.current) * Math.min(1, delta * 30);
-    for (const l of lids.current) if (l) l.rotation.x = -1.35 + blink.current * 1.6 - (f.raging ? -0.35 : 0);
+    for (const l of lids.current) if (l) l.rotation.x = (f.raging || slit ? 0.35 : 0.7) - blink.current * 1.75; // tipped back is open, forward is shut
     // brows act: angry when raging, raised when eating, worried when hurt
     const mood = f.raging ? -0.38 : f.eatAge < 0.6 ? 0.28 : f.hitAge < 0.8 ? 0.45 : 0.05;
     brows.current.forEach((b, i) => {
@@ -89,12 +110,16 @@ export function ClayHead({ skin, material, frame, variant, blocky = false, outli
       {blocky ? (
         <>
           <mesh geometry={GEO.bHead} material={material} position={[0, 0.05, 0.02]} castShadow />
-          <mesh geometry={GEO.bSnout} material={material} position={[0, 0.02, -0.5]} scale={variant === 'dragon' ? [0.9, 1.05, 1.7] : 1} castShadow />
+          {dragon
+            ? <mesh geometry={GEO.dSnout} material={material} position={[0, 0.02, -0.7]} castShadow />
+            : <mesh geometry={GEO.bSnout} material={material} position={[0, 0.02, -0.5]} castShadow />}
           {outline && <mesh geometry={GEO.bHead} material={outline} position={[0, 0.05, 0.02]} scale={1.06} />}
-          {outline && <mesh geometry={GEO.bSnout} material={outline} position={[0, 0.02, -0.5]} scale={variant === 'dragon' ? [0.96, 1.15, 1.76] : [1.07, 1.12, 1.1]} />}
+          {outline && (dragon
+            ? <mesh geometry={GEO.dSnout} material={outline} position={[0, 0.02, -0.71]} scale={[1.08, 1.13, 1.07]} />
+            : <mesh geometry={GEO.bSnout} material={outline} position={[0, 0.02, -0.5]} scale={[1.07, 1.12, 1.1]} />)}
           <group ref={jaw} position={[0, -0.16, -0.18]}>
-            <mesh geometry={GEO.bJaw} material={material} position={[0, -0.03, variant === 'dragon' ? -0.42 : -0.3]} scale={variant === 'dragon' ? [0.9, 1, 1.55] : 1} castShadow />
-            <mesh geometry={GEO.bMouth} material={mouthMat} position={[0, 0.06, -0.3]} />
+            <mesh geometry={dragon ? GEO.dJaw : GEO.bJaw} material={dragon ? chinMat : material} position={[0, dragon ? -0.06 : -0.03, dragon ? -0.5 : -0.3]} castShadow />
+            <mesh geometry={GEO.bMouth} material={mouthMat} position={[0, dragon ? 0.03 : 0.06, dragon ? -0.5 : -0.3]} scale={dragon ? [0.8, 1, 1.9] : 1} />
             <mesh ref={tongue} geometry={GEO.tongue} material={tongueMat} position={[0, 0.06, -0.6]} />
           </group>
         </>
@@ -112,43 +137,33 @@ export function ClayHead({ skin, material, frame, variant, blocky = false, outli
         </>
       )}
       {[0.14, -0.14].map((x) => (
-        <mesh key={x} geometry={GEO.fang} material={fangMat} position={[x, blocky ? -0.2 : -0.1, blocky ? (variant === 'dragon' ? -0.82 : -0.62) : -0.66]} />
+        <mesh key={x} geometry={GEO.fang} material={fangMat} position={[x, blocky ? -0.2 : -0.1, blocky ? (dragon ? -1.0 : -0.62) : -0.66]} />
       ))}
       {[0.11, -0.11].map((x) => (
-        <mesh key={x} geometry={GEO.nostril} material={nostrilMat} position={[x, blocky ? 0.12 : 0.15, blocky ? -0.72 : -0.76]} scale={[1.3, 0.6, 1]} />
+        <mesh key={x} geometry={GEO.nostril} material={nostrilMat} position={dragon ? [x * 1.3, 0.155, -1.03] : [x, blocky ? 0.12 : 0.15, blocky ? -0.72 : -0.76]} scale={[1.3, 0.6, 1]} />
       ))}
       {/* eyes */}
       {[1, -1].map((side, i) => (
         <group key={side} position={blocky ? [0.26 * side, 0.32, -0.36] : [0.25 * side, 0.27, -0.18]} rotation={[0, blocky ? side * 0.15 : side * 0.35, 0]} scale={blocky ? 1.18 : 1}>
-          <mesh geometry={GEO.eye} material={sclera} />
-          <mesh geometry={GEO.iris} material={iris} position={[0, 0.0, -0.1]} scale={[1, 1.05, 0.6]} />
-          <mesh geometry={GEO.pupil} material={pupilMat} position={[0, 0, -0.15]} scale={slit ? [0.38, 1.35, 0.6] : [1, 1, 0.6]} />
+          <mesh geometry={GEO.eye} material={dragon ? emberEye : sclera} />
+          {!dragon && <mesh geometry={GEO.iris} material={iris} position={[0, 0.0, -0.118]} scale={[0.95, 1, 0.55]} />}
+          <mesh geometry={GEO.pupil} material={pupilMat} position={[0, 0, -0.155]} scale={slit ? [0.38, 1.35, 0.6] : [1, 1, 0.6]} />
           <mesh geometry={GEO.shine} material={shine} position={[0.045 * side, 0.055, -0.15]} />
           <mesh geometry={GEO.shine2} material={shine} position={[-0.03 * side, -0.04, -0.155]} />
-          <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[-1.35, 0, 0]}>
+          <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[0.7, 0, 0]}>
             <mesh geometry={GEO.lid} material={material} />
           </group>
-          <mesh ref={(m) => { if (m) brows.current[i] = m; }} geometry={GEO.brow} material={variant === 'classic' ? accent : material} position={[0, 0.2, -0.02]} />
+          <mesh ref={(m) => { if (m) brows.current[i] = m; }} visible={!dragon} geometry={GEO.brow} material={variant === 'classic' ? accent : material} position={[0, 0.2, -0.02]} />
         </group>
       ))}
-      {variant === 'dragon' && (
-        <>
-          {[1, -1].map((s) => (
-            <group key={s} position={[0.3 * s, 0.38, 0.28]} rotation={[-0.35, 0, -0.35 * s]}>
-              {/* a horn swept back in two bevelled pieces */}
-              <mesh geometry={GEO.hornBase} material={accent} position={[0, 0.08, 0.08]} rotation={[-0.9, 0, 0]} castShadow />
-              <mesh geometry={GEO.horn} material={accent} position={[0, 0.22, 0.4]} rotation={[-1.95, 0, 0]} scale={1.05} castShadow />
-            </group>
-          ))}
-          {/* heavy brow ridge over the eyes */}
-          {[1, -1].map((s) => (
-            <mesh key={'b' + s} geometry={GEO.ridge} material={material} position={[0.26 * s, 0.52, -0.3]} rotation={[0.15, 0, -0.18 * s]} castShadow />
-          ))}
-          {[1, -1].map((s) => (
-            <mesh key={'n' + s} geometry={GEO.nostril} material={nostrilMat} position={[0.13 * s, 0.14, -0.86]} scale={[1.4, 0.7, 1]} />
-          ))}
-        </>
-      )}
+      {dragon && [1, -1].map((s) => (
+        <group key={s} scale={[s, 1, 1]}>
+          {/* horns swept back, a cheek spur, and a brow ridge that shades the eye */}
+          <mesh geometry={GEO.dHorn} material={hornMat} position={[0.27, 0.38, 0.14]} castShadow />
+          <mesh geometry={GEO.dSpur} material={hornMat} position={[0.46, -0.08, 0.12]} castShadow />
+          <mesh geometry={GEO.dBrow} material={material} position={[0.28, 0.5, -0.32]} rotation={[0.22, -0.12, -0.3]} castShadow />
+        </group>
+      ))}
       {variant === 'tiger' &&
         [1, -1].map((s) => (
           <group key={s}>

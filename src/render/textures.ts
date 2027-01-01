@@ -72,24 +72,24 @@ export function patternTexture(pattern: Pattern, base: string, accent: string): 
     }
     case 'scales': {
       // clean, overlapping scales in two tones of the base colour (no high-frequency noise)
-      const dark = shade(base, -14);
-      const light = shade(base, 8);
-      const w = 32;
-      for (let row = -1; row < S / 16 + 1; row++) {
+      const dark = shade(base, -9);
+      const light = shade(base, 4);
+      const w = 64;
+      for (let row = -1; row < S / 32 + 1; row++) {
         for (let col = -1; col < S / w + 1; col++) {
           const x = col * w + (row % 2 ? w / 2 : 0);
-          const y = row * 16;
+          const y = row * 32;
           g.fillStyle = dark;
           g.beginPath();
           g.arc(x + w / 2, y, w / 2, 0, Math.PI);
           g.fill();
           g.fillStyle = base;
           g.beginPath();
-          g.arc(x + w / 2, y, w / 2 - 3, 0, Math.PI);
+          g.arc(x + w / 2, y, w / 2 - 4, 0, Math.PI);
           g.fill();
           g.fillStyle = light;
           g.beginPath();
-          g.arc(x + w / 2, y + 2, w / 2 - 9, 0, Math.PI);
+          g.arc(x + w / 2, y + 2, w / 2 - 16, 0, Math.PI);
           g.fill();
         }
       }

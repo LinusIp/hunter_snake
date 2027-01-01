@@ -12,7 +12,7 @@ const SLAB = new RoundedBoxGeometry(SIZE + 0.2, 0.5, SIZE + 0.2, 3, 0.12);
 const SLAB_TRIM = new RoundedBoxGeometry(SIZE + 1.2, 0.5, SIZE + 1.2, 4, 0.22);
 
 /** Two-tone tiles with a soft inset edge, drawn once per world. */
-function boardTexture(a: string, b: string): THREE.CanvasTexture {
+function boardTexture(a: string, b: string, rivets?: string): THREE.CanvasTexture {
   const cell = 64;
   const c = document.createElement('canvas');
   c.width = c.height = SIZE * cell;
@@ -35,6 +35,18 @@ function boardTexture(a: string, b: string): THREE.CanvasTexture {
       g.strokeStyle = 'rgba(0,0,0,0.12)';
       g.lineWidth = 2;
       g.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+      if (rivets) {
+        for (const [rx, ry] of [[12, 12], [cell - 12, 12], [12, cell - 12], [cell - 12, cell - 12]] as const) {
+          g.fillStyle = 'rgba(0,0,0,0.35)';
+          g.beginPath();
+          g.arc(x + rx + 1, y + ry + 1.5, 4, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = rivets;
+          g.beginPath();
+          g.arc(x + rx, y + ry, 3.4, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
     }
   }
   const t = new THREE.CanvasTexture(c);
@@ -142,7 +154,7 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
     });
   }, [theme]);
 
-  const boardTex = useMemo(() => boardTexture(theme.art.boardA, theme.art.boardB), [theme]);
+  const boardTex = useMemo(() => boardTexture(theme.art.boardA, theme.art.boardB, theme.rivets), [theme]);
   useEffect(() => () => boardTex.dispose(), [boardTex]);
   return (
     <group>

@@ -14,9 +14,10 @@ import { SnakeTube, type TubeStyle } from './Tube.ts';
 import { ClayHead, type HeadVariant } from './ClayHead.tsx';
 import { patternTexture } from './textures.ts';
 import { HatModel } from './Hats.tsx';
+import { dragonArmour, DragonWings } from './Dragon.tsx';
 
 type Seg = 'tube' | 'box' | 'sphere' | 'octa' | 'rock' | 'wagon' | 'vertebra' | 'capsule';
-type Attach = 'spines' | 'feathers' | 'plates' | 'ribs' | 'fins' | 'wheels' | 'thorns';
+type Attach = 'armour' | 'spines' | 'feathers' | 'plates' | 'ribs' | 'fins' | 'wheels' | 'thorns';
 type Extra = 'moons' | 'scarf' | 'sparks' | 'smoke' | 'embers';
 interface ShapeDef {
   seg: Seg;
@@ -35,7 +36,7 @@ const CLASSIC_SHAPE: ShapeDef = { seg: 'box', attach: 'spines', tailWag: true };
 const TUBE_ATTACH = new THREE.Matrix4().makeScale(0.75, 0.75, 0.75).setPosition(0, 0.34, 0);
 
 export const SHAPES: Record<ShapeId, ShapeDef> = {
-  dragon: { seg: 'box', attach: 'spines', wings: { kind: 'bat', size: 1.7 }, extras: ['embers'], tailWag: true },
+  dragon: { seg: 'box', attach: 'armour', wings: { kind: 'bat', size: 1 }, extras: ['embers'], tailWag: true },
   phoenix: { seg: 'box', attach: 'feathers', wings: { kind: 'feather', size: 1.55 }, extras: ['embers'], shimmer: true },
   mech: { seg: 'wagon', attach: 'plates', shimmer: true },
   crystal: { seg: 'octa', shimmer: true },
@@ -69,6 +70,7 @@ const SEG_GEO: Record<Exclude<Seg, 'tube'>, THREE.BufferGeometry> = {
 
 function attachGeo(a: Attach): THREE.BufferGeometry {
   switch (a) {
+    case 'armour': return dragonArmour();
     case 'spines': {
       // a chunky bevelled dorsal plate, leaning back a little
       const g = new RoundedBoxGeometry(0.16, 0.44, 0.52, 3, 0.07);
@@ -159,6 +161,7 @@ const SHRINK = new THREE.Matrix4();
 const HULL_SCALE = new THREE.Matrix4().makeScale(1.07, 1.07, 1.07);
 const HULL_M = new THREE.Matrix4();
 const BLOB_M = new THREE.Matrix4();
+const JOINT_GEO = new RoundedBoxGeometry(0.7, 0.7, 0.5, 2, 0.08);
 const BLOB_GEO = new THREE.CircleGeometry(0.55, 24).rotateX(-Math.PI / 2);
 let blobMat: THREE.MeshBasicMaterial | null = null;
 const getBlobMat = () => (blobMat ??= new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: '#000000', opacity: 0.35 }));
@@ -235,6 +238,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
   }, [skin, def, tube]);
   const accentMat = useMemo(() => {
     const glow = skin.shape === 'mech' || skin.shape === 'phoenix' || skin.shape === 'eel';
+    if (def.attach === 'armour') return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
     const plates = def.attach === 'spines';
     return new THREE.MeshStandardMaterial({ color: plates ? new THREE.Color(skin.body).lerp(new THREE.Color(skin.accent), 0.35).offsetHSL(0, 0, -0.04) : skin.accent, roughness: 0.55, metalness: skin.shape === 'train' || skin.shape === 'mech' ? 0.6 : 0, emissive: glow ? skin.accent : '#000000', emissiveIntensity: glow ? 0.8 : 0 });
   }, [skin, def]);
@@ -252,6 +256,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
   const att = useRef<THREE.InstancedMesh>(null);
   const hull = useRef<THREE.InstancedMesh>(null);
   const blobs = useRef<THREE.InstancedMesh>(null);
+  const joints = useRef<THREE.InstancedMesh>(null);
   const hullMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(skin.body).multiplyScalar(0.25), side: THREE.BackSide }), [skin]);
   useEffect(() => () => hullMat.dispose(), [hullMat]);
   const head = useRef<THREE.Group>(null);
@@ -386,12 +391,22 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
           HULL_M.copy(tmp.m).multiply(HULL_SCALE);
           hull.current.setMatrixAt(i - 1, HULL_M);
         }
+        if (joints.current) {
+          // a smaller block bridges the gap to the one in front, so the body is one chain
+          const gx = (P.x[i - 1] as number) - (P.x[i] as number);
+          const gz = (P.z[i - 1] as number) - (P.z[i] as number);
+          const k = Math.hypot(gx, gz) < 1.5 ? base : 0;
+          tmp.p.set((P.x[i] as number) + gx / 2, tmp.p.y, (P.z[i] as number) + gz / 2);
+          joints.current.setMatrixAt(i - 1, HULL_M.compose(tmp.p, tmp.q, tmp.s.set(k, k, k && 1.1)));
+          joints.current.setColorAt(i - 1, c);
+        }
         if (blobs.current) {
           BLOB_M.makeScale(base * 1.15, 1, base * 1.15).setPosition(P.x[i] as number, -0.485, P.z[i] as number);
           blobs.current.setMatrixAt(i - 1, BLOB_M);
         }
-        if (am && def.attach && i < n - 1) {
+        if (am && def.attach && (i < n - 1 || def.attach === 'armour')) {
           if (def.attach === 'spines') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(2, n)) * 0.35, 1 - (i / Math.max(2, n)) * 0.2));
+          if (def.attach === 'armour') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(4, n)) * 0.3, 1));
           if (def.attach === 'wheels') tmp.m.multiply(WHEEL_OFFSET).multiply(SPIN.makeRotationX(P.travel * 2 + i));
           am.setMatrixAt(a++, tmp.m);
         }
@@ -399,7 +414,8 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
       }
       mesh.count = Math.max(0, n - 1);
       mesh.instanceMatrix.needsUpdate = true;
-      for (const r of [hull.current, blobs.current]) {
+      if (joints.current?.instanceColor) joints.current.instanceColor.needsUpdate = true;
+      for (const r of [hull.current, blobs.current, joints.current]) {
         if (!r) continue;
         r.count = mesh.count;
         r.instanceMatrix.needsUpdate = true;
@@ -430,8 +446,10 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
     }
     const nk = neck.current;
     if (nk && n > 1) {
-      nk.position.set(P.x[1] as number, def.float ? 0.2 : tube ? -0.1 : 0, P.z[1] as number);
-      nk.rotation.y = P.yaw[1] as number;
+      // the dragon's wings sit one block further back, clear of its head
+      const at = def.wings?.kind === 'bat' && n > 3 ? 2 : 1;
+      nk.position.set(P.x[at] as number, def.float ? 0.2 : tube ? -0.1 : 0, P.z[at] as number);
+      nk.rotation.y = P.yaw[at] as number;
       nk.visible = visible;
     }
   });
@@ -447,6 +465,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
           <instancedMesh ref={body} args={[SEG_GEO[def.seg as Exclude<Seg, 'tube'>], mats.body, MAX]} castShadow receiveShadow frustumCulled={false} />
           {/* a thin dark outline and a soft contact shadow, so the snake pops off the board */}
           {!def.opacity && <instancedMesh ref={hull} args={[SEG_GEO[def.seg as Exclude<Seg, 'tube'>], hullMat, MAX]} frustumCulled={false} />}
+          {def.seg === 'box' && !def.opacity && <instancedMesh ref={joints} args={[JOINT_GEO, mats.body, MAX]} receiveShadow frustumCulled={false} />}
           <instancedMesh ref={blobs} args={[BLOB_GEO, getBlobMat(), MAX]} frustumCulled={false} renderOrder={1} />
         </>
       )}
@@ -463,7 +482,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: (
         {def.extras?.includes('embers') && <Breath pose={pose} color={skin.shape === 'unicorn' ? '#f0abfc' : '#fb923c'} />}
         {def.extras?.includes('smoke') && <Smoke pose={pose} />}
       </group>
-      <group ref={neck}>{def.wings && (def.wings.kind === 'bat' ? <BatWings pose={pose} size={def.wings.size * 0.8} body={skin.body} bone={skin.accent} /> : <Wings pose={pose} kind={def.wings.kind} size={def.wings.size} color={skin.accent} color2={skin.body} />)}</group>
+      <group ref={neck}>{def.wings && (def.wings.kind === 'bat' ? <DragonWings pose={pose} calm={alwaysTrail} /> : <Wings pose={pose} kind={def.wings.kind} size={def.wings.size} color={skin.accent} color2={skin.body} />)}</group>
       {def.extras?.includes('sparks') && <Sparks pose={pose} color={skin.accent} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={alwaysTrail} />}
     </group>
@@ -520,30 +539,6 @@ function ShapedHead({ skin, mats, accent, pose }: { skin: SkinItem; mats: { head
   const H = mats.head;
   const std = (c: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => <meshStandardMaterial color={c} roughness={0.5} {...extra} />;
   switch (s) {
-    case 'dragon':
-      return (
-        <group>
-          <mesh geometry={headBox} material={H} castShadow />
-          <mesh material={H} position={[0, -0.08, -0.62]} scale={[1, 0.9, 1.35]} castShadow>
-            <primitive object={snoutBox} attach="geometry" />
-          </mesh>
-          {[1, -1].map((k) => (
-            <group key={k}>
-              <mesh position={[0.3 * k, 0.5, 0.25]} rotation={[0.9, 0, -0.35 * k]} material={accent}>
-                <coneGeometry args={[0.09, 0.55, 6]} />
-              </mesh>
-              <mesh position={[0.22 * k, 0.4, -0.42]} rotation={[0.4, 0, 0.2 * k]} material={accent}>
-                <boxGeometry args={[0.26, 0.06, 0.12]} />
-              </mesh>
-              <mesh position={[0.16 * k, 0.0, -0.9]}>
-                <sphereGeometry args={[0.04, 8, 8]} />
-                <meshBasicMaterial color="#fb923c" />
-              </mesh>
-            </group>
-          ))}
-          <Eyes color={skin.eye} pupil="slit" pose={pose} y={0.27} />
-        </group>
-      );
     case 'phoenix':
       return (
         <group>
@@ -1056,90 +1051,5 @@ function Sparks({ pose, color }: { pose: React.RefObject<Pose>; color: string })
     <lineSegments ref={ref} geometry={geo} frustumCulled={false}>
       <lineBasicMaterial color={color} transparent opacity={0.9} blending={THREE.AdditiveBlending} />
     </lineSegments>
-  );
-}
-
-// ------------------------------------------------------------------ dragon wings: membrane between finger bones
-
-function membrane(points: [number, number][], scallop: boolean): THREE.BufferGeometry {
-  const sh = new THREE.Shape();
-  sh.moveTo(points[0]![0], points[0]![1]);
-  for (let i = 1; i < points.length; i++) {
-    const [x, y] = points[i]!;
-    const [px, py] = points[i - 1]!;
-    if (scallop && i > 1) {
-      // a curved scallop between finger tips, pulled toward the wing root
-      sh.quadraticCurveTo((x + px) / 2 - 0.08, (y + py) / 2 - 0.02, x, y);
-    } else sh.lineTo(x, y);
-  }
-  sh.closePath();
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 8 });
-  return g.rotateX(Math.PI / 2).translate(0, 0.015, 0);
-}
-
-function bone(from: [number, number], to: [number, number]): { pos: [number, number, number]; rot: [number, number, number]; len: number } {
-  const dx = to[0] - from[0];
-  const dz = to[1] - from[1];
-  const len = Math.hypot(dx, dz);
-  return { pos: [(from[0] + to[0]) / 2, 0.02, (from[1] + to[1]) / 2], rot: [0, -Math.atan2(dz, dx), Math.PI / 2], len };
-}
-
-const WING = {
-  // inner panel: root to wrist (x outward, z backward)
-  inner: [[0, -0.05], [0.62, -0.1], [0.62, 0.22], [0.2, 0.42], [0, 0.3]] as [number, number][],
-  // outer panel from the wrist: finger tips
-  tips: [[0.55, -0.22], [0.62, 0.22], [0.32, 0.58]] as [number, number][],
-};
-
-function BatWings({ pose, size, body, bone: boneColor }: { pose: React.RefObject<Pose>; size: number; body: string; bone: string }) {
-  const geos = useMemo(() => {
-    const inner = membrane(WING.inner, false);
-    const outer = membrane([[0, -0.1], ...WING.tips, [-0.42, 0.42], [0, 0.22]], true);
-    return { inner, outer };
-  }, []);
-  const mats = useMemo(() => ({
-    skin: new THREE.MeshStandardMaterial({ color: new THREE.Color(body).lerp(new THREE.Color('#1a0f0f'), 0.35), roughness: 0.75, side: THREE.DoubleSide }),
-    bone: new THREE.MeshStandardMaterial({ color: new THREE.Color(boneColor).lerp(new THREE.Color(body), 0.45), roughness: 0.5 }),
-  }), [body, boneColor]);
-  useEffect(() => () => {
-    geos.inner.dispose();
-    geos.outer.dispose();
-    mats.skin.dispose();
-    mats.bone.dispose();
-  }, [geos, mats]);
-  const roots = useRef<THREE.Group[]>([]);
-  const tipsRef = useRef<THREE.Group[]>([]);
-  useFrame(() => {
-    const P = pose.current;
-    if (!P) return;
-    const still = P.f?.still;
-    const a = still ? 0.35 : Math.sin(P.flap) * 0.6 + 0.3;
-    // the outer wing lags behind and curls: follow-through
-    const b = still ? -0.2 : Math.sin(P.flap - 0.9) * 0.55 - 0.1;
-    for (const r of roots.current) if (r) r.rotation.z = a;
-    for (const t of tipsRef.current) if (t) t.rotation.set(0, still ? 0 : Math.sin(P.flap - 0.9) * 0.12, b);
-  });
-  const boneGeo = useMemo(() => new THREE.CapsuleGeometry(0.024, 1, 4, 8), []);
-  const bones = (list: [number, number][], origin: [number, number]) =>
-    list.map((tip, i) => {
-      const b = bone(origin, tip);
-      return <mesh key={i} geometry={boneGeo} material={mats.bone} position={b.pos} rotation={b.rot} scale={[1, b.len, 1]} castShadow />;
-    });
-  return (
-    <group position={[0, 0.42, 0.18]} scale={size}>
-      {[1, -1].map((side, i) => (
-        <group key={side} scale={[side, 1, 1]}>
-          <group ref={(g) => { if (g) roots.current[i] = g; }} position={[0.22, 0, 0]}>
-            <mesh geometry={geos.inner} material={mats.skin} castShadow />
-            {bones([[0.62, -0.1]], [0, -0.05])}
-            <group ref={(g) => { if (g) tipsRef.current[i] = g; }} position={[0.62, 0, -0.1]}>
-              <mesh geometry={geos.outer} material={mats.skin} castShadow />
-              {bones(WING.tips, [0, 0])}
-              <mesh geometry={boneGeo} material={mats.bone} position={[0, 0.02, 0]} scale={[1.4, 0.08, 1.4]} />
-            </group>
-          </group>
-        </group>
-      ))}
-    </group>
   );
 }

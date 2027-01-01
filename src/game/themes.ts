@@ -32,6 +32,10 @@ export interface Theme {
   glow?: string;
   /** Art direction (ART.md): sky gradient, board tiles, light rig. */
   art: Art;
+  /** Walls are polished metal. */
+  metal?: boolean;
+  /** Rivets in the corners of the floor tiles. */
+  rivets?: string;
 }
 
 export interface Art {
@@ -207,14 +211,14 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   CLOCKWORK: {
     id: 'CLOCKWORK', name: 'Clockwork Citadel',
-    art: { skyTop: '#3d1f0b', skyHorizon: '#a0612b', boardA: '#c98a3c', boardB: '#bd7f33', trim: '#4a2a10', key: '#ffe2b0', keyIntensity: 1.76, fillSky: '#e0a860', fillGround: '#6b3e17', fillIntensity: 0.6, rim: '#fde68a', rimIntensity: 1.3, exposure: 1.0 },
+    art: { skyTop: '#3d1f0b', skyHorizon: '#a0612b', boardA: '#4d5560', boardB: '#444b55', trim: '#b07a2c', key: '#fff1da', keyIntensity: 1.95, fillSky: '#d9d2c8', fillGround: '#6b4a2a', fillIntensity: 0.75, rim: '#fde68a', rimIntensity: 1.3, exposure: 1.0 },
     sky: '#451a03', ground: '#6b3e17', grid: '#b45309',
     ambientIntensity: 0.75, lightColor: '#fde68a', sunColor: '#fbbf24', sunPosition: [-35, 20, -40],
     fogColor: '#5b2e0a', fogNear: 14, fogFar: 55, treeColor: '#a16207', hillColor: '#713f12', prop: 'gear',
     landmark: 'tower', windmillColor: '#a16207', windmillPos: [14, 0, -8], isNight: false,
     castleStyle: 'volcanic', castleBase: '#713f12', castleRoof: '#ca8a04', castleAccent: '#fef08a',
     humanBody: '#44403c', humanHead: '#fde68a', humanAccent: '#ca8a04',
-    wall: '#57534e', wallTop: '#d97706',
+    wall: '#d8a23e', wallTop: '#6b3d14', metal: true, rivets: '#d8a23e',
     weather: [{ count: 120, color: '#fbbf24', size: 0.1, speed: -0.8, sway: 1, glow: true, windX: 0.4, windZ: 0, rise: true }],
   },
   MOON: {

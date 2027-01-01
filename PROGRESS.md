@@ -30,6 +30,11 @@
 - Market tiles are painted by rarity around 3D pictures, with a wooden try-on stand. Leaderboard has a podium; the daily reward is a week of blocks.
 - Leaves and trail particles are drawn shapes, not the device's emoji.
 
+## Dragon and Clockwork rework (done)
+- Dragon: curved scalloped wings that bend as they beat, one dark plate per block, sand-coloured belly and jaw, swept horns, glowing eyes. Plain colour instead of a scale print.
+- Every blocky snake is one chain now: a smaller block joins each pair. Eyelids were flipped (eyes sat shut); fixed.
+- Clockwork Citadel: dark iron floor with brass rivets, brass blocks with brown caps.
+
 ## Deployment
 - Cloudflare Pages project `hunter-snake` (GitHub integration, production branch `main`) and D1 `hunter-snake-db` (bound as `DB`) exist.
 - Waiting on: merge of `claude/hunter-snake-v2` into `main` (needs the user's approval), then Firebase authorized domain `hunter-snake.pages.dev`, then making the repo private.

@@ -30,8 +30,12 @@ function FitCamera() {
 
 function Stage({ look, spin }: { look: Look; spin: boolean }) {
   const g = useRef<THREE.Group>(null);
+  const clock = useRef(0);
   useFrame((_, d) => {
-    if (g.current && spin) g.current.rotation.y += d * 0.5;
+    // turn slowly from side to side, so the face stays in view
+    if (!g.current) return;
+    clock.current += spin ? d : 0;
+    g.current.rotation.y = 2.75 + Math.sin(clock.current * 0.45) * 0.75;
   });
   const frame = useMemo(() => {
     const f: SnakeFrame = { segments: PATH, prev: PATH, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false };

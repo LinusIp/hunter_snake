@@ -55,8 +55,8 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
   const portals = useCells(tiles, 'portal');
 
   const mats = useMemo(() => ({
-    wall: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wall).lerp(new THREE.Color(theme.art.boardB), 0.25), roughness: 0.8 }),
-    cap: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wallTop).lerp(new THREE.Color(theme.wall), 0.35), roughness: 0.7 }),
+    wall: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wall).lerp(new THREE.Color(theme.art.boardB), theme.metal ? 0 : 0.25), roughness: theme.metal ? 0.38 : 0.8, metalness: theme.metal ? 0.25 : 0 }),
+    cap: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wallTop).lerp(new THREE.Color(theme.wall), theme.metal ? 0 : 0.35), roughness: theme.metal ? 0.45 : 0.7, metalness: theme.metal ? 0.15 : 0 }),
     pit: new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
     ice: new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', emissive: '#0ea5e9', emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.8, map: patternTexture('ice', '#bae6fd', '#ffffff') }),
   }), [theme]);

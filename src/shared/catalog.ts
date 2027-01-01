@@ -152,7 +152,7 @@ const SKIN_ROWS: SkinRow[] = [
 type ShapedRow = [id: string, name: string, shape: ShapeId, pattern: Pattern, head: string, body: string, accent: string, eye: string, price: number, desc: string];
 // The top tier: shaped, animated skins.
 const SHAPED_ROWS: ShapedRow[] = [
-  ['x_dragon', 'Dragon', 'dragon', 'scales', '#dc2626', '#7f1d1d', '#fbbf24', '#fde047', 9000, 'Horned and scaled. Wings flap as it flies; embers fly when it feeds.'],
+  ['x_dragon', 'Dragon', 'dragon', 'solid', '#c8281c', '#ad2219', '#fbbf24', '#ffb020', 9000, 'Horned, plated and winged. Its wings beat as it hunts, and embers fly when it feeds.'],
   ['x_phoenix', 'Phoenix', 'phoenix', 'lava', '#fb923c', '#c2410c', '#fde047', '#fff7ed', 9000, 'Wings of flame and a trail of feathers.'],
   ['x_mech', 'Mecha Serpent', 'mech', 'metal', '#94a3b8', '#475569', '#22d3ee', '#22d3ee', 8000, 'Armour panels, glowing joints and a visor eye.'],
   ['x_crystal', 'Crystal Serpent', 'crystal', 'ice', '#a5f3fc', '#818cf8', '#f0abfc', '#ffffff', 7500, 'Faceted gems that shimmer as it moves.'],
