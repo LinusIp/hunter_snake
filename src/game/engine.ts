@@ -65,7 +65,16 @@ export interface GameState {
   steps: number;
   nextId: number;
   pendingGrowth: number;
+  /** The story ability for this run (see src/story): one charge, used by the player. Null = none. */
+  ability: AbilityKind | null;
+  abilityCharges: number;
+  /** Wing Hop is armed until this time: the next crash into a wall or pit hops over it instead. */
+  hopUntil: number;
 }
+
+/** Story abilities: each reuses a power-up effect, except the hop. */
+export type AbilityKind = 'horn' | 'hiss' | 'hop' | 'fire' | 'roar';
+export const HOP_ARM_MS = 3000;
 
 // ---------------------------------------------------------------- setup
 
@@ -94,6 +103,7 @@ export function createGame(level: LevelDef, seedOverride?: number): GameState {
     radius: GRID,
     nextShrinkAt: level.shrink ? level.shrink.everyMs : Infinity,
     status: 'playing', cause: '', events: [], steps: 0, nextId: 1, pendingGrowth: 0,
+    ability: null, abilityCharges: 0, hopUntil: 0,
   };
   for (const k of parsed.keys) s.pickups.push({ id: s.nextId++, kind: 'key', pos: k });
   for (const g of parsed.gems) s.pickups.push({ id: s.nextId++, kind: 'gem', pos: g });
@@ -227,6 +237,35 @@ function emit(s: GameState, e: GameEvent): void {
   s.events.push(e);
 }
 
+/** Give this run a story ability with one charge (call before play starts). */
+export function setAbility(s: GameState, a: AbilityKind | null, charges = 1): void {
+  s.ability = a;
+  s.abilityCharges = a ? charges : 0;
+}
+
+/** The player uses their ability. Returns false when there's no charge left (or the hop is already armed). */
+export function useAbility(s: GameState): boolean {
+  const a = s.ability;
+  if (!a || s.abilityCharges <= 0 || s.status !== 'playing') return false;
+  const head = s.snake[0] as Vec;
+  if (a === 'hop') {
+    // armed now, spent only when a hop happens
+    if (s.time < s.hopUntil) return false;
+    s.hopUntil = s.time + HOP_ARM_MS;
+    emit(s, { t: 'ability', ability: a, pos: head });
+    return true;
+  }
+  s.abilityCharges--;
+  if (a === 'horn' || a === 'roar') s.power.shield = true;
+  if (a === 'hiss' || a === 'roar') {
+    s.power.slow = s.time + POWER_MS.slow;
+    for (const e of s.enemies) e.nextMoveAt += enemyInterval(s, e.kind);
+  }
+  if (a === 'fire') s.power.rage = s.time + POWER_MS.rage;
+  emit(s, { t: 'ability', ability: a, pos: head });
+  return true;
+}
+
 export function drainEvents(s: GameState): GameEvent[] {
   const out = s.events;
   s.events = [];
@@ -340,6 +379,18 @@ function stepSnake(s: GameState): void {
   const interval = powerActive(s, 'speed') ? Math.round(s.stepMs * 0.65) : s.stepMs;
   s.nextStepAt = s.time + interval;
 
+  if (solidForSnake(s, next) && s.time < s.hopUntil) {
+    // Wing Hop: over one wall or pit, onto a safe square beyond
+    const t = tileAt(s, next);
+    const land = { x: next.x + d.x, z: next.z + d.z };
+    const body = s.snake.slice(0, -1);
+    if ((t === 'wall' || t === 'pit') && inBounds(next.x, next.z) && !solidForSnake(s, land) && !body.some((q) => same(q, land)) && !s.portals.has(idx(land.x, land.z))) {
+      s.hopUntil = 0;
+      s.abilityCharges = Math.max(0, s.abilityCharges - 1);
+      emit(s, { t: 'ability', ability: 'hop', pos: next });
+      next = land;
+    }
+  }
   if (solidForSnake(s, next)) {
     const t = tileAt(s, next);
     lose(s, t === 'pit' ? 'You fell into the void!' : t === 'gate' ? 'The gate is locked. Find the keys!' : 'You crashed into a wall!');
