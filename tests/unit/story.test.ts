@@ -259,3 +259,14 @@ describe('story art', () => {
     }
   });
 });
+
+describe('event lines', () => {
+  it('has one short line per weekly event, from a known speaker', async () => {
+    const { EVENT_LINES, SPEAKERS } = await import('../../src/story/data.ts');
+    expect(Object.keys(EVENT_LINES).sort()).toEqual(['bloom', 'brass', 'frost', 'lantern', 'sugar', 'tide']);
+    for (const l of Object.values(EVENT_LINES)) {
+      expect(SPEAKERS[l.who]).toBeDefined();
+      expect(l.text.length).toBeLessThanOrEqual(110);
+    }
+  });
+});

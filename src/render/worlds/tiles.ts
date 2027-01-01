@@ -7,7 +7,7 @@ import { hash, tone, type Kit, type Mat } from './kit.ts';
 import type { Nb, TileFn } from './island.ts';
 
 type C = THREE.ColorRepresentation;
-const T = 0.94;
+const T = 0.925;
 
 function specks(k: Kit, c: C, v: number, n: number, r = 0.06, mat: Mat = 'clay') {
   for (let i = 0; i < n; i++) {
@@ -22,14 +22,14 @@ function specks(k: Kit, c: C, v: number, n: number, r = 0.06, mat: Mat = 'clay')
 export function capTile(body: C, top: C, o: { drip?: boolean; speck?: C; tuft?: C; mat?: Mat } = {}): TileFn {
   return (k, v) => {
     k.box(body, 0, -0.27, 0, T, 0.46, T, { b: 0.09, mat: o.mat });
-    k.box(top, 0, -0.07, 0, T + 0.02, 0.14, T + 0.02, { b: 0.35, mat: o.mat });
+    k.box(top, 0, -0.07, 0, T + 0.05, 0.15, T + 0.05, { b: 0.35, mat: o.mat });
     if (o.drip !== false && !k.lite && !k.noDrip)
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 3; i++) {
         const side = Math.floor(hash(i, Math.floor(v * 991)) * 4);
         const t = (hash(i, Math.floor(v * 991), 5) - 0.5) * 0.6;
         const a = (side * Math.PI) / 2;
-        const px = Math.sin(a) * 0.475 + Math.cos(a) * t;
-        const pz = Math.cos(a) * 0.475 - Math.sin(a) * t;
+        const px = Math.sin(a) * 0.49 + Math.cos(a) * t;
+        const pz = Math.cos(a) * 0.49 - Math.sin(a) * t;
         k.ball(top, px, -0.15, pz, 0.06, 0.08 + hash(i, 9, Math.floor(v * 71)) * 0.05, 0.05, { seg: 5, mat: o.mat, noAo: true });
       }
     if (o.speck && !k.lite) specks(k, o.speck, v, 3, 0.05, o.mat);
@@ -41,8 +41,9 @@ export function capTile(body: C, top: C, o: { drip?: boolean; speck?: C; tuft?: 
 /** A plain block with a speckled top: stone, sand, regolith, paving. */
 export function stoneTile(c: C, speck?: C, o: { mat?: Mat; bevel?: number; n?: number; side?: C } = {}): TileFn {
   return (k, v) => {
-    k.box(c, 0, -0.25, 0, T, 0.5, T, { b: o.bevel ?? 0.1, mat: o.mat });
-    if (o.side) k.box(o.side, 0, -0.38, 0, T + 0.004, 0.2, T + 0.004, { b: 0.2, mat: o.mat });
+    // the top slab in the tile's colour over a darker body, so the gaps read as soft shadow
+    k.box(o.side ?? tone(c, -0.14), 0, -0.29, 0, T, 0.42, T, { b: 0.08, mat: o.mat });
+    k.box(c, 0, -0.06, 0, T + 0.01, 0.12, T + 0.01, { b: o.bevel ?? 0.35, mat: o.mat });
     if (speck && !k.lite) specks(k, speck, v, o.n ?? 4, 0.07, o.mat);
   };
 }

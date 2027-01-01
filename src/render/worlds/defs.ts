@@ -2,7 +2,7 @@
  * World styles, one per theme: tiles, island, walls, hero props, backdrop and life. See docs/worlds.md.
  */
 import * as THREE from 'three';
-import { GRID, type ThemeId } from '../../game/types.ts';
+import type { ThemeId } from '../../game/types.ts';
 import { hash, noise2, tone } from './kit.ts';
 import type { WorldCtx, WorldStyle } from './island.ts';
 import * as P from './props.ts';
@@ -11,36 +11,45 @@ import { capTile, flagTile, glassTile, plateTile, stoneTile, wallSet } from './t
 import { LAND as LAND_TOP } from './island.ts';
 import { MORE_STYLES } from './defs2.ts';
 
-const edgeness = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) / GRID;
 
 // ================================================================ 1. GREEN VALLEY (concept 02)
 const VALLEY: WorldStyle = {
   tiles: [
     capTile('#8d5b36', '#a5d466', { tuft: '#7fb548' }),
     capTile('#8d5b36', '#98ca5c'),
-    stoneTile('#efdaa2', '#e0c68a', { n: 3 }),
-    stoneTile('#b3acbf', '#9d96ab', { n: 5 }),
+    stoneTile('#efdaa2', '#e0c68a', { n: 3, side: '#c9a873' }),
+    stoneTile('#bdb5a8', '#a99f91', { n: 5, side: '#8f877c' }),
+    // grass with a few tiny daisies and a pebble: decoration only, flat enough never to hide anything
+    (k, v) => {
+      capTile('#8d5b36', '#a0d062', { tuft: '#7fb548' })(k, v);
+      for (let i = 0; i < 3; i++) k.at(-0.25 + i * 0.22, 0, (i % 2 ? 0.2 : -0.15), i, 0.55, () => P.flower(k, i === 1 ? '#f9a8d4' : '#ffffff', 1));
+      k.ball('#b3ab9f', 0.28, 0.01, 0.28, 0.07, 0.04, 0.06, { seg: 6 });
+    },
   ],
   pick: (x, z) => {
-    const n = noise2(x * 0.28 + 3, z * 0.28, 11);
-    if (n * 0.75 + edgeness(x, z) * 0.4 > 0.84) return hash(x, z) > 0.5 ? 0 : 1;
-    return noise2(x * 0.4, z * 0.4 + 7, 5) < 0.38 ? 3 : 2;
+    // grass everywhere, with two winding paths of sand, paved here and there with warm grey stone
+    const p1 = Math.abs(noise2(x * 0.2 + 3, z * 0.2, 11) - 0.5);
+    const p2 = Math.abs(noise2(x * 0.2, z * 0.2 + 9, 17) - 0.5);
+    if (Math.min(p1, p2) < 0.045) return hash(x, z, 4) < 0.3 ? 3 : 2;
+    const h = hash(x, z);
+    if (hash(x, z, 8) < 0.04) return 3;
+    return h < 0.14 ? 4 : h > 0.56 ? 0 : 1;
   },
-  scorch: { tint: '#d8a872', variants: [0, 1] },
+  scorch: { tint: '#d8a872', variants: [0, 1, 4] },
   land: capTile('#8d5b36', '#8fcb50', { tuft: '#6fae3c' }),
-  land2: stoneTile('#efdaa2', '#e0c68a', { n: 3 }),
+  land2: stoneTile('#efdaa2', '#e0c68a', { n: 3, side: '#c9a873' }),
   boulder: (k, v) => {
-    k.box(tone('#aaa3b8', (v - 0.5) * 0.06), 0, 0.2, 0, 0.86, 0.42, 0.86, { b: 0.22 });
+    k.box(tone('#b3ab9f', (v - 0.5) * 0.06), 0, 0.2, 0, 0.86, 0.42, 0.86, { b: 0.22 });
     if (v > 0.4) k.box('#86c24d', 0.12, 0.43, -0.1, 0.42, 0.06, 0.4, { b: 0.4 });
   },
   raised: 0.16,
-  cliff: ['#8d5b36', '#7d6f86'],
+  cliff: ['#8d5b36', '#8a7f78'],
   under: 'rock',
   reach: 4.2,
   wobble: 1.4,
   lake: { deep: '#2f8fd0', shallow: '#6fd3f2', fall: '#a5e6ff', bed: '#b9a27a', river: true, pool: true },
   vines: true,
-  wall: wallSet({ body: '#aaa3b8', cap: '#86c24d', post: '#9d96ab', look: 'stone', drip: true }),
+  wall: wallSet({ body: '#b3ab9f', cap: '#86c24d', post: '#a0988c', look: 'stone', drip: true }),
   life: [
     { kind: 'bird', count: 7, colors: ['#ffffff', '#f1f5f9'], r: [10, 18], y: [4, 8] },
     { kind: 'butterfly', count: 8, colors: ['#fde047', '#f9a8d4', '#ffffff', '#93c5fd'], r: [9.5, 13], y: [-0.2, 1.2] },
@@ -126,12 +135,26 @@ const REEF: WorldStyle = {
   },
   land2: stoneTile('#f0dca6', '#e0c68a', { n: 4 }),
   boulder: (k, v) => {
-    k.box(tone('#929eaa', (v - 0.5) * 0.08), 0, 0.22, 0, 0.9, 0.44, 0.9, { b: 0.35 });
-    if (v > 0.35) k.box(tone('#8693a0', 0.03), 0.05, 0.6, 0.02, 0.66, 0.34, 0.7, { b: 0.38 });
-    k.ball('#a3afba', 0.35, 0.05, 0.35, 0.14, 0.1, 0.12, { seg: 7 });
-    if (v > 0.6) k.ball('#6a9a4a', -0.2, 0.45, -0.2, 0.15, 0.05, 0.15, { seg: 7 });
+    // big rounded stone blocks, stacked, crowned with coral (concept 06)
+    k.box(tone('#929eaa', (v - 0.5) * 0.08), 0, 0.27, 0, 0.98, 0.54, 0.98, { b: 0.42 });
+    const tall = v > 0.45;
+    if (tall) k.box(tone('#8693a0', 0.03), 0.04, 0.74, 0.02, 0.78, 0.42, 0.8, { b: 0.45 });
+    k.ball('#a3afba', 0.38, 0.06, 0.4, 0.15, 0.11, 0.13, { seg: 7 });
+    k.ball('#7d8b96', -0.4, 0.05, 0.35, 0.12, 0.09, 0.11, { seg: 7 });
+    const top = tall ? 0.95 : 0.54;
+    const pick = Math.floor(v * 97) % 6;
+    const col = ['#fb7a4a', '#b455d9', '#a55fd6', '#f472b6', '#fb923c', '#4f9a3c'][pick] as string;
+    k.at((v - 0.5) * 0.3, top, 0.05, v * 20, 0.75, () => {
+      if (pick === 0 || pick === 4) P.branchCoral(k, col, 1);
+      else if (pick === 1) P.fanCoral(k, col, 1);
+      else if (pick === 2) P.tubeSponge(k, col, 1);
+      else if (pick === 3) P.anemone(k, col, 1.1);
+      else P.kelp(k, col, 1.4);
+    });
+    if (v > 0.8) k.ball('#6a9a4a', -0.25, top, -0.25, 0.16, 0.05, 0.16, { seg: 7 });
   },
-  raised: 0.45,
+  raised: 0.75,
+  rays: { color: '#c9f6ff', count: 7, strength: 0.14 },
   cliff: ['#7f8c96', '#5d6b78'],
   under: 'rock',
   reach: 3.6,
@@ -159,11 +182,11 @@ const REEF: WorldStyle = {
         k.box('#95a2ad', 0, 1.5, 0, 2.2, 0.5, 0.75, { b: 0.4 });
         P.kelp(k, '#4f9a3c', 1.2);
       });
-    scatter(c, 7, 1, 5, (i) => P.branchCoral(k, ['#fb7a4a', '#f472b6', '#fb923c'][i % 3] as string, 1.1, bl(i)), { scale: [0.8, 1.3] });
-    scatter(c, 4, 2, 5, (i) => P.fanCoral(k, '#b455d9', 1.2, bl(20 + i)));
-    scatter(c, 6, 1, 5, (i) => P.tubeSponge(k, '#a55fd6', 1, bl(40 + i)), { scale: [0.8, 1.2] });
-    scatter(c, 5, 1, 5, (i) => P.anemone(k, ['#f472b6', '#fb923c', '#fde047'][i % 3] as string, 1.2, bl(60 + i)));
-    scatter(c, 9, 3, 6, (i) => P.kelp(k, tone('#3f8f3a', (i % 3) * 0.04), 1.6 + (i % 3) * 0.5));
+    scatter(c, 14, 1, 5, (i) => P.branchCoral(k, ['#fb7a4a', '#f472b6', '#fb923c'][i % 3] as string, 1.1, bl(i)), { scale: [0.8, 1.3] });
+    scatter(c, 8, 1, 5, (i) => P.fanCoral(k, '#b455d9', 1.2, bl(20 + i)));
+    scatter(c, 10, 1, 5, (i) => P.tubeSponge(k, '#a55fd6', 1, bl(40 + i)), { scale: [0.8, 1.2] });
+    scatter(c, 9, 1, 5, (i) => P.anemone(k, ['#f472b6', '#fb923c', '#fde047'][i % 3] as string, 1.2, bl(60 + i)));
+    scatter(c, 16, 2, 6, (i) => P.kelp(k, tone('#3f8f3a', (i % 3) * 0.04), 1.6 + (i % 3) * 0.5));
     scatter(c, 4, 1, 3, (i) => P.starfish(k, i % 2 ? '#f97316' : '#fb7185', 1.2));
     sprinkle(c, 10, (i) => P.shell(k, ['#fde4cf', '#fbcfe8', '#fef3c7'][i % 3] as string));
     sprinkle(c, 20, () => P.pebbles(k, '#a3afba'));
@@ -175,11 +198,18 @@ const REEF: WorldStyle = {
     const f = c.far;
     // sea floor far below, sunken pillars rising out of the blue
     f.cyl('#1d6f8f', 0, -16, 0, 90, 90, 0.5, { seg: 24 });
-    ring(c, 16, 30, 60, (i, x, z) => {
-      const h = 8 + hash(i, 2) * 10;
-      f.at(x, -16, z, hash(i, 3) * 6, 1.4 + hash(i, 4), () => {
-        for (let j = 0; j < 4; j++) f.box(tone('#2f6f88', j * 0.02), 0, (j + 0.5) * (h / 4), 0, 2.2 - j * 0.15, h / 4 - 0.1, 2.2 - j * 0.15, { b: 0.3 });
-        if (i % 3 === 0) P.kelp(f, '#2f6f4a', 3);
+    // rounded rock stacks and kelp forests fading into the blue
+    ring(c, 14, 34, 62, (i, x, z) => {
+      const n = 3 + Math.floor(hash(i, 2) * 3);
+      f.at(x, -16, z, hash(i, 3) * 6, 1.3 + hash(i, 4) * 0.8, () => {
+        let y = 0;
+        for (let j = 0; j < n; j++) {
+          const w = 2.6 - j * 0.3 + hash(i, j) * 0.5;
+          const h = 1.6 + hash(j, i) * 0.8;
+          f.box(tone('#3d7f96', (hash(i, j, 3) - 0.5) * 0.06), (hash(i, j, 4) - 0.5) * 0.5, y + h / 2, 0, w, h, w * 0.9, { b: 0.45 });
+          y += h - 0.15;
+        }
+        for (let j = 0; j < 3; j++) f.at(-1.6 + j * 1.5, 0, 1.2, 0, 1.8, () => P.kelp(f, '#2f6f4a', 3));
       });
     });
     ring(c, 14, 14, 30, (i, x, z) => f.at(x, -15.8, z, hash(i, 5) * 6, 2 + hash(i, 6) * 2, () => (i % 2 ? P.branchCoral(f, '#3f8fb0', 1.5) : P.fanCoral(f, '#4a7fb5', 1.6))), 0.2);

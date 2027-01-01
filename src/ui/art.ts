@@ -12,10 +12,10 @@ const have = new Set<string>(files as string[]);
 const url = (name: string) => (have.has(name) ? BASE + name + '.webp' : undefined);
 
 const ICONS: IconName[] = [
-  'coin', 'star', 'star-empty', 'heart', 'heart-empty', 'egg', 'gem', 'key', 'lock', 'gift', 'trophy', 'crown', 'skull', 'medal', 'chest', 'bolt', 'shield', 'magnet', 'snail', 'flame', 'clock', 'bag',
+  'coin', 'star', 'star-empty', 'heart', 'heart-empty', 'egg', 'gem', 'key', 'lock', 'gift', 'trophy', 'crown', 'skull', 'medal', 'chest', 'bolt', 'shield', 'magnet', 'snail', 'flame', 'clock', 'bag', 'shard', 'calendar', 'wing',
 ];
 // some icons come from a file named after what it is rather than the icon
-const FILE_FOR: Partial<Record<IconName, string>> = { bolt: 'power-speed', shield: 'power-shield', magnet: 'power-magnet', snail: 'power-slow', flame: 'power-rage', chest: 'chest-daily', bag: 'icon-shop' };
+const FILE_FOR: Partial<Record<IconName, string>> = { bolt: 'power-speed', shield: 'power-shield', magnet: 'power-magnet', snail: 'power-slow', flame: 'power-rage', chest: 'chest-daily', bag: 'icon-shop', shard: 'icon-egg-shard' };
 
 export const ART = {
   icons: Object.fromEntries(ICONS.map((n) => [n, url(FILE_FOR[n] ?? 'icon-' + n)]).filter(([, u]) => u)) as Partial<Record<IconName, string>>,
