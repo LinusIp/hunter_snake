@@ -10,7 +10,7 @@ mkdirSync(out, { recursive: true });
 
 // a player partway through: world 1 done, two levels into world 2, some cosmetics
 const levels = {};
-for (let i = 1; i <= 12; i++) levels[i] = { stars: i === 12 ? 1 : 1 + ((i * 7) % 3), best: 800 + i * 120 };
+for (let i = 1; i <= 12; i++) levels[i] = { stars: i <= 10 ? 3 : i === 12 ? 1 : 2, best: 800 + i * 120, bestTimeMs: 60000, clears: 1, feat: i <= 10 || i === 11 };
 const progress = {
   v: 2, coins: 2450, owned: ['classic', 'emerald', 'moss'], equipped: { skin: 'classic', hat: null, trail: null }, levels,
   stats: { castles: 140, hunted: 12, foes: 3, gems: 20, bossesBeaten: [10], bestCombo: 4, flawlessBoss: false, runs: 20, wins: 12, coinsEarned: 2000, bestScore: 3200 },
@@ -74,7 +74,7 @@ async function run(kind) {
   await shot('07-pause');
   await page.evaluate(() => {
     const s = window.__hs.session;
-    s.onEnd({ levelId: s.level.id, won: true, score: 2480, timeMs: 61200, stars: 3, castles: 8, hunted: 0, foes: 0, gems: 0, hitsTaken: 0, maxCombo: 3, steps: 300 }, '');
+    s.onEnd({ levelId: s.level.id, won: true, score: 2480, timeMs: 61200, stars: 3, castles: 8, hunted: 0, foes: 0, gems: 0, hitsTaken: 0, maxCombo: 4, steps: 300 }, '');
   });
   await page.waitForTimeout(2600);
   await shot('08-result-win');

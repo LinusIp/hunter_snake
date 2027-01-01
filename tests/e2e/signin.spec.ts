@@ -61,8 +61,12 @@ test('a guest who taps Buy signs in with Google, keeps their progress and buys a
   const buy = page.getByRole('button', { name: /Buy for/ });
   await expect(buy).toBeVisible();
   await buy.click();
-  await expect(page.getByText('Equipped', { exact: true }).first()).toBeVisible();
-  const row = await env.DB.prepare('SELECT guest, progress FROM players WHERE uid = ?').bind('guest42').first<{ guest: number; progress: string }>();
+  // wait for Moss itself to be equipped (another card already says "Equipped")
+  await expect(page.getByRole('button', { name: /^Moss, .*equipped/ })).toBeVisible();
+  // equipping is sent in the background after the purchase; wait until the server has it
+  const read = () => env.DB.prepare('SELECT guest, progress FROM players WHERE uid = ?').bind('guest42').first<{ guest: number; progress: string }>();
+  await expect.poll(async () => JSON.parse((await read())?.progress ?? '{}').equipped?.skin, { timeout: 15_000 }).toBe('moss');
+  const row = await read();
   expect(row?.guest).toBe(0);
   const saved = JSON.parse(row!.progress);
   expect(saved.owned).toContain('moss');

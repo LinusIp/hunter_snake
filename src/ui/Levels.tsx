@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LEVELS, WORLDS, levelsOfWorld } from '../game/levels.ts';
 import { objectiveText } from '../game/engine.ts';
 import { THEMES } from '../game/themes.ts';
-import { isUnlocked, totalStars } from '../shared/progress.ts';
+import { FEAT_COINS, isUnlocked, totalStars, worldBadge } from '../shared/progress.ts';
+import { featOf } from '../game/feats.ts';
 import { useApp } from '../state/store.ts';
 import { play } from '../audio/sfx.ts';
 import type { LevelDef } from '../game/types.ts';
@@ -11,7 +12,7 @@ import { GRID, type Tile } from '../game/types.ts';
 import { inkOn, Screen, StarIcon, Stars, WorldEmblem } from './common.tsx';
 import { GameIcon, POWER_ICON, POWER_NAME } from './icons.tsx';
 import { ITEM_BY_ID, type SkinItem } from '../shared/catalog.ts';
-import { Check, CloudFog, Crosshair, Ghost, Info, Lock, Play, Shield, Shrink, Sparkles, Swords, Target, Timer, Users, Zap } from 'lucide-react';
+import { Check, CloudFog, Star, Crosshair, Ghost, Info, Lock, Play, Shield, Shrink, Sparkles, Swords, Target, Timer, Users, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { LevelEggs } from '../story/ui/Hud.tsx';
 
@@ -100,7 +101,7 @@ function WorldMap({ world, picked, onPick }: { world: number; picked: number | n
                     play('click');
                     onPick(l);
                   }}
-                  aria-label={`Level ${world}-${l.index}: ${l.name}${open ? `, ${stars} stars` : ', locked'}`}
+                  aria-label={`Level ${world}-${l.index}: ${l.name}${open ? `, ${stars} stars${progress.levels[String(l.id)]?.feat ? ', hidden challenge done' : ''}` : ', locked'}`}
                   aria-pressed={picked === l.id}
                   className={`lift num relative grid place-items-center rounded-[18px] text-2xl disabled:cursor-not-allowed`}
                   style={{
@@ -114,6 +115,7 @@ function WorldMap({ world, picked, onPick }: { world: number; picked: number | n
                       {[0, 1].map((k) => <span key={k} className="grid h-4 w-4 place-items-center rounded-full bg-white"><span className="h-2 w-2 rounded-full bg-[#140c06]" /></span>)}
                     </span>
                   )}
+                  {progress.levels[String(l.id)]?.feat && <span className="absolute -top-2 -right-2" aria-hidden><GameIcon name="target" size={narrow ? 20 : 24} /></span>}
                   <span className={head ? 'mt-5' : ''}>{!open ? <Lock size={22} strokeWidth={2.75} /> : l.boss_level && !head ? <GameIcon name="crown" size={Math.round(big * 0.56)} /> : l.index}</span>
                 </button>
               </div>
@@ -159,6 +161,26 @@ function MiniMap({ level, skin }: { level: LevelDef; skin: SkinItem }) {
   );
 }
 
+/** The level's hidden challenge: secret until the first clear, then shown, with a tick once done. */
+function HiddenChallenge({ level }: { level: LevelDef }) {
+  const { progress } = useApp();
+  const rec = progress.levels[String(level.id)];
+  const feat = featOf(level.id);
+  if (!feat) return null;
+  const known = (rec?.stars ?? 0) > 0;
+  const done = !!rec?.feat;
+  return (
+    <div className={`mt-3 flex items-center gap-2.5 rounded-2xl px-3 py-2 ${done ? 'bg-[#e6f4d7] shadow-[inset_0_0_0_2px_#9be27f]' : 'well'}`}>
+      <GameIcon name="target" size={28} className={known ? '' : 'opacity-50 grayscale'} />
+      <div className="min-w-0 grow">
+        <p className="text-xs font-bold text-ink-3">Hidden challenge{known && !done ? ` · ${FEAT_COINS} coins` : ''}</p>
+        <p className="display text-[15px] leading-tight">{known ? feat.text : 'Clear the level to reveal it'}</p>
+      </div>
+      {done && <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-leaf text-[#0f2e0c]" aria-label="Done"><Check size={16} strokeWidth={3.5} /></span>}
+    </div>
+  );
+}
+
 /** The pre-level card: what to do, what's in the way, what each star needs. */
 export function PreLevel({ level, onPlay }: { level: LevelDef; onPlay: (id: number) => void }) {
   const { progress } = useApp();
@@ -184,6 +206,7 @@ export function PreLevel({ level, onPlay }: { level: LevelDef; onPlay: (id: numb
             </li>
           ))}
         </ol>
+        <HiddenChallenge level={level} />
         <div className="mx-auto mt-4 hidden w-full max-w-[200px] sm:block [@media(max-height:760px)]:!hidden"><MiniMap level={level} skin={(ITEM_BY_ID.get(progress.equipped.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem} /></div>
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="In this level">
           {mechanicBadges(level).filter(([, t]) => t !== 'Power-ups').map(([Icon, label]) => (
@@ -236,6 +259,7 @@ export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (i
         {WORLDS.map((x) => {
           const open = isUnlocked(progress, (x.id - 1) * 10 + 1);
                     const on = world === x.id;
+          const badge = worldBadge(progress, x.id);
           return (
             <button
               key={x.id}
@@ -244,12 +268,13 @@ export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (i
                 setWorld(x.id);
               }}
               className={`lift relative grid min-h-14 min-w-14 shrink-0 place-items-center rounded-2xl pb-1 ${on ? 'bg-card shadow-[0_0_0_3px_#3b2415,0_4px_0_3px_#3b2415]' : ''}`}
-              aria-label={`World ${x.id}: ${x.name}${open ? '' : ', locked'}`}
+              aria-label={`World ${x.id}: ${x.name}${open ? '' : ', locked'}${badge ? `, ${badge} badge` : ''}`}
               aria-pressed={on}
               title={x.name}
             >
               <WorldEmblem world={x.id} size={44} locked={!open} />
               <span className="num absolute -bottom-1 rounded-full bg-[#2b190d] px-1.5 text-xs leading-[18px] text-paper">{x.id}</span>
+              {badge && <span className="absolute -top-1 -right-1"><BadgeMedal badge={badge} /></span>}
             </button>
           );
         })}
@@ -265,7 +290,7 @@ export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (i
               <h3 className="truncate text-[24px] leading-tight sm:text-[34px]">{w.name}</h3>
               <p className="truncate text-[15px] font-bold sm:text-base">{w.mechanic}</p>
             </div>
-            <span className="chip num flex h-9 shrink-0 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-base"><StarIcon size={22} />{worldStars}/30</span>
+            <span className="flex shrink-0 items-center gap-2">{worldBadge(progress, world) && <span title={`${worldBadge(progress, world)} badge`}><BadgeMedal badge={worldBadge(progress, world)!} size={30} /></span>}<span className="chip num flex h-9 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-base"><StarIcon size={22} />{worldStars}/30</span></span>
           </div>
           <WorldMap world={world} picked={shown?.id ?? null} onPick={(l) => { setPicked(l); if (narrow) setSheet(true); }} />
         </div>
@@ -298,5 +323,16 @@ export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (i
         </div>
       )}
     </Screen>
+  );
+}
+
+const BADGE_PAINT = { bronze: ['#f7c08f', '#e39a5c', '#9a5624'], silver: ['#f3f6f7', '#c9d2d6', '#7b8a91'], gold: ['#fff3c4', '#ffc43d', '#b86e08'] } as const;
+/** A world's mastery medal: bronze (all cleared), silver (all stars), gold (all hidden challenges too). */
+export function BadgeMedal({ badge, size = 20 }: { badge: 'bronze' | 'silver' | 'gold'; size?: number }) {
+  const [top, base, edge] = BADGE_PAINT[badge];
+  return (
+    <span aria-hidden className="grid place-items-center rounded-full" style={{ width: size, height: size, background: `radial-gradient(circle at 35% 30%, ${top}, ${base} 60%)`, boxShadow: `0 0 0 2px ${edge}, 0 2px 0 2px rgba(43,25,13,0.35)` }}>
+      <Star size={size * 0.55} strokeWidth={0} fill={edge} />
+    </span>
   );
 }

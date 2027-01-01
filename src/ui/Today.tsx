@@ -235,7 +235,7 @@ export function TodayPanel({ onClose, onChallenge, onDailyBoard }: { onClose: ()
 
 // ------------------------------------------------------------------ next up
 
-const GOAL_ICON: Record<GoalKind, IconName> = { level: 'star', star: 'star', evolution: 'flame', skin: 'bag', quest: 'calendar', hatch: 'egg', challenge: 'trophy', feat: 'star' };
+const GOAL_ICON: Record<GoalKind, IconName> = { level: 'star', star: 'star', evolution: 'flame', skin: 'bag', quest: 'calendar', hatch: 'egg', challenge: 'trophy', feat: 'target' };
 
 export function useGoals(max = 3): Goal[] {
   const { progress } = useApp();

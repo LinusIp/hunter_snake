@@ -283,7 +283,7 @@ export function App() {
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex flex-col items-center gap-2 px-3" aria-live="polite">
+      <div className="pointer-events-none absolute inset-x-0 top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] z-40 flex flex-col items-center gap-2 px-3" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="chip float-in flex min-h-12 items-center gap-2 rounded-full px-5 font-bold">
             {t.tone === 'bad' ? <AlertTriangle size={20} strokeWidth={2.25} className="shrink-0 text-brick" /> : t.tone === 'good' ? <CheckCircle2 size={20} strokeWidth={2.25} className="shrink-0 text-leaf-deep" /> : <Info size={20} strokeWidth={2.25} className="shrink-0" />}

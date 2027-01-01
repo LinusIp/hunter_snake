@@ -3,6 +3,8 @@ import type { Session } from '../state/session.ts';
 import { DIRS } from '../game/board.ts';
 import { MAX_HEALTH, POWER_MS, objectiveProgress, objectiveText, powerActive } from '../game/engine.ts';
 import { findLevel, isChallenge } from '../game/challenge.ts';
+import { featOf } from '../game/feats.ts';
+import { FEAT_COINS } from '../shared/progress.ts';
 import type { Dir } from '../game/types.ts';
 import { play } from '../audio/sfx.ts';
 import { updateSettings, useApp, type FinishOutcome } from '../state/store.ts';
@@ -321,6 +323,19 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
             {unlocked.length > 0 && <span className="pop display flex min-h-12 items-center gap-2 rounded-full bg-[#d5edbb] px-4 text-base text-leaf-deep" style={{ animationDelay: '1.1s' }}><GameIcon name="gift" size={28} />Unlocked {unlocked.join(', ')}</span>}
           </div>
         ) : null}
+        {outcome?.feat && (() => {
+          const f = featOf(result.levelId);
+          return (
+            <div className="pop mt-3 flex items-center gap-2.5 rounded-[18px] bg-[#e6f4d7] px-3 py-2 shadow-[inset_0_0_0_2px_#9be27f]" style={{ animationDelay: '1.05s' }}>
+              <span className="relative"><GameIcon name="target" size={34} /><Burst n={8} dist={44} delay={1.05} colors={['#e44d33', '#fff6e1', '#62c24a']} /></span>
+              <span className="min-w-0 grow">
+                <span className="block text-xs font-bold text-leaf-deep">Hidden challenge done</span>
+                <span className="display block truncate text-[15px] leading-tight">{f?.text ?? 'A secret, found'}</span>
+              </span>
+              <span className="num flex shrink-0 items-center gap-1 text-base">+<GameIcon name="coin" size={22} />{FEAT_COINS}</span>
+            </div>
+          );
+        })()}
         {outcome && (outcome.habits.quests.length > 0 || outcome.habits.fullDay) && (
           <div className="mt-3 rounded-[20px] bg-[#fff0c2] p-2.5 shadow-[inset_0_0_0_2px_#ffd867]" aria-label="Quests finished">
             <ul className="grid grid-cols-1 gap-1.5">
