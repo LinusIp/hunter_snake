@@ -280,6 +280,20 @@ export const ENDING: Cutscene = {
 /** Saffra, when a world's three rescued eggs go in the nest to warm. */
 export const NEST_LINE: Line = { who: 'saffra', text: 'Snug in the nest. Keep them warm, little one: play a little, rest a little, and they\'ll hatch.' };
 
+// ------------------------------------------------------------------ weekly events
+
+export type EventId = 'frost' | 'bloom' | 'sugar' | 'tide' | 'lantern' | 'brass';
+
+/** One line per weekly event (src/shared/events.ts), shown on the event card. */
+export const EVENT_LINES: Record<EventId, Line> = {
+  frost: { who: 'saffra', text: 'Frost Week! The ice is extra slippy. Slide smart, little one, and mind your tail.' },
+  bloom: { who: 'pith', text: 'Bloom Week! Fascinating. The vines are growing faster than I can write them down!' },
+  sugar: { who: 'gateau', text: 'Sugar Week! Ze treats are everywhere. Eat ze camps, not my cakes, oui?' },
+  tide: { who: 'bess', text: 'Tide Week! The whirlpools spin wild, matey. Hold on to yer scales!' },
+  lantern: { who: 'fogwick', text: 'Lantern Week! Ooooo! The ghosts are out. Definitely real ones. Probably.' },
+  brass: { who: 'gertrude', text: 'Brass Week, dearie. Every gear is wound tight. Don\'t be late!' },
+};
+
 /** Shown after the ending when the clutch isn't complete. */
 export const MISSING_EGGS_LINE: Line = { who: 'saffra', text: 'Some eggs are still out there. The golden ones hide where the best hunters win.' };
 
