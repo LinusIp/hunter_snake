@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { Session } from '../state/session.ts';
 import { DIRS } from '../game/board.ts';
 import { MAX_HEALTH, POWER_MS, objectiveProgress, objectiveText, powerActive } from '../game/engine.ts';
-import { LEVELS } from '../game/levels.ts';
+import { findLevel, isChallenge } from '../game/challenge.ts';
 import type { Dir } from '../game/types.ts';
 import { play } from '../audio/sfx.ts';
 import { updateSettings, useApp, type FinishOutcome } from '../state/store.ts';
@@ -128,7 +128,7 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
           <WorldEmblem world={level.world} size={36} />
           <div className="min-w-0">
             <p className="display max-w-[30vw] truncate text-base leading-tight sm:max-w-[36vw] sm:text-lg">{level.name}</p>
-            <p className="num text-sm leading-tight text-ink-3">{level.world}-{level.index}</p>
+            <p className="num text-sm leading-tight text-ink-3">{isChallenge(level.id) ? 'Daily' : `${level.world}-${level.index}`}</p>
           </div>
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
@@ -247,7 +247,8 @@ export function PauseMenu({ onResume, onRestart, onQuit }: { onResume: () => voi
 export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels }: {
   result: LevelResult; cause: string; outcome: FinishOutcome | null; onNext: (() => void) | null; onRetry: () => void; onLevels: () => void;
 }) {
-  const level = LEVELS[result.levelId - 1];
+  const level = findLevel(result.levelId);
+  const challenge = isChallenge(result.levelId);
   const [shown, setShown] = useState(0);
   useEffect(() => {
     if (!result.won) return;
@@ -302,7 +303,7 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
         <div className="absolute inset-x-0 top-5 flex justify-center">
           <h2 className={`ribbon ${won ? 'ribbon-green' : ''} text-[28px]`}>{won ? (level.boss_level ? 'Boss defeated!' : 'Level clear!') : 'Not this time'}</h2>
         </div>
-        <p className="mt-6 text-center text-lg font-bold text-ink-2">{won ? `${level.world}-${level.index} ${level.name}` : cause}</p>
+        <p className="mt-6 text-center text-lg font-bold text-ink-2">{won ? (challenge ? `Daily challenge: ${level.name}` : `${level.world}-${level.index} ${level.name}`) : cause}</p>
         <div className="well relative mt-4 rounded-[20px] px-4 py-3 text-center">
           <p className="text-sm font-bold text-ink-3">Score</p>
           <p className="num text-[44px] leading-none"><CountUp to={result.score} delay={won ? 300 : 0} /></p>
@@ -320,6 +321,16 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
             {unlocked.length > 0 && <span className="pop display flex min-h-12 items-center gap-2 rounded-full bg-[#d5edbb] px-4 text-base text-leaf-deep" style={{ animationDelay: '1.1s' }}><GameIcon name="gift" size={28} />Unlocked {unlocked.join(', ')}</span>}
           </div>
         ) : null}
+        {outcome && outcome.habits.quests.length > 0 && (
+          <ul className="mt-3 grid gap-2" aria-label="Quests finished">
+            {outcome.habits.quests.map((q) => (
+              <li key={q.id} className="flex items-center justify-between gap-3 rounded-2xl bg-[#d5edbb] px-4 py-2 font-bold text-leaf-deep">
+                <span>{q.text}</span>
+                <span className="num flex shrink-0 items-center gap-1"><GameIcon name="coin" size={22} />+{q.coins}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {outcome?.rejected && <p className="mt-3 text-center text-[15px] font-bold text-brick">Not saved online: {outcome.rejected}</p>}
         <div className="mt-5 grid gap-3">
           {won && onNext && (

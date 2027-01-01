@@ -6,9 +6,12 @@ import { verifyIdToken, type Account } from './auth.ts';
 import { LEVELS, levelById } from '../game/levels.ts';
 import { ITEM_BY_ID, type ItemKind } from '../shared/catalog.ts';
 import {
-  ACHIEVEMENTS, applyResult, buyBundle, buyItem, checkAchievements, claimDaily, equip, isUnlocked, markSeen, newProgress, sanitize, totalStars,
+  ACHIEVEMENTS, applyChallenge, applyResult, buyBundle, buyItem, checkAchievements, claimDaily, equip, isUnlocked, markSeen, newProgress, sanitize, totalStars,
   type Achievement, type Progress,
 } from '../shared/progress.ts';
+import { challengeDay, challengeIdFor, challengeLevel, isChallenge } from '../game/challenge.ts';
+import { CHALLENGE_AFTER, migratedHabit, rerollQuest, rollDay, setTimeZone } from '../shared/habits.ts';
+import { dayKey } from '../shared/catalog.ts';
 import { checkName, checkRun, defaultName, readRun, serverStars } from '../shared/validate.ts';
 
 export interface D1Like {
@@ -42,6 +45,8 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS level_scores_rank ON level_scores(level, score DESC)`,
   `CREATE TABLE IF NOT EXISTS weekly (week TEXT NOT NULL, uid TEXT NOT NULL, score INTEGER NOT NULL, PRIMARY KEY (week, uid))`,
   `CREATE INDEX IF NOT EXISTS weekly_rank ON weekly(week, score DESC)`,
+  `CREATE TABLE IF NOT EXISTS daily_scores (day TEXT NOT NULL, uid TEXT NOT NULL, score INTEGER NOT NULL, time_ms INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (day, uid))`,
+  `CREATE INDEX IF NOT EXISTS daily_scores_rank ON daily_scores(day, score DESC)`,
   `CREATE TABLE IF NOT EXISTS rejected_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, level INTEGER NOT NULL, score INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)`,
 ];
 
@@ -132,6 +137,7 @@ export function capMigrated(input: unknown): Progress {
     p.owned.push(i.id);
   }
   p.daily = local.daily;
+  p.habit = migratedHabit(local.habit);
   p.story = local.story;
   // achievements are re-earned from the capped progress (no coins for re-earning)
   const coins = p.coins;
@@ -179,9 +185,13 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
   }
 
   const { row, progress } = await loadPlayer(db, a, now);
+  // the browser says which time zone it's in, so quests and the streak roll over at the player's own midnight
+  const tz = req.headers.get('x-tz');
+  if (tz !== null && /^-?\d{1,3}$/.test(tz)) setTimeZone(progress, Number(tz));
 
   switch (`${req.method} ${path}`) {
     case 'GET me':
+      if (rollDay(progress, now)) await savePlayer(db, a.uid, progress, now);
       return json({ profile: profile(row, a, row.migrated === 1), progress });
 
     case 'POST migrate': {
@@ -189,6 +199,7 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       // only a fresh cloud save takes the browser's progress
       const fresh = progress.stats.runs === 0 && progress.owned.length <= newProgress().owned.length;
       const next = fresh ? capMigrated(body.progress) : progress;
+      if (fresh) rollDay(next, now);
       await savePlayer(db, a.uid, next, now, { migrated: 1 });
       return json({ profile: profile(row, a, true), progress: next });
     }
@@ -196,10 +207,17 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
     case 'POST result': {
       const run = readRun(body);
       if (!run) return fail('Bad result');
-      const level = levelById(run.levelId);
+      const challenge = isChallenge(run.levelId);
+      const level = challenge ? challengeLevel(run.levelId) : levelById(run.levelId);
       if (!level) return fail('Unknown level');
-      if (!isUnlocked(progress, level.id)) return fail('That level is still locked', 403);
-      const day = new Date(now).toISOString().slice(0, 10);
+      const day = dayKey(now);
+      if (challenge) {
+        if (!((progress.levels[String(CHALLENGE_AFTER)]?.stars ?? 0) > 0)) return fail('The daily challenge is still locked', 403);
+        // today's, or the one that was on when this run started
+        const started = dayKey(now - run.timeMs - 60_000);
+        if (![day, started].includes(challengeDay(run.levelId))) return fail("That challenge is over. Today's is waiting!", 409);
+        if (run.abilities) return fail('Powers are off in the daily challenge.', 422);
+      } else if (!isUnlocked(progress, level.id)) return fail('That level is still locked', 403);
       const dayResults = row.day === day ? row.day_results : 0;
       if (dayResults >= MAX_RESULTS_PER_DAY) return fail('Too many results today. Take a break!', 429);
       // runs take real time: results can't arrive faster than the levels were played
@@ -214,14 +232,18 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
         return fail(`This result was not accepted (${why}).`, 422);
       }
       run.stars = serverStars(level, run);
-      const out = applyResult(progress, run, !!level.boss_level);
+      const out = challenge ? applyChallenge(progress, run, challengeDay(run.levelId), now) : applyResult(progress, run, !!level.boss_level, now);
       const stmts = [
         db.prepare(`UPDATE players SET progress = ?, stars = ?, score = ?, updated = ?, last_result_at = ?, day = ?, day_results = ? WHERE uid = ?`)
           .bind(JSON.stringify(progress), totalStars(progress), totalScore(progress), now, now, day, dayResults + 1, a.uid),
       ];
       if (run.won) {
         stmts.push(
-          db.prepare(`INSERT INTO level_scores (level, uid, score, time_ms, at) VALUES (?, ?, ?, ?, ?)
+          challenge
+            ? db.prepare(`INSERT INTO daily_scores (day, uid, score, time_ms, at) VALUES (?, ?, ?, ?, ?)
+              ON CONFLICT(day, uid) DO UPDATE SET score = excluded.score, time_ms = excluded.time_ms, at = excluded.at WHERE excluded.score > daily_scores.score`)
+              .bind(challengeDay(run.levelId), a.uid, run.score, run.timeMs, now)
+            : db.prepare(`INSERT INTO level_scores (level, uid, score, time_ms, at) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(level, uid) DO UPDATE SET score = excluded.score, time_ms = excluded.time_ms, at = excluded.at WHERE excluded.score > level_scores.score`)
             .bind(level.id, a.uid, run.score, run.timeMs, now),
           db.prepare(`INSERT INTO weekly (week, uid, score) VALUES (?, ?, ?) ON CONFLICT(week, uid) DO UPDATE SET score = weekly.score + excluded.score`)
@@ -229,7 +251,7 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
         );
       }
       await db.batch(stmts);
-      return json({ progress, achievements: ach(out.achievements), outcome: { coins: out.coins, stars: run.stars } });
+      return json({ progress, achievements: ach(out.achievements), outcome: { coins: out.coins, stars: run.stars }, habits: out.habits });
     }
 
     case 'POST buy': {
@@ -255,6 +277,13 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       if (!r.ok) return fail('Already claimed today. Come back tomorrow!', 409);
       await savePlayer(db, a.uid, progress, now);
       return json({ progress, achievements: ach(r.achievements) });
+    }
+
+    case 'POST reroll': {
+      // one free swap a day
+      if (!rerollQuest(progress, Number(body.index), now)) return fail("You've already swapped a quest today.", 409);
+      await savePlayer(db, a.uid, progress, now);
+      return json({ progress });
     }
 
     case 'POST story': {
@@ -321,6 +350,18 @@ async function leaderboard(db: D1Like, url: URL, req: Request, env: Env, deps: D
       const mine = await db.prepare('SELECT s.score AS value, p.name AS name FROM level_scores s JOIN players p ON p.uid = s.uid WHERE s.level = ? AND s.uid = ?').bind(level, uid).first<{ value: number; name: string }>();
       if (mine) {
         const ahead = await db.prepare('SELECT COUNT(*) AS n FROM level_scores WHERE level = ? AND score > ?').bind(level, mine.value).first<{ n: number }>();
+        me = { rank: (ahead?.n ?? 0) + 1, name: mine.name, value: mine.value, me: true };
+      }
+    }
+  } else if (board === 'daily') {
+    const day = url.searchParams.get('day') ?? dayKey(now);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !challengeLevel(challengeIdFor(day)) || day > dayKey(now)) return fail('Unknown day');
+    rows = (await db.prepare('SELECT s.uid AS uid, p.name AS name, s.score AS value FROM daily_scores s JOIN players p ON p.uid = s.uid WHERE s.day = ? ORDER BY s.score DESC, s.time_ms ASC LIMIT 50').bind(day).all<E>()).results;
+    players = (await db.prepare('SELECT COUNT(*) AS n FROM daily_scores WHERE day = ?').bind(day).first<{ n: number }>())?.n ?? 0;
+    if (uid && !rows.some((r) => r.uid === uid)) {
+      const mine = await db.prepare('SELECT s.score AS value, p.name AS name FROM daily_scores s JOIN players p ON p.uid = s.uid WHERE s.day = ? AND s.uid = ?').bind(day, uid).first<{ value: number; name: string }>();
+      if (mine) {
+        const ahead = await db.prepare('SELECT COUNT(*) AS n FROM daily_scores WHERE day = ? AND score > ?').bind(day, mine.value).first<{ n: number }>();
         me = { rank: (ahead?.n ?? 0) + 1, name: mine.name, value: mine.value, me: true };
       }
     }

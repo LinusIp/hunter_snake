@@ -3,9 +3,11 @@
  * offline; once signed in, the server is the source of truth and every change goes through it.
  */
 import { useSyncExternalStore } from 'react';
-import { LEVELS, levelById } from '../game/levels.ts';
+import { LEVELS } from '../game/levels.ts';
+import { challengeDay, findLevel, isChallenge } from '../game/challenge.ts';
+import { rerollQuest, rollDay, setTimeZone, type HabitOutcome } from '../shared/habits.ts';
 import {
-  applyResult, buyBundle, buyItem, claimDaily, equip, markSeen, newProgress, sanitize,
+  applyChallenge, applyResult, buyBundle, buyItem, claimDaily, equip, markSeen, newProgress, sanitize,
   type Achievement, type Progress, type RunResult,
 } from '../shared/progress.ts';
 import type { ItemKind } from '../shared/catalog.ts';
@@ -179,14 +181,15 @@ export function adoptServerProgress(r: ApiProgressResponse): void {
   setProgress(p);
 }
 
-export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; rejected?: string }
+export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; rejected?: string }
 
 export async function finishLevel(r: RunResult): Promise<FinishOutcome> {
-  const level = levelById(r.levelId);
-  const boss = !!level?.boss_level;
+  const boss = !!findLevel(r.levelId)?.boss_level;
   // apply locally first, so the result screen is instant
   const p = structuredClone(state.progress);
-  const out = applyResult(p, r, boss);
+  setTimeZone(p, new Date().getTimezoneOffset());
+  const now = Date.now();
+  const out = isChallenge(r.levelId) ? applyChallenge(p, r, challengeDay(r.levelId), now) : applyResult(p, r, boss, now);
   setProgress(p);
   announce(out.achievements);
   const local: FinishOutcome = { ...out, stars: r.stars };
@@ -194,7 +197,7 @@ export async function finishLevel(r: RunResult): Promise<FinishOutcome> {
   try {
     const res = await api.result(r);
     adoptServerProgress(res);
-    return { ...local, coins: res.outcome?.coins ?? local.coins };
+    return { ...local, coins: res.outcome?.coins ?? local.coins, habits: res.habits ?? local.habits };
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Could not save to the cloud';
     toast(msg, '⚠️', 'bad');
@@ -287,6 +290,20 @@ export async function claimDailyReward(): Promise<number> {
   );
   if (ok && cloud()) coins = state.progress.coins - before;
   return ok ? coins : 0;
+}
+
+// ------------------------------------------------------------------ each day
+
+/** Starts a new day's quests when the date has changed. Call on opening the app and when it comes back into view. */
+export function refreshDay(): void {
+  const p = structuredClone(state.progress);
+  setTimeZone(p, new Date().getTimezoneOffset());
+  if (rollDay(p, Date.now())) setProgress(p);
+}
+
+/** Swap an unfinished quest for another, once a day. */
+export function swapQuest(index: number): Promise<boolean> {
+  return mutate((p) => ({ ok: rerollQuest(p, index, Date.now()), error: "You've already swapped a quest today." }), () => api.reroll(index));
 }
 
 // ------------------------------------------------------------------ story
