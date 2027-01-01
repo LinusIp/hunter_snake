@@ -10,6 +10,7 @@ import { play, startMusic, stopMusic } from '../audio/sfx.ts';
 import type { LevelResult } from '../game/engine.ts';
 import { THEMES } from '../game/themes.ts';
 import { Coin, SkinSwatch } from './common.tsx';
+import { Award, ChevronRight, FastForward, Gift, Play, Settings, ShoppingBag, Star, Trophy, UserRound } from 'lucide-react';
 import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play.tsx';
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
@@ -170,52 +171,59 @@ export function App() {
         {screen === 'menu' && (
           <div className="pointer-events-auto absolute inset-0 flex flex-col">
             <div className="flex items-center justify-between gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
-              <button className="panel flex items-center gap-2 rounded-full px-3 py-1.5 text-xs" onClick={() => setScreen('profile')} aria-label="Profile and settings">
-                <span>{account.status === 'signed-in' ? '✅' : account.status === 'guest' ? '👤' : account.status === 'connecting' ? '⏳' : '📴'}</span>
-                <span className="max-w-32 truncate font-semibold">{account.name ?? (account.status === 'error' || account.status === 'offline' ? 'Offline' : 'Guest')}</span>
-                <span className="text-slate-400">⚙️</span>
+              <button className="chip flex items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-sm" onClick={() => setScreen('profile')} aria-label="Profile and settings">
+                <span className={`grid h-7 w-7 place-items-center rounded-full ${account.status === 'signed-in' ? 'bg-emerald-500 text-emerald-950' : 'bg-white/15 text-white'}`}>
+                  <UserRound size={16} strokeWidth={2} />
+                </span>
+                <span className="display max-w-32 truncate font-semibold">{account.status === 'signed-in' || account.status === 'guest' ? account.name ?? 'Guest' : account.status === 'connecting' ? 'Connecting…' : 'Offline'}</span>
+                <Settings size={15} strokeWidth={1.75} className="text-slate-400" />
               </button>
-              <div className="panel flex items-center gap-3 rounded-full px-3 py-1.5 text-sm">
-                <span className="font-bold text-yellow-300">★ {totalStars(progress)}</span>
+              <div className="chip flex items-center gap-3 rounded-full px-3 py-1.5 text-sm">
+                <span className="num flex items-center gap-1 font-semibold text-yellow-300"><Star size={15} fill="currentColor" strokeWidth={0} />{totalStars(progress)}</span>
                 <Coin n={progress.coins} />
               </div>
             </div>
-            <div className="flex grow items-center justify-center p-4">
-              <div className="panel float-in w-full max-w-md rounded-3xl p-6 text-center sm:p-10">
-                <h1 className="pixel-font mb-2 text-3xl text-emerald-400 drop-shadow-lg sm:text-5xl">HUNTER</h1>
-                <h1 className="pixel-font mb-3 text-3xl text-white drop-shadow-lg sm:text-5xl">SNAKE</h1>
-                <p className="mb-5 text-xs font-semibold tracking-widest text-slate-400">CASTLE HUNTER 3D · {LEVELS.length} LEVELS · 11 WORLDS</p>
-                <button className="mb-5 flex w-full items-center justify-center gap-3 rounded-xl border border-white/5 bg-black/30 p-3 hover:bg-black/50" onClick={() => setScreen('market')}>
-                  <SkinSwatch skin={skin} size={36} />
-                  <div className="text-left">
-                    <p className="text-[10px] uppercase text-slate-500">Current skin</p>
-                    <p className="text-sm font-bold">{skin.name}</p>
-                  </div>
-                </button>
+            <div className="flex grow items-end justify-center p-4 pb-8 sm:items-center">
+              <div className="panel float-in w-full max-w-sm rounded-[28px] p-6 text-center sm:p-8">
+                <div className="mb-1 flex justify-center gap-1.5" aria-hidden>
+                  {['#fb7185', '#fbbf24', '#4ade80', '#38bdf8', '#a78bfa'].map((c) => <span key={c} className="h-1.5 w-6 rounded-full" style={{ background: c }} />)}
+                </div>
+                <h1 className="pixel-font mt-3 text-[34px] leading-tight text-emerald-300 drop-shadow-[0_3px_0_rgba(6,78,59,0.9)] sm:text-[44px]">HUNTER</h1>
+                <h1 className="pixel-font mb-2 text-[34px] leading-tight text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.9)] sm:text-[44px]">SNAKE</h1>
+                <p className="mb-6 text-xs font-semibold tracking-[0.18em] text-slate-400 uppercase">{LEVELS.length} levels · 11 worlds · 11 bosses</p>
                 <div className="flex flex-col gap-3">
-                  <button className="btn btn-primary py-4 text-lg" autoFocus onClick={() => { play('click'); setScreen('levels'); }}>
-                    ▶ PLAY
+                  <button className="btn btn-primary py-4 text-xl" autoFocus onClick={() => { play('click'); setScreen('levels'); }}>
+                    <Play size={22} fill="currentColor" strokeWidth={0} /> Play
                   </button>
                   {firstOpen && firstOpen.id > 1 && (
-                    <button className="btn btn-ghost py-2 text-sm" onClick={() => start(firstOpen.id)}>
-                      Continue: {firstOpen.world}-{firstOpen.index} {firstOpen.name}
+                    <button className="btn btn-ghost py-2.5 text-sm" onClick={() => start(firstOpen.id)}>
+                      <FastForward size={16} strokeWidth={1.75} /> Continue {firstOpen.world}-{firstOpen.index} · {firstOpen.name}
                     </button>
                   )}
                   <div className="grid grid-cols-3 gap-2">
-                    <button className="btn btn-ghost flex-col py-3 text-xs" onClick={() => { play('click'); setScreen('market'); }}>
-                      <span className="text-xl">🛒</span>Market
-                    </button>
-                    <button className="btn btn-ghost flex-col py-3 text-xs" onClick={() => { play('click'); setScreen('board'); }}>
-                      <span className="text-xl">🏆</span>Ranks
-                    </button>
-                    <button className="btn btn-ghost flex-col py-3 text-xs" onClick={() => { play('click'); setScreen('trophies'); }}>
-                      <span className="text-xl">🏅</span>Trophies
-                    </button>
+                    {([
+                      ['market', 'Market', ShoppingBag],
+                      ['board', 'Ranks', Trophy],
+                      ['trophies', 'Trophies', Award],
+                    ] as const).map(([id, label, Icon]) => (
+                      <button key={id} className="btn btn-ghost flex-col gap-1 py-3 text-sm" onClick={() => { play('click'); setScreen(id); }}>
+                        <Icon size={22} strokeWidth={1.75} />
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <button className={`btn py-2 text-sm ${dailyReady ? 'btn-gold glow-pulse' : 'btn-ghost'}`} onClick={() => setDaily(true)}>
-                    🎁 {dailyReady ? 'Daily reward ready!' : 'Daily reward'}
+                  <button className={`btn py-2.5 text-sm ${dailyReady ? 'btn-gold glow-pulse' : 'btn-ghost'}`} onClick={() => setDaily(true)}>
+                    <Gift size={17} strokeWidth={1.75} /> {dailyReady ? 'Daily reward ready' : 'Daily reward'}
                   </button>
                 </div>
+                <button className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-white/5 bg-white/[0.03] p-3 text-left hover:bg-white/[0.06]" onClick={() => setScreen('market')}>
+                  <SkinSwatch skin={skin} size={34} />
+                  <span className="grow">
+                    <span className="block text-[11px] uppercase tracking-wider text-slate-500">Your snake</span>
+                    <span className="display block font-semibold">{skin.name}</span>
+                  </span>
+                  <ChevronRight size={18} className="text-slate-500" />
+                </button>
               </div>
             </div>
           </div>

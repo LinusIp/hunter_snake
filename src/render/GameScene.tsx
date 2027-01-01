@@ -10,6 +10,7 @@ import { Board, FogOfWar } from './Board.tsx';
 import { EnemyView, PickupView } from './Actors.tsx';
 import { Scenery } from './Scenery.tsx';
 import { SnakeBody, type SnakeFrame } from './Snake.tsx';
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import { Effects } from './Effects.tsx';
 
 export interface Look { skin: string; hat: string | null; trail: string | null }
@@ -34,13 +35,22 @@ function Environment() {
     const pmrem = new THREE.PMREMGenerator(gl);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
-    scene.environmentIntensity = 0.35;
+    scene.environmentIntensity = 0.2;
     return () => {
       scene.environment = null;
       env.dispose();
       pmrem.dispose();
     };
   }, [gl, scene]);
+  return null;
+}
+
+function Exposure({ value }: { value: number }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = value;
+  }, [gl, value]);
   return null;
 }
 
@@ -124,6 +134,19 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       f.hitAge = (now - session.react.hit) / 1000;
       f.powerAge = (now - session.react.power) / 1000;
       f.fast = powerActive(st, 'speed');
+      // open wide when a meal is one or two cells ahead
+      const h = st.snake[0];
+      let mouth = 0;
+      if (h) {
+        const d = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] }[st.dir];
+        for (let k = 1; k <= 2 && !mouth; k++) {
+          const x = h.x + d[0]! * k;
+          const z = h.z + d[1]! * k;
+          const food = st.pickups.some((p) => p.kind !== 'key' && p.pos.x === x && p.pos.z === z) || st.enemies.some((e) => e.kind === 'villager' && e.pos.x === x && e.pos.z === z);
+          if (food) mouth = k === 1 ? 1 : 0.55;
+        }
+      }
+      f.mouth = mouth;
       f.still = reducedMotion;
       f.low = quality === 'low';
       return f;
@@ -141,21 +164,22 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
   return (
     <>
       <Environment />
-      <ambientLight intensity={theme.ambientIntensity} color={theme.lightColor} />
+      <hemisphereLight args={[theme.art.fillSky, theme.art.fillGround, theme.art.fillIntensity]} />
       <directionalLight
-        position={[10, 20, 5]}
-        intensity={dark ? 0.6 : 1.5}
-        castShadow={quality === 'high'}
-        shadow-mapSize={[2048, 2048]}
-        shadow-radius={3}
+        position={[-9, 16, 8]}
+        intensity={theme.art.keyIntensity}
+        color={theme.art.key}
+        castShadow
+        shadow-mapSize={quality === 'high' ? [2048, 2048] : [1024, 1024]}
+        shadow-radius={quality === 'high' ? 6 : 3}
         shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        color={theme.lightColor}
+        shadow-normalBias={0.025}
+        shadow-camera-left={-13}
+        shadow-camera-right={13}
+        shadow-camera-top={13}
+        shadow-camera-bottom={-13}
       />
+      <directionalLight position={[6, 7, -14]} intensity={theme.art.rimIntensity} color={theme.art.rim} />
       {dark && theme.glow && <pointLight position={[-10, 5, -10]} intensity={0.8} color={theme.glow} />}
       <Scenery theme={theme} quality={quality} weather={!reducedMotion || quality === 'high'} />
       <Board key={session.id} state={() => session.state} theme={theme} />
@@ -164,6 +188,13 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       {s.level.fog && !showcase && <FogOfWar state={() => session.state} radius={s.level.fog} />}
       <Effects drain={drain} popupLayer={popupLayer} reducedMotion={reducedMotion} />
       <CameraRig session={session} view={view} showcase={showcase} reducedMotion={reducedMotion} />
+      <Exposure value={theme.art.exposure} />
+      {quality === 'high' && (
+        <EffectComposer multisampling={0} enableNormalPass={false}>
+          <Bloom mipmapBlur luminanceThreshold={0.95} luminanceSmoothing={0.2} intensity={0.55} />
+          <Vignette offset={0.32} darkness={0.42} />
+        </EffectComposer>
+      )}
     </>
   );
 }
@@ -171,7 +202,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
 export function GameScene(props: SceneProps) {
   return (
     <Canvas
-      shadows={props.quality === 'high'}
+      shadows="percentage"
       dpr={props.quality === 'high' ? [1, 2] : [1, 1.25]}
       camera={{ position: [0, 14, 11], fov: 45, near: 0.5, far: 200 }}
       gl={{ antialias: props.quality === 'high', powerPreference: 'high-performance' }}

@@ -40,7 +40,9 @@ function Stage({ look, spin }: { look: Look; spin: boolean }) {
     const start = performance.now();
     return () => {
       // show off the reactions: a gulp every 3 seconds
-      f.eatAge = ((performance.now() - start) / 1000) % 3;
+      const cycle = ((performance.now() - start) / 1000) % 3;
+      f.eatAge = cycle;
+      f.mouth = cycle > 2.3 ? 1 : 0;
       f.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       return f;
     };
@@ -64,7 +66,7 @@ function Stage({ look, spin }: { look: Look; spin: boolean }) {
 export function Preview({ look, className = '', spin = true }: { look: Look; className?: string; spin?: boolean }) {
   return (
     <div className={className}>
-      <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true }} onCreated={({ camera }) => camera.lookAt(0, -0.3, 0)}>
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true }} onCreated={({ camera }) => camera.lookAt(0, -0.3, 0)}>
         <color attach="background" args={['#0b1222']} />
         <Env />
         <ambientLight intensity={0.6} />

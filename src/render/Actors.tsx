@@ -1,4 +1,5 @@
-import { memo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Theme } from '../game/themes.ts';
@@ -173,123 +174,171 @@ function Flag({ color }: { color: string }) {
 
 // ---------------------------------------------------------------- people
 
-function Person({ body, head, accent, helmet, weapon, hat, scale = 1, glowEyes }: {
-  body: string; head: string; accent: string; helmet?: string; weapon?: 'sword' | 'spear' | 'bow' | 'pitchfork' | 'none'; hat?: 'straw' | 'none'; scale?: number; glowEyes?: string;
+// Chunky clay people (ART.md): big heads, stubby limbs, faces with character.
+const P_GEO = {
+  foot: new THREE.CapsuleGeometry(0.075, 0.08, 4, 10).rotateX(Math.PI / 2),
+  leg: new THREE.CapsuleGeometry(0.07, 0.12, 4, 10),
+  torso: new THREE.CapsuleGeometry(0.2, 0.16, 6, 16),
+  belt: new THREE.TorusGeometry(0.2, 0.035, 8, 24).rotateX(Math.PI / 2),
+  arm: new THREE.CapsuleGeometry(0.055, 0.18, 4, 10),
+  hand: new THREE.SphereGeometry(0.065, 12, 10),
+  head: new THREE.SphereGeometry(0.25, 28, 20),
+  eye: new THREE.SphereGeometry(0.042, 14, 10),
+  shine: new THREE.SphereGeometry(0.013, 8, 6),
+  cheek: new THREE.SphereGeometry(0.04, 10, 8),
+  dome: new THREE.SphereGeometry(0.27, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+  brim: new THREE.CylinderGeometry(0.42, 0.42, 0.03, 28),
+  crownTop: new THREE.CylinderGeometry(0.15, 0.19, 0.16, 20),
+  hood: new THREE.ConeGeometry(0.33, 0.5, 20, 1, true),
+  plume: new THREE.CapsuleGeometry(0.05, 0.22, 4, 8).rotateX(Math.PI / 2.4),
+  blade: new RoundedBoxGeometry(0.06, 0.5, 0.02, 2, 0.01),
+  guard: new RoundedBoxGeometry(0.2, 0.045, 0.06, 2, 0.02),
+  shaft: new THREE.CylinderGeometry(0.022, 0.022, 1.0, 8),
+  tip: new THREE.ConeGeometry(0.05, 0.16, 8),
+  shield: new THREE.CylinderGeometry(0.19, 0.19, 0.05, 24).rotateZ(Math.PI / 2),
+  boss: new THREE.SphereGeometry(0.06, 12, 10),
+  bow: new THREE.TorusGeometry(0.24, 0.018, 6, 20, Math.PI),
+  lantern: new THREE.SphereGeometry(0.07, 12, 10),
+};
+const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#111018', roughness: 0.1, clearcoat: 1 });
+const whiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const cheekMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.9, transparent: true, opacity: 0.55 });
+const bootMat = new THREE.MeshStandardMaterial({ color: '#2b2118', roughness: 0.8 });
+const steelMat = new THREE.MeshStandardMaterial({ color: '#d6dbe3', metalness: 0.85, roughness: 0.25 });
+const woodMat = new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.75 });
+const strawMat = new THREE.MeshStandardMaterial({ color: '#e8c15a', roughness: 0.95 });
+
+type Headgear = 'helmet' | 'straw' | 'hood' | 'cap' | 'crown' | 'none';
+type Face = 'calm' | 'scared' | 'angry';
+
+function Person({ body, skinTone, accent, headgear, gearColor, weapon, face = 'calm', scale = 1, glowEyes }: {
+  body: string; skinTone: string; accent: string; headgear: Headgear; gearColor?: string; weapon: 'sword' | 'spear' | 'bow' | 'pitchfork' | 'none';
+  face?: Face; scale?: number; glowEyes?: string;
 }) {
   const arm = useRef<THREE.Group>(null);
+  const legs = useRef<THREE.Group>(null);
+  const mats = useMemo(() => ({
+    body: new THREE.MeshStandardMaterial({ color: body, roughness: 0.65 }),
+    skin: new THREE.MeshStandardMaterial({ color: skinTone, roughness: 0.6 }),
+    accent: new THREE.MeshStandardMaterial({ color: accent, roughness: 0.55 }),
+    gear: new THREE.MeshStandardMaterial({ color: gearColor ?? accent, roughness: headgear === 'helmet' || headgear === 'crown' ? 0.3 : 0.7, metalness: headgear === 'helmet' || headgear === 'crown' ? 0.7 : 0 }),
+    glow: glowEyes ? new THREE.MeshBasicMaterial({ color: glowEyes }) : null,
+  }), [body, skinTone, accent, gearColor, headgear, glowEyes]);
+  useEffect(() => () => Object.values(mats).forEach((m) => m?.dispose()), [mats]);
   useFrame((s) => {
-    if (arm.current) arm.current.rotation.x = Math.PI / 6 + Math.sin(s.clock.elapsedTime * 4) * 0.3;
+    const t = s.clock.elapsedTime;
+    if (arm.current) arm.current.rotation.x = -0.4 + Math.sin(t * 4) * (face === 'scared' ? 0.6 : 0.25);
+    if (legs.current) legs.current.children.forEach((l, i) => (l.rotation.x = Math.sin(t * 9 + i * Math.PI) * 0.35));
   });
+  const eyeY = 0.84;
   return (
     <group scale={scale}>
-      <mesh position={[0, 0.45, 0]} castShadow>
-        <boxGeometry args={[0.35, 0.55, 0.25]} />
-        <meshStandardMaterial color={body} />
-      </mesh>
-      <mesh position={[0, 0.62, 0.131]}>
-        <boxGeometry args={[0.36, 0.06, 0.01]} />
-        <meshStandardMaterial color={accent} />
-      </mesh>
-      <mesh position={[0, 0.9, 0]} castShadow>
-        <sphereGeometry args={[0.16, 12, 12]} />
-        <meshStandardMaterial color={head} />
-      </mesh>
-      {/* eyes */}
-      {[0.06, -0.06].map((x) => (
-        <mesh key={x} position={[x, 0.93, 0.145]}>
-          <sphereGeometry args={[0.025, 6, 6]} />
-          {glowEyes ? <meshBasicMaterial color={glowEyes} /> : <meshBasicMaterial color="#111" />}
-        </mesh>
+      <group ref={legs}>
+        {[0.09, -0.09].map((x) => (
+          <group key={x} position={[x, 0.2, 0]}>
+            <mesh geometry={P_GEO.leg} material={mats.body} position={[0, -0.06, 0]} castShadow />
+            <mesh geometry={P_GEO.foot} material={bootMat} position={[0, -0.17, 0.03]} castShadow />
+          </group>
+        ))}
+      </group>
+      <mesh geometry={P_GEO.torso} material={mats.body} position={[0, 0.42, 0]} castShadow />
+      <mesh geometry={P_GEO.belt} material={mats.accent} position={[0, 0.34, 0]} />
+      {/* off arm */}
+      <group position={[-0.24, 0.5, 0]} rotation={[0, 0, -0.35]}>
+        <mesh geometry={P_GEO.arm} material={mats.body} position={[0, -0.08, 0]} castShadow />
+        <mesh geometry={P_GEO.hand} material={mats.skin} position={[0, -0.2, 0]} />
+        {weapon === 'sword' && <mesh geometry={P_GEO.shield} material={mats.gear} position={[-0.06, -0.1, 0.05]} castShadow />}
+        {weapon === 'spear' && (
+          <group position={[0, -0.24, 0.06]}>
+            <mesh geometry={P_GEO.lantern}>
+              <meshStandardMaterial color="#fde68a" emissive="#fbbf24" emissiveIntensity={2} />
+            </mesh>
+          </group>
+        )}
+      </group>
+      {/* weapon arm */}
+      <group ref={arm} position={[0.24, 0.5, 0]} rotation={[0, 0, 0.35]}>
+        <mesh geometry={P_GEO.arm} material={mats.body} position={[0, -0.08, 0]} castShadow />
+        <mesh geometry={P_GEO.hand} material={mats.skin} position={[0, -0.2, 0]} />
+        {weapon === 'sword' && (
+          <group position={[0, -0.2, 0.06]} rotation={[Math.PI / 2.2, 0, 0]}>
+            <mesh geometry={P_GEO.blade} material={steelMat} position={[0, 0.3, 0]} castShadow />
+            <mesh geometry={P_GEO.guard} material={mats.accent} position={[0, 0.05, 0]} />
+          </group>
+        )}
+        {(weapon === 'spear' || weapon === 'pitchfork') && (
+          <group position={[0, -0.2, 0.05]} rotation={[0.25, 0, -0.35]}>
+            <mesh geometry={P_GEO.shaft} material={woodMat} position={[0, 0.3, 0]} />
+            {weapon === 'spear' ? (
+              <mesh geometry={P_GEO.tip} material={steelMat} position={[0, 0.86, 0]} />
+            ) : (
+              [-0.05, 0, 0.05].map((x) => <mesh key={x} geometry={P_GEO.tip} material={steelMat} position={[x, 0.84, 0]} scale={[0.4, 0.8, 0.4]} />)
+            )}
+          </group>
+        )}
+        {weapon === 'bow' && <mesh geometry={P_GEO.bow} material={woodMat} position={[0, -0.2, 0.05]} rotation={[0, Math.PI / 2, Math.PI / 2]} />}
+      </group>
+      {/* head and face */}
+      <mesh geometry={P_GEO.head} material={mats.skin} position={[0, 0.82, 0]} castShadow />
+      {[0.085, -0.085].map((x) => (
+        <group key={x} position={[x, eyeY, 0.22]}>
+          <mesh geometry={P_GEO.eye} material={mats.glow ?? eyeMat} scale={face === 'scared' ? [1.15, 1.35, 0.7] : [1, 1.25, 0.7]} />
+          {!mats.glow && <mesh geometry={P_GEO.shine} material={whiteMat} position={[0.012, 0.02, 0.03]} />}
+          {face === 'angry' && (
+            <mesh position={[0, 0.07, 0.01]} rotation={[0, 0, x > 0 ? 0.45 : -0.45]}>
+              <boxGeometry args={[0.09, 0.02, 0.02]} />
+              <meshBasicMaterial color="#1f1408" />
+            </mesh>
+          )}
+        </group>
       ))}
-      {helmet && (
-        <>
-          <mesh position={[0, 1, 0]}>
-            <sphereGeometry args={[0.18, 12, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshStandardMaterial color={helmet} metalness={0.6} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 1.18, 0]}>
-            <coneGeometry args={[0.05, 0.15, 6]} />
-            <meshStandardMaterial color={accent} metalness={0.5} />
-          </mesh>
-        </>
+      {[0.15, -0.15].map((x) => (
+        <mesh key={x} geometry={P_GEO.cheek} material={cheekMat} position={[x, 0.77, 0.19]} scale={[1, 0.6, 0.4]} />
+      ))}
+      {face === 'scared' && (
+        <mesh position={[0, 0.74, 0.235]} scale={[1, 1.3, 0.5]}>
+          <sphereGeometry args={[0.028, 10, 8]} />
+          <meshBasicMaterial color="#3b0a0a" />
+        </mesh>
       )}
-      {hat === 'straw' && (
-        <group position={[0, 1.02, 0]}>
-          <mesh>
-            <cylinderGeometry args={[0.3, 0.3, 0.03, 14]} />
-            <meshStandardMaterial color="#eab308" roughness={1} />
+      {headgear === 'helmet' && (
+        <group position={[0, 0.86, 0]}>
+          <mesh geometry={P_GEO.dome} material={mats.gear} scale={[1.02, 1, 1.02]} castShadow />
+          <mesh position={[0, 0.02, 0.2]} material={mats.gear}>
+            <boxGeometry args={[0.36, 0.04, 0.12]} />
           </mesh>
-          <mesh position={[0, 0.07, 0]}>
-            <cylinderGeometry args={[0.12, 0.15, 0.14, 12]} />
-            <meshStandardMaterial color="#eab308" roughness={1} />
+          <mesh geometry={P_GEO.plume} material={mats.accent} position={[0, 0.3, -0.05]} />
+        </group>
+      )}
+      {headgear === 'cap' && (
+        <group position={[0, 0.9, 0]}>
+          <mesh material={mats.gear} castShadow>
+            <cylinderGeometry args={[0.21, 0.26, 0.34, 20]} />
+          </mesh>
+          <mesh material={mats.accent} position={[0, -0.12, 0.2]} rotation={[0.3, 0, 0]}>
+            <boxGeometry args={[0.24, 0.03, 0.14]} />
           </mesh>
         </group>
       )}
-      <mesh position={[-0.25, 0.5, 0]} castShadow>
-        <boxGeometry args={[0.1, 0.4, 0.12]} />
-        <meshStandardMaterial color={body} />
-      </mesh>
-      {[0.1, -0.1].map((x) => (
-        <mesh key={x} position={[x, 0.12, 0]} castShadow>
-          <boxGeometry args={[0.12, 0.25, 0.12]} />
-          <meshStandardMaterial color="#1f2937" />
-        </mesh>
-      ))}
-      <group ref={arm} position={[0.27, 0.68, 0.02]}>
-        <mesh position={[0, -0.15, 0]}>
-          <boxGeometry args={[0.1, 0.4, 0.12]} />
-          <meshStandardMaterial color={body} />
-        </mesh>
-        {weapon === 'sword' && (
-          <group position={[0.08, -0.1, 0.1]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.05, 0.5, 0.05]} />
-              <meshStandardMaterial color="#e5e7eb" metalness={0.8} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, -0.3, 0]}>
-              <boxGeometry args={[0.15, 0.08, 0.08]} />
-              <meshStandardMaterial color="#78350f" />
-            </mesh>
-          </group>
-        )}
-        {weapon === 'spear' && (
-          <group position={[0.06, 0, 0.1]}>
-            <mesh>
-              <cylinderGeometry args={[0.02, 0.02, 1.0, 6]} />
-              <meshStandardMaterial color="#78350f" />
-            </mesh>
-            <mesh position={[0, 0.55, 0]}>
-              <coneGeometry args={[0.05, 0.16, 4]} />
-              <meshStandardMaterial color="#e5e7eb" metalness={0.8} />
-            </mesh>
-          </group>
-        )}
-        {weapon === 'pitchfork' && (
-          <group position={[0.06, 0, 0.1]}>
-            <mesh>
-              <cylinderGeometry args={[0.02, 0.02, 0.9, 6]} />
-              <meshStandardMaterial color="#a16207" />
-            </mesh>
-            {[-0.05, 0, 0.05].map((x) => (
-              <mesh key={x} position={[x, 0.5, 0]}>
-                <boxGeometry args={[0.015, 0.14, 0.015]} />
-                <meshStandardMaterial color="#9ca3af" />
-              </mesh>
-            ))}
-          </group>
-        )}
-        {weapon === 'bow' && (
-          <mesh position={[0.08, -0.1, 0.1]} rotation={[0, Math.PI / 2, 0]}>
-            <torusGeometry args={[0.25, 0.02, 6, 16, Math.PI]} />
-            <meshStandardMaterial color="#78350f" />
+      {headgear === 'straw' && (
+        <group position={[0, 0.98, 0]}>
+          <mesh geometry={P_GEO.brim} material={strawMat} castShadow />
+          <mesh geometry={P_GEO.crownTop} material={strawMat} position={[0, 0.08, 0]} />
+          <mesh position={[0, 0.03, 0]} material={mats.accent}>
+            <cylinderGeometry args={[0.195, 0.195, 0.04, 20]} />
           </mesh>
-        )}
-      </group>
-      {weapon === 'sword' && helmet && (
-        <mesh position={[-0.3, 0.5, 0.05]} rotation={[0, Math.PI / 2, 0]}>
-          <cylinderGeometry args={[0.18, 0.18, 0.06, 8]} />
-          <meshStandardMaterial color={helmet} metalness={0.5} roughness={0.4} />
-        </mesh>
+        </group>
+      )}
+      {headgear === 'hood' && <mesh geometry={P_GEO.hood} material={mats.gear} position={[0, 0.98, -0.04]} castShadow />}
+      {headgear === 'crown' && (
+        <group position={[0, 1.08, 0]}>
+          <mesh material={mats.gear}>
+            <cylinderGeometry args={[0.18, 0.2, 0.12, 20, 1, true]} />
+          </mesh>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <mesh key={i} geometry={P_GEO.boss} material={mats.gear} position={[Math.cos((i / 5) * Math.PI * 2) * 0.18, 0.1, Math.sin((i / 5) * Math.PI * 2) * 0.18]} />
+          ))}
+        </group>
       )}
     </group>
   );
@@ -298,52 +347,46 @@ function Person({ body, head, accent, helmet, weapon, hat, scale = 1, glowEyes }
 function GhostModel({ color }: { color: string }) {
   const ref = useRef<THREE.Group>(null);
   useFrame((s) => {
-    if (ref.current) ref.current.position.y = 0.35 + Math.sin(s.clock.elapsedTime * 3) * 0.12;
+    if (ref.current) {
+      ref.current.position.y = 0.45 + Math.sin(s.clock.elapsedTime * 3) * 0.1;
+      ref.current.rotation.z = Math.sin(s.clock.elapsedTime * 2) * 0.08;
+    }
   });
   return (
     <group ref={ref}>
-      <mesh>
-        <sphereGeometry args={[0.36, 16, 12, 0, Math.PI * 2, 0, Math.PI / 1.6]} />
-        <meshStandardMaterial color="#f8fafc" emissive={color} emissiveIntensity={0.5} transparent opacity={0.75} />
+      <mesh scale={[1, 1.15, 1]}>
+        <sphereGeometry args={[0.34, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+        <meshPhysicalMaterial color="#f8fafc" emissive={color} emissiveIntensity={0.35} transparent opacity={0.85} roughness={0.3} clearcoat={0.5} />
       </mesh>
-      <mesh position={[0, -0.18, 0]}>
-        <coneGeometry args={[0.33, 0.5, 12, 1, true]} />
-        <meshStandardMaterial color="#f8fafc" emissive={color} emissiveIntensity={0.4} transparent opacity={0.55} side={THREE.DoubleSide} />
+      <mesh position={[0, -0.12, 0]}>
+        <cylinderGeometry args={[0.32, 0.36, 0.3, 24, 1, true]} />
+        <meshPhysicalMaterial color="#f8fafc" emissive={color} emissiveIntensity={0.3} transparent opacity={0.7} side={THREE.DoubleSide} roughness={0.3} />
       </mesh>
       {[0.12, -0.12].map((x) => (
-        <mesh key={x} position={[x, 0.08, 0.3]}>
-          <sphereGeometry args={[0.06, 8, 8]} />
-          <meshBasicMaterial color="#111827" />
+        <mesh key={x} position={[x, 0.08, 0.29]} scale={[1, 1.4, 0.6]}>
+          <sphereGeometry args={[0.055, 12, 10]} />
+          <meshBasicMaterial color="#1e1b4b" />
         </mesh>
       ))}
+      <mesh position={[0, -0.04, 0.31]} scale={[1, 1.4, 0.5]}>
+        <sphereGeometry args={[0.035, 10, 8]} />
+        <meshBasicMaterial color="#1e1b4b" />
+      </mesh>
     </group>
   );
 }
 
 function BossModel({ theme, kind }: { theme: Theme; kind: number }) {
-  const body = theme.humanBody;
   return (
     <group>
-      <Person body={body} head={theme.humanHead} accent={theme.castleAccent} helmet={theme.castleBase} weapon={kind % 2 ? 'spear' : 'sword'} scale={1.75} glowEyes="#ef4444" />
-      {/* crown */}
-      <group position={[0, 1.95, 0]}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh key={i} position={[Math.cos((i / 5) * Math.PI * 2) * 0.2, 0, Math.sin((i / 5) * Math.PI * 2) * 0.2]}>
-            <coneGeometry args={[0.06, 0.2, 4]} />
-            <meshStandardMaterial color="#fbbf24" metalness={0.9} roughness={0.2} emissive="#b45309" emissiveIntensity={0.4} />
-          </mesh>
-        ))}
-      </group>
-      {/* cape */}
-      <mesh position={[0, 0.95, -0.28]} rotation={[0.15, 0, 0]}>
-        <planeGeometry args={[0.75, 1.2]} />
-        <meshStandardMaterial color={theme.castleRoof} side={THREE.DoubleSide} />
+      <Person body={theme.humanBody} skinTone={theme.humanHead} accent={theme.castleAccent} headgear="crown" gearColor="#fbbf24" weapon={kind % 2 ? 'spear' : 'sword'} face="angry" scale={1.7} glowEyes="#f43f5e" />
+      <mesh position={[0, 0.95, -0.3]} rotation={[0.18, 0, 0]}>
+        <planeGeometry args={[0.75, 1.15, 1, 4]} />
+        <meshStandardMaterial color={theme.castleRoof} side={THREE.DoubleSide} roughness={0.7} />
       </mesh>
     </group>
   );
 }
-
-// ---------------------------------------------------------------- live enemies
 
 export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossIndex }: { id: number; kind: EnemyKind; state: () => GameState; theme: Theme; bossIndex: number }) {
   const ref = useRef<THREE.Group>(null);
@@ -377,10 +420,10 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
   });
   return (
     <group ref={ref}>
-      {kind === 'knight' && <Person body={theme.humanBody} head={theme.humanHead} accent={theme.humanAccent} helmet={theme.castleBase} weapon="sword" />}
-      {kind === 'villager' && <Person body="#a3e635" head={theme.humanHead} accent="#78350f" weapon="pitchfork" hat="straw" scale={0.85} />}
-      {kind === 'guard' && <Person body="#1e40af" head={theme.humanHead} accent="#fde047" helmet="#9ca3af" weapon="spear" />}
-      {kind === 'chaser' && <Person body="#7f1d1d" head={theme.humanHead} accent="#111827" weapon="bow" glowEyes="#f87171" />}
+      {kind === 'knight' && <Person body={theme.humanBody} skinTone="#f2c7a0" accent={theme.humanAccent === '#000000' ? '#b91c1c' : theme.humanAccent} headgear="helmet" gearColor="#c7ccd6" weapon="sword" face="angry" />}
+      {kind === 'villager' && <Person body="#4d7c0f" skinTone="#f4cfa8" accent="#92400e" headgear="straw" weapon="pitchfork" face="scared" scale={0.9} />}
+      {kind === 'guard' && <Person body="#1e3a8a" skinTone="#e8b98f" accent="#facc15" headgear="cap" gearColor="#172554" weapon="spear" face="calm" />}
+      {kind === 'chaser' && <Person body="#7f1d1d" skinTone="#d9a27a" accent="#1c1917" headgear="hood" gearColor="#450a0a" weapon="bow" face="angry" glowEyes="#f87171" />}
       {kind === 'ghost' && <GhostModel color={theme.glow ?? '#a7f3d0'} />}
       {kind === 'boss' && <BossModel theme={theme} kind={bossIndex} />}
       {(kind === 'chaser' || kind === 'guard') && (

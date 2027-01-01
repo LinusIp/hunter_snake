@@ -9,6 +9,7 @@ import { updateSettings, useApp, type FinishOutcome } from '../state/store.ts';
 import { ITEM_BY_ID } from '../shared/catalog.ts';
 import type { LevelResult } from '../game/engine.ts';
 import { Coin, Stars } from './common.tsx';
+import { Heart, Pause, RotateCw, Shield, Timer } from 'lucide-react';
 
 /** Screen direction -> world direction, given the camera's quarter turns. */
 export function toWorld(screen: Dir, view: number): Dir {
@@ -124,31 +125,30 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col p-2 sm:p-4" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
       <div className="flex items-start justify-between gap-2">
-        <div className="panel rounded-2xl px-3 py-2">
-          <p className="pixel-font text-[10px] text-emerald-400 sm:text-xs">W{level.world}-{level.index}</p>
-          <p className="max-w-[40vw] truncate text-xs font-bold sm:text-sm">{level.icon} {level.name}</p>
+        <div className="chip min-w-0 rounded-2xl px-3 py-1.5">
+          <p className="num text-[11px] font-semibold tracking-wider text-emerald-300">WORLD {level.world} · {level.index}</p>
+          <p className="display max-w-[34vw] truncate text-sm font-semibold sm:max-w-[40vw] sm:text-base">{level.name}</p>
         </div>
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-          <div className="panel flex gap-0.5 rounded-xl px-2 py-1.5 text-lg sm:text-2xl" aria-label={`${s.health} hearts`}>
+          <div className="chip flex items-center gap-0.5 rounded-full px-2 py-2" aria-label={`${s.health} hearts`}>
             {Array.from({ length: MAX_HEALTH }, (_, i) => (
-              <span key={i} className={i < s.health ? '' : 'opacity-40 grayscale'}>{i < s.health ? '❤️' : '🖤'}</span>
+              <Heart key={i} size={18} strokeWidth={2} className={i < s.health ? 'text-rose-400' : 'text-white/25'} fill={i < s.health ? 'currentColor' : 'none'} />
             ))}
-            {s.power.shield && <span title="Shield">🛡️</span>}
+            {s.power.shield && <Shield size={18} className="text-sky-300" fill="currentColor" strokeWidth={1.5} />}
           </div>
-          <div className="panel rounded-xl px-2 py-1 text-right">
-            <p className="text-[9px] uppercase tracking-wider text-slate-400">Score</p>
-            <p className="font-mono text-base font-bold sm:text-xl">{s.score.toLocaleString()}</p>
+          <div className="chip rounded-full px-3 py-1 text-right">
+            <p className="num text-lg font-semibold leading-tight sm:text-xl">{s.score.toLocaleString()}</p>
           </div>
-          <button className="btn btn-ghost h-10 w-10 text-lg" onClick={() => updateSettings({ view: (settings.view + 1) % 4 })} aria-label="Rotate camera" title="Rotate camera (Q/E)">⟳</button>
-          <button className="btn h-10 w-10 border border-red-500/30 bg-red-900/60 text-red-100" onClick={onPause} aria-label="Pause" title="Pause (Esc)">❚❚</button>
+          <button className="btn btn-ghost hidden h-10 w-10 rounded-full sm:inline-flex" onClick={() => updateSettings({ view: (settings.view + 1) % 4 })} aria-label="Rotate camera" title="Rotate camera (Q/E)"><RotateCw size={18} /></button>
+          <button className="btn btn-ghost h-10 w-10 rounded-full" onClick={onPause} aria-label="Pause" title="Pause (Esc)"><Pause size={18} fill="currentColor" strokeWidth={0} /></button>
         </div>
       </div>
 
       <div className="mt-2 self-center text-center">
-        <div className="panel inline-flex items-center gap-3 rounded-full px-4 py-1.5 text-xs sm:text-sm">
-          <span className="font-bold">{objectiveText(level)}</span>
-          <span className="font-mono text-emerald-300">{prog.done}/{prog.total}</span>
-          {timeLeft !== null && <span className={`font-mono ${timeLeft <= 10 ? 'text-red-400' : 'text-sky-300'}`}>⏱ {timeLeft}s</span>}
+        <div className="chip inline-flex items-center gap-3 rounded-full px-4 py-1.5 text-sm">
+          <span className="display font-semibold">{objectiveText(level)}</span>
+          <span className="num font-semibold text-emerald-300">{prog.done}/{prog.total}</span>
+          {timeLeft !== null && <span className={`num flex items-center gap-1 font-semibold ${timeLeft <= 10 ? 'text-red-400' : 'text-sky-300'}`}><Timer size={14} />{timeLeft}s</span>}
         </div>
         <div className="mx-auto mt-1.5 h-2 w-56 overflow-hidden rounded-full border border-white/10 bg-black/50 sm:w-80">
           <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-300" style={{ width: `${Math.min(100, (prog.done / Math.max(1, prog.total)) * 100)}%` }} />
@@ -194,8 +194,8 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
 
       {(tipOpen || session.countdown > 0) && (
         <div className="mt-auto mb-24 self-center px-2 text-center sm:mb-6">
-          <div className="panel rounded-2xl px-4 py-2 text-xs text-slate-200 sm:text-sm">
-            {level.tip ? <span className="font-semibold text-amber-200">💡 {level.tip}</span> : (
+          <div className="chip rounded-2xl px-4 py-2 text-xs text-slate-200 sm:text-sm">
+            {level.tip ? <span className="font-semibold text-amber-100">{level.tip}</span> : (
               <span>
                 <b className="text-white">Arrows/WASD</b> or <b className="text-white">swipe</b> to move · Avoid the <b className="text-red-300">hunters!</b>
               </span>

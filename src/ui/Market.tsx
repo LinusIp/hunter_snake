@@ -74,15 +74,16 @@ export function Market({ onBack }: { onBack: () => void }) {
           play('click');
           setSelected(i.id);
         }}
-        className={`relative flex flex-col items-center gap-1 rounded-xl border p-2 text-center transition-all hover:scale-[1.03] ${selected === i.id ? 'bg-white/15' : 'bg-black/40 hover:bg-black/60'}`}
-        style={{ borderColor: selected === i.id ? RARITY[i.rarity].color : RARITY[i.rarity].color + '40' }}
+        data-selected={selected === i.id}
+        className={`frame relative flex flex-col items-center gap-1 p-2.5 text-center transition-transform duration-150 hover:-translate-y-0.5 ${RARITY[i.rarity].order >= 3 ? 'frame-glow' : ''} ${selected === i.id ? 'bg-white/10' : ''}`}
+        style={{ ['--r' as string]: RARITY[i.rarity].color }}
         aria-label={`${i.name}, ${RARITY[i.rarity].label}${mine ? ', owned' : ''}`}
       >
         {(i.rarity === 'legendary' || i.rarity === 'mythic' || i.rarity === 'exotic') && <span className="shiny pointer-events-none absolute inset-0 rounded-xl" />}
         <div className="flex h-14 items-center">
           <ItemSwatch item={i} size={40} />
         </div>
-        <p className="w-full truncate text-xs font-bold">{i.name}</p>
+        <p className="display w-full truncate text-sm font-semibold">{i.name}</p>
         <div className="text-[10px]">
           {eq ? <span className="font-bold text-emerald-300">✓ EQUIPPED</span> : mine ? <span className="text-slate-300">Owned</span> : i.unlock ? <span className="text-amber-300">🏅 Earn</span> : price !== null ? (
             <span className="flex items-center gap-1">

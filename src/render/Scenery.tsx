@@ -1,12 +1,66 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { useFrame } from '@react-three/fiber';
 import { Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { Rng } from '../game/rng.ts';
+import { spriteTexture } from './textures.ts';
 import { GRID, SIZE } from '../game/types.ts';
 import type { PropKind, Theme, Weather } from '../game/themes.ts';
 
-const GRID_LINE = '#1f2937';
+const SLAB = new RoundedBoxGeometry(SIZE + 0.2, 0.5, SIZE + 0.2, 3, 0.12);
+const SLAB_TRIM = new RoundedBoxGeometry(SIZE + 1.2, 0.5, SIZE + 1.2, 4, 0.22);
+
+/** Two-tone tiles with a soft inset edge, drawn once per world. */
+function boardTexture(a: string, b: string): THREE.CanvasTexture {
+  const cell = 64;
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE * cell;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  for (let r = 0; r < SIZE; r++) {
+    for (let k = 0; k < SIZE; k++) {
+      const x = k * cell;
+      const y = r * cell;
+      g.fillStyle = (r + k) % 2 ? b : a;
+      g.fillRect(x, y, cell, cell);
+      // inset bevel: light top-left, dark bottom-right
+      g.fillStyle = 'rgba(255,255,255,0.10)';
+      g.fillRect(x + 3, y + 3, cell - 6, 3);
+      g.fillRect(x + 3, y + 3, 3, cell - 6);
+      g.fillStyle = 'rgba(0,0,0,0.10)';
+      g.fillRect(x + 3, y + cell - 6, cell - 6, 3);
+      g.fillRect(x + cell - 6, y + 3, 3, cell - 6);
+      g.strokeStyle = 'rgba(0,0,0,0.12)';
+      g.lineWidth = 2;
+      g.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function SkyDome({ top, horizon }: { top: string; horizon: string }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { uTop: { value: new THREE.Color(top) }, uHorizon: { value: new THREE.Color(horizon) } },
+        vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: 'uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6 + 0.05, 0.0, 1.0); gl_FragColor = vec4(mix(uHorizon, uTop, pow(h, 0.8)), 1.0); }',
+      }),
+    [top, horizon],
+  );
+  useEffect(() => () => mat.dispose(), [mat]);
+  return (
+    <mesh material={mat} renderOrder={-1}>
+      <sphereGeometry args={[150, 32, 16]} />
+    </mesh>
+  );
+}
 
 export function Scenery({ theme, quality, weather = true }: { theme: Theme; quality: 'high' | 'low'; weather?: boolean }) {
   const props = useMemo(() => {
@@ -30,24 +84,28 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
     });
   }, [theme]);
 
+  const boardTex = useMemo(() => boardTexture(theme.art.boardA, theme.art.boardB), [theme]);
+  useEffect(() => () => boardTex.dispose(), [boardTex]);
   return (
     <group>
-      <color attach="background" args={[theme.sky]} />
-      <fog attach="fog" args={[theme.fogColor, theme.fogNear, theme.fogFar]} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.56, 0]} receiveShadow>
-        <circleGeometry args={[80, 40]} />
-        <meshStandardMaterial color={theme.ground} />
+      <color attach="background" args={[theme.art.skyHorizon]} />
+      <fog attach="fog" args={[theme.art.skyHorizon, theme.fogNear + 8, theme.fogFar + 10]} />
+      <SkyDome top={theme.art.skyTop} horizon={theme.art.skyHorizon} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.05, 0]} receiveShadow>
+        <circleGeometry args={[90, 48]} />
+        <meshStandardMaterial color={theme.ground} roughness={1} />
       </mesh>
-      {/* the board: a raised slab */}
-      <mesh position={[0, -0.78, 0]} receiveShadow>
-        <boxGeometry args={[SIZE + 0.4, 0.55, SIZE + 0.4]} />
-        <meshStandardMaterial color={theme.grid} />
+      {/* the board: a bevelled slab on a trim, like a game piece on a table */}
+      <mesh position={[0, -1.0, 0]} geometry={SLAB_TRIM} receiveShadow castShadow>
+        <meshStandardMaterial color={theme.art.trim} roughness={0.8} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow>
+      <mesh position={[0, -0.78, 0]} geometry={SLAB} receiveShadow>
+        <meshStandardMaterial color={theme.art.boardB} roughness={0.85} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.499, 0]} receiveShadow>
         <planeGeometry args={[SIZE, SIZE]} />
-        <meshStandardMaterial color={theme.grid} />
+        <meshStandardMaterial map={boardTex} roughness={0.9} />
       </mesh>
-      <gridHelper args={[SIZE, SIZE, GRID_LINE, GRID_LINE]} position={[0, -0.49, 0]} />
       {hills.map((h, i) => (
         <mesh key={i} position={[h.x, -1, h.z]} scale={h.s}>
           <sphereGeometry args={[1, 14, 10]} />
@@ -55,7 +113,7 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
         </mesh>
       ))}
       <group position={theme.sunPosition}>
-        <mesh>
+        <mesh renderOrder={-1}>
           <sphereGeometry args={[theme.id === 'MOON' ? 7 : 12, 24, 24]} />
           <meshBasicMaterial color={theme.sunColor} fog={false} />
         </mesh>
@@ -69,10 +127,11 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
       {theme.isNight && <Stars radius={80} depth={50} count={quality === 'high' ? 2500 : 1000} factor={4} saturation={0} fade speed={0.5} />}
       {weather && theme.weather.map((w, i) => <WeatherVFX key={i} w={quality === 'high' ? w : { ...w, count: Math.round(w.count * 0.4) }} />)}
       {props.map((p) => (
-        <group key={p.k} position={[p.x, -0.5, p.z]} scale={p.s} rotation={[0, p.r, 0]}>
+        <group key={p.k} position={[p.x, -1.05, p.z]} scale={p.s} rotation={[0, p.r, 0]}>
           <Prop kind={theme.prop} color={theme.treeColor} i={p.k} />
         </group>
       ))}
+      <group position={[0, -1.05, 0]}>
       {theme.landmark === 'windmill' && (
         <group position={theme.windmillPos} rotation={[0, theme.isNight ? Math.PI / 4 : -Math.PI / 4, 0]}>
           <Windmill color={theme.windmillColor} />
@@ -88,6 +147,7 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
           <Tower color={theme.windmillColor} accent={theme.castleAccent} />
         </group>
       )}
+      </group>
     </group>
   );
 }
@@ -131,7 +191,7 @@ function WeatherVFX({ w }: { w: Weather }) {
   });
   return (
     <points ref={ref} geometry={geom}>
-      <pointsMaterial color={w.color} size={w.size} transparent opacity={0.8} depthWrite={false} sizeAttenuation blending={w.glow ? THREE.AdditiveBlending : THREE.NormalBlending} />
+      <pointsMaterial color={w.color} size={w.size * 1.6} map={spriteTexture('dot')} alphaTest={0.02} transparent opacity={0.85} depthWrite={false} sizeAttenuation blending={w.glow ? THREE.AdditiveBlending : THREE.NormalBlending} />
     </points>
   );
 }

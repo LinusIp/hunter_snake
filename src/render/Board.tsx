@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fromIdx } from '../game/board.ts';
 import { GRID, SIZE, type Tile, type Vec } from '../game/types.ts';
 import type { Theme } from '../game/themes.ts';
@@ -38,8 +39,8 @@ function Instanced({ cells, geometry, material, y = 0, scaleY = 1, cast = true }
   return <instancedMesh ref={ref} args={[geometry, material, cells.length]} castShadow={cast} receiveShadow />;
 }
 
-const boxGeo = new THREE.BoxGeometry(0.98, 1, 0.98);
-const capGeo = new THREE.BoxGeometry(1, 0.16, 1);
+const boxGeo = new RoundedBoxGeometry(0.96, 1, 0.96, 3, 0.1);
+const capGeo = new RoundedBoxGeometry(0.9, 0.2, 0.9, 3, 0.08);
 const planeGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
 
 export function Board({ state, theme }: { state: () => GameState; theme: Theme }) {
@@ -54,8 +55,8 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
   const portals = useCells(tiles, 'portal');
 
   const mats = useMemo(() => ({
-    wall: new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.85 }),
-    cap: new THREE.MeshStandardMaterial({ color: theme.wallTop, roughness: 0.7 }),
+    wall: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wall).lerp(new THREE.Color(theme.art.boardB), 0.25), roughness: 0.8 }),
+    cap: new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wallTop).lerp(new THREE.Color(theme.wall), 0.35), roughness: 0.7 }),
     pit: new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
     ice: new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', emissive: '#0ea5e9', emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.8, map: patternTexture('ice', '#bae6fd', '#ffffff') }),
   }), [theme]);
@@ -64,7 +65,7 @@ export function Board({ state, theme }: { state: () => GameState; theme: Theme }
   return (
     <group>
       <Instanced cells={walls} geometry={boxGeo} material={mats.wall} y={-0.05} scaleY={0.9} />
-      <Instanced cells={walls} geometry={capGeo} material={mats.cap} y={0.45} />
+      <Instanced cells={walls} geometry={capGeo} material={mats.cap} y={0.47} />
       <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-0.485} cast={false} />
       <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.47} cast={false} />
       {lasers.length > 0 && <Lasers cells={lasers} state={state} />}

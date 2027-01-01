@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { RARITY, type HatItem, type Item, type Pattern, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import { play } from '../audio/sfx.ts';
+import { ChevronLeft } from 'lucide-react';
 
 export function Coin({ n, className = '' }: { n: number; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 font-mono font-bold text-amber-300 ${className}`}>
-      <span aria-hidden className="inline-block h-[1em] w-[1em] rounded-full border-2 border-amber-600 bg-amber-400 shadow-[inset_0_-2px_0_rgba(0,0,0,0.25)]" />
+    <span className={`num inline-flex items-center gap-1 font-semibold text-amber-300 ${className}`}>
+      <span aria-hidden className="relative inline-block h-[1em] w-[1em] rounded-full bg-gradient-to-b from-amber-200 to-amber-500 shadow-[inset_0_-2px_0_rgba(146,64,14,0.55),0_0_0_1.5px_rgba(180,83,9,0.9)]">
+        <span className="absolute inset-[28%] rounded-full border border-amber-700/50" />
+      </span>
       <span>{n.toLocaleString()}</span>
     </span>
   );
@@ -24,7 +27,7 @@ export function Stars({ n, size = 'text-base', of = 3 }: { n: number; size?: str
 export function RarityTag({ rarity }: { rarity: Item['rarity'] }) {
   const r = RARITY[rarity];
   return (
-    <span className="rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider" style={{ color: r.color, background: r.color + '22', border: `1px solid ${r.color}55` }}>
+    <span className="display rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: r.color, background: r.color + '1f', border: `1px solid ${r.color}55` }}>
       {r.label}
     </span>
   );
@@ -127,16 +130,16 @@ export function Screen({ title, onBack, children, right, wide }: { title: string
       <div className={`panel float-in flex max-h-full w-full flex-col overflow-hidden rounded-3xl ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
           <button
-            className="btn btn-ghost h-10 w-10 shrink-0 text-lg"
+            className="btn btn-ghost h-10 w-10 shrink-0 rounded-full"
             onClick={() => {
               play('click');
               onBack();
             }}
             aria-label="Back"
           >
-            ←
+            <ChevronLeft size={22} strokeWidth={2} />
           </button>
-          <h2 className="pixel-font grow truncate text-sm text-white sm:text-lg">{title}</h2>
+          <h2 className="grow truncate text-xl font-semibold tracking-wide text-white sm:text-2xl">{title}</h2>
           {right}
         </div>
         {children}
@@ -147,7 +150,7 @@ export function Screen({ title, onBack, children, right, wide }: { title: string
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (t: T) => void }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto rounded-xl bg-black/30 p-1">
+    <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-black/35 p-1">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -157,7 +160,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
             play('click');
             onChange(t.id);
           }}
-          className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm ${value === t.id ? 'bg-emerald-500 text-emerald-950' : 'text-slate-300 hover:bg-white/10'}`}
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === t.id ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:bg-white/10'}`}
         >
           {t.label}
         </button>

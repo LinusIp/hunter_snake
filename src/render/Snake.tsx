@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { HatItem, SkinItem, TrailItem } from '../shared/catalog.ts';
 import type { Dir, Vec } from '../game/types.ts';
-import { patternTexture, shade, spriteTexture } from './textures.ts';
-import { HatModel } from './Hats.tsx';
+import { patternTexture, spriteTexture } from './textures.ts';
 import { ShapedSnake } from './Shapes.tsx';
 
 export interface SnakeFrame {
@@ -28,14 +26,11 @@ export interface SnakeFrame {
   /** Static pose: reduced motion or low-end device. */
   still?: boolean;
   low?: boolean;
+  /** 0..1: how far the jaw should open (food just ahead). */
+  mouth?: number;
 }
 
-const MAX = 220;
-const DIR_ANGLE: Record<Dir, number> = { UP: 0, RIGHT: -Math.PI / 2, DOWN: Math.PI, LEFT: Math.PI / 2 };
 
-const bodyGeo = new RoundedBoxGeometry(0.86, 0.78, 0.86, 3, 0.2);
-const headGeo = new RoundedBoxGeometry(0.98, 0.82, 1.0, 4, 0.26);
-const snoutGeo = new RoundedBoxGeometry(0.78, 0.5, 0.4, 3, 0.16);
 
 const isGlow = (s: SkinItem) => ['glow', 'neon', 'lava', 'galaxy'].includes(s.pattern);
 
@@ -55,8 +50,8 @@ export function makeSkinMaterials(skin: SkinItem): SkinMats {
     const m = physical ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
     m.color.set(tex && p !== 'metal' && p !== 'ice' ? '#ffffff' : color);
     m.map = tex;
-    m.roughness = 0.35;
-    m.metalness = 0.1;
+    m.roughness = 0.58; // clay (ART.md)
+    m.metalness = 0;
     if (p === 'metal') {
       m.metalness = 0.85;
       m.roughness = 0.22;
@@ -92,7 +87,7 @@ export function makeSkinMaterials(skin: SkinItem): SkinMats {
   const head = make(skin.head, headMap);
   if (!isGlow(skin) && p !== 'holo') {
     head.emissive.set(skin.head);
-    head.emissiveIntensity = 0.12;
+    head.emissiveIntensity = 0.04;
   }
   const animate = (t: number) => {
     if (p === 'lava' || p === 'galaxy') {
@@ -124,188 +119,8 @@ export function gulp(f: SnakeFrame, i: number): number {
   return Math.exp(-(d * d) / 2) * 0.28;
 }
 
-/** Colour for a body segment: gradients, bands and rainbows are per-segment colours. */
-function segmentColor(skin: SkinItem, i: number, n: number, t: number, out: THREE.Color): THREE.Color {
-  const hasMap = !!patternTexture(skin.pattern, skin.body, skin.accent) && skin.pattern !== 'metal' && skin.pattern !== 'ice';
-  const taper = 1 - Math.min(0.25, i * 0.012);
-  switch (skin.pattern) {
-    case 'bands':
-      out.set(i % 3 === 2 ? skin.accent : i % 3 === 1 ? shade(skin.body, 8) : skin.body);
-      break;
-    case 'gradient':
-      out.set(skin.head).lerp(new THREE.Color(skin.body), Math.min(1, i / Math.max(4, n - 1)));
-      break;
-    case 'rainbow':
-      out.setHSL(((i * 0.07 - t * 0.15) % 1 + 1) % 1, 0.85, 0.58);
-      break;
-    case 'holo':
-      out.setHSL(((i * 0.04 + t * 0.1) % 1 + 1) % 1, 0.6, 0.82);
-      break;
-    case 'metal':
-    case 'ice':
-      out.set(skin.body);
-      break;
-    default:
-      if (hasMap) out.set('#ffffff');
-      else out.set(skin.body);
-  }
-  return out.multiplyScalar(taper);
-}
-
 export function SnakeBody(props: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
-  return props.skin.shape ? <ShapedSnake {...props} /> : <ClassicSnake {...props} />;
-}
-
-function ClassicSnake({ frame, skin, hat, trail, alwaysTrail }: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
-  const mats = useMemo(() => makeSkinMaterials(skin), [skin]);
-  useEffect(() => () => mats.dispose(), [mats]);
-  const inst = useRef<THREE.InstancedMesh>(null);
-  const spikes = useRef<THREE.InstancedMesh>(null);
-  const head = useRef<THREE.Group>(null);
-  const tongue = useRef<THREE.Mesh>(null);
-  const aura = useRef<THREE.Mesh>(null);
-  const shield = useRef<THREE.Mesh>(null);
-  const lids = useRef<THREE.Group>(null);
-  const yaw = useRef(0);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), c: new THREE.Color(), e: new THREE.Euler() }), []);
-  const tail = useRef(new THREE.Vector3());
-  const spikeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: skin.accent, roughness: 0.4 }), [skin]);
-  useEffect(() => () => spikeMat.dispose(), [spikeMat]);
-
-  useFrame((state, delta) => {
-    const f = frame();
-    const t = state.clock.elapsedTime;
-    mats.animate(t);
-    const n = f.segments.length;
-    const ease = f.t * f.t * (3 - 2 * f.t);
-    const mesh = inst.current;
-    const sp = spikes.current;
-    if (!mesh || !sp) return;
-    let spikeCount = 0;
-    for (let i = 1; i < Math.min(n, MAX); i++) {
-      const cur = f.segments[i] as Vec;
-      const prev = f.prev[i] ?? cur;
-      const jump = Math.abs(cur.x - prev.x) + Math.abs(cur.z - prev.z) > 1.5;
-      const x = jump ? cur.x : prev.x + (cur.x - prev.x) * ease;
-      const z = jump ? cur.z : prev.z + (cur.z - prev.z) * ease;
-      const wob = f.alive && !f.still ? Math.sin(t * 8 - i * 0.7) * 0.03 : 0;
-      const sc = Math.max(0.58, 0.96 - i * 0.012) * (i === n - 1 ? 0.78 : 1) * (1 + gulp(f, i));
-      tmp.p.set(x, wob, z);
-      tmp.s.set(sc, sc, sc);
-      tmp.q.identity();
-      tmp.m.compose(tmp.p, tmp.q, tmp.s);
-      mesh.setMatrixAt(i - 1, tmp.m);
-      mesh.setColorAt(i - 1, segmentColor(skin, i, n, t, tmp.c));
-      if (i % 2 === 1 && i < n - 1) {
-        tmp.p.set(x, wob + 0.42 * sc, z);
-        tmp.s.set(sc, sc, sc);
-        tmp.m.compose(tmp.p, tmp.q, tmp.s);
-        sp.setMatrixAt(spikeCount++, tmp.m);
-      }
-      if (i === n - 1) tail.current.set(x, 0.1, z);
-    }
-    mesh.count = Math.max(0, Math.min(n, MAX) - 1);
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    sp.count = spikeCount;
-    sp.instanceMatrix.needsUpdate = true;
-
-    const h = head.current;
-    if (h && n) {
-      const cur = f.segments[0] as Vec;
-      const prev = f.prev[0] ?? cur;
-      const jump = f.teleported || Math.abs(cur.x - prev.x) + Math.abs(cur.z - prev.z) > 1.5;
-      h.position.set(jump ? cur.x : prev.x + (cur.x - prev.x) * ease, 0.04 + (f.alive ? Math.sin(t * 8) * 0.03 : -0.1), jump ? cur.z : prev.z + (cur.z - prev.z) * ease);
-      // turn smoothly
-      const target = DIR_ANGLE[f.dir];
-      let d = target - yaw.current;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      yaw.current += d * Math.min(1, delta * 18);
-      h.rotation.y = yaw.current;
-      const bite = f.still ? 0 : Math.max(0, 1 - f.eatAge * 5);
-      h.scale.set(1 + bite * 0.18, 1 - bite * 0.1, 1 + bite * 0.18);
-      const hit = f.still ? 0 : Math.max(0, 1 - f.hitAge * 2.5);
-      h.position.x += Math.sin(t * 70) * 0.09 * hit;
-      const visible = !f.invincible || Math.floor(t * 12) % 2 === 0;
-      h.visible = visible;
-      mesh.visible = visible;
-    }
-    if (tongue.current) {
-      const flick = (t % 2.2) < 0.35 ? Math.sin(((t % 2.2) / 0.35) * Math.PI) : 0;
-      tongue.current.scale.set(1, 0.2 + flick, 1);
-      tongue.current.visible = flick > 0.02;
-    }
-    if (lids.current) lids.current.scale.y = (t % 3.7) < 0.12 ? 0.1 : 1;
-    if (aura.current) {
-      aura.current.visible = f.raging;
-      const s = 1.25 + Math.sin(t * 14) * 0.08;
-      aura.current.scale.set(s, s, s);
-    }
-    if (shield.current) {
-      shield.current.visible = f.shielded;
-      shield.current.rotation.y = t * 1.5;
-    }
-  });
-
-  return (
-    <group>
-      <instancedMesh ref={inst} args={[bodyGeo, mats.body, MAX]} castShadow receiveShadow frustumCulled={false} />
-      <instancedMesh ref={spikes} args={[undefined, spikeMat, MAX]} frustumCulled={false}>
-        <coneGeometry args={[0.13, 0.3, 4]} />
-      </instancedMesh>
-      <group ref={head}>
-        <mesh geometry={headGeo} material={mats.head} castShadow />
-        <mesh geometry={snoutGeo} material={mats.head} position={[0, -0.1, -0.56]} castShadow />
-        {/* nostrils */}
-        <mesh position={[0.14, 0.02, -0.77]}>
-          <sphereGeometry args={[0.04, 8, 8]} />
-          <meshBasicMaterial color="#111" />
-        </mesh>
-        <mesh position={[-0.14, 0.02, -0.77]}>
-          <sphereGeometry args={[0.04, 8, 8]} />
-          <meshBasicMaterial color="#111" />
-        </mesh>
-        {/* eyes */}
-        <group ref={lids}>
-          {[0.27, -0.27].map((x) => (
-            <group key={x} position={[x, 0.24, -0.3]}>
-              <mesh>
-                <sphereGeometry args={[0.17, 16, 16]} />
-                <meshStandardMaterial color="#ffffff" roughness={0.2} />
-              </mesh>
-              <mesh position={[0, 0, -0.12]} scale={[0.7, 1.15, 0.7]}>
-                <sphereGeometry args={[0.09, 12, 12]} />
-                <meshStandardMaterial color={skin.eye} emissive={skin.eye} emissiveIntensity={0.35} roughness={0.2} />
-              </mesh>
-              <mesh position={[0.04, 0.05, -0.18]}>
-                <sphereGeometry args={[0.03, 8, 8]} />
-                <meshBasicMaterial color="#ffffff" />
-              </mesh>
-            </group>
-          ))}
-        </group>
-        <mesh ref={tongue} position={[0, -0.16, -0.82]} rotation={[Math.PI / 2, 0, 0]}>
-          <coneGeometry args={[0.05, 0.42, 4]} />
-          <meshStandardMaterial color="#ff0033" emissive="#990022" emissiveIntensity={0.5} />
-        </mesh>
-        <mesh ref={aura} visible={false}>
-          <sphereGeometry args={[0.6, 16, 16]} />
-          <meshBasicMaterial color="#f97316" transparent opacity={0.28} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
-        <mesh ref={shield} visible={false}>
-          <icosahedronGeometry args={[0.75, 1]} />
-          <meshBasicMaterial color="#60a5fa" transparent opacity={0.25} wireframe />
-        </mesh>
-        {hat && (
-          <group position={[0, 0.41, -0.05]}>
-            <HatModel hat={hat} />
-          </group>
-        )}
-      </group>
-      {trail && <SnakeTrail trail={trail} source={tail} always={alwaysTrail} />}
-    </group>
-  );
+  return <ShapedSnake {...props} />;
 }
 
 const TRAIL_N = 70;
