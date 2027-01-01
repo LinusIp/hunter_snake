@@ -122,6 +122,9 @@ function Floor({ tiles, theme, low }: { tiles: Tile[]; theme: Theme; low: boolea
   );
 }
 
+/** multiplies a scorched tile: green goes dry and olive, brightness stays above ~75% */
+const SINGE = new THREE.Color(0.92, 0.8, 0.62);
+
 function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; scorch: { tint: string; amount: number } | null }) {
   const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const mats = kitMaterials();
@@ -132,7 +135,6 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
     const one = new THREE.Vector3(1, 1, 1);
     const p = new THREE.Vector3();
     const col = new THREE.Color();
-    const burnt = new THREE.Color(scorch?.tint ?? '#000');
     for (const mesh of refs.current) {
       if (!mesh) continue;
       cells.forEach((c, i) => {
@@ -144,7 +146,8 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
         col.setRGB(j, j, j);
         // burnt grass creeps in from the board's edges only, and stays sparse
         const edge = Math.max(Math.abs(c.x), Math.abs(c.z)) / GRID;
-        if (scorch && scorch.amount > 0 && edge > 0.72 && hash(c.x, c.z, 21) < scorch.amount * 0.35) col.multiply(burnt).multiplyScalar(1.7);
+        // a light singe: drier and a little darker, never below ~75% of the tile, so it can't be mistaken for a pit
+        if (scorch && scorch.amount > 0 && edge > 0.72 && hash(c.x, c.z, 21) < scorch.amount * 0.35) col.multiply(SINGE);
         mesh.setColorAt(i, col);
       });
       mesh.instanceMatrix.needsUpdate = true;
