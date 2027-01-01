@@ -19,15 +19,22 @@ const VALLEY: WorldStyle = {
     capTile('#8d5b36', '#98ca5c'),
     stoneTile('#efdaa2', '#e0c68a', { n: 3, side: '#c9a873' }),
     stoneTile('#bdb5a8', '#a99f91', { n: 5, side: '#8f877c' }),
+    // grass with a few tiny daisies and a pebble: decoration only, flat enough never to hide anything
+    (k, v) => {
+      capTile('#8d5b36', '#a0d062', { tuft: '#7fb548' })(k, v);
+      for (let i = 0; i < 3; i++) k.at(-0.25 + i * 0.22, 0, (i % 2 ? 0.2 : -0.15), i, 0.55, () => P.flower(k, i === 1 ? '#f9a8d4' : '#ffffff', 1));
+      k.ball('#b3ab9f', 0.28, 0.01, 0.28, 0.07, 0.04, 0.06, { seg: 6 });
+    },
   ],
   pick: (x, z) => {
     // grass everywhere, with two winding paths of sand, paved here and there with warm grey stone
     const p1 = Math.abs(noise2(x * 0.2 + 3, z * 0.2, 11) - 0.5);
     const p2 = Math.abs(noise2(x * 0.2, z * 0.2 + 9, 17) - 0.5);
     if (Math.min(p1, p2) < 0.045) return hash(x, z, 4) < 0.3 ? 3 : 2;
-    return hash(x, z) > 0.5 ? 0 : 1;
+    const h = hash(x, z);
+    return h < 0.12 ? 4 : h > 0.56 ? 0 : 1;
   },
-  scorch: { tint: '#d8a872', variants: [0, 1] },
+  scorch: { tint: '#d8a872', variants: [0, 1, 4] },
   land: capTile('#8d5b36', '#8fcb50', { tuft: '#6fae3c' }),
   land2: stoneTile('#efdaa2', '#e0c68a', { n: 3, side: '#c9a873' }),
   boulder: (k, v) => {
