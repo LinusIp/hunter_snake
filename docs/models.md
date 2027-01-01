@@ -1,0 +1,149 @@
+# Models
+
+The snakes, skins and people are drawn in `src/render` (the models agent's area). There are two sources for
+their geometry:
+
+1. **Procedural models** (`src/render/models/`, `Shapes.tsx`, `People.tsx`). They are always available and
+   are also the fallback.
+2. **Sculpted parts** made with Tripo image-to-3D from crops of the concept art. These replace the
+   procedural parts of a skin once they load.
+
+Compare any model with its concept:
+
+- Procedural models: `node scripts/models.mjs` writes `docs/screenshots/models/*-vs-concept.webp`.
+- Sculpted parts: `node scripts/models.mjs docs/screenshots/models/glb glb` does the same for the parts.
+
+Both need `npm run dev`.
+
+## Sculpted parts (Tripo GLB)
+
+### How to add a skin's parts
+
+1. Make one GLB per part in Tripo, from the crops in `docs/concepts/dragon-parts/`:
+
+   | File | Made from | What it is |
+   |---|---|---|
+   | `head.glb` | `dragon-head-front.png`, `dragon-head-side.png` | the head, looking forward |
+   | `block.glb` | `dragon-body-block.png` | one body block with its gold plate and maroon belly band |
+   | `tail.glb` | `dragon-tail.png` | the tail tip with the spike |
+   | `wing.glb` | `dragon-wing.png` | one (right) wing; the left one is its mirror |
+   | `whole.glb` | `dragon-whole-34.png` | the whole dragon, upright, in the shop pose |
+
+2. Put them in `assets/models-src/<skin id>/` (for example `assets/models-src/x_dragon/head.glb`). That
+   folder is not committed.
+3. Run `node scripts/glb.mjs x_dragon`. For each part it:
+   - simplifies the mesh;
+   - resizes the textures to 1024 px (head, whole) or 512 px (block, tail, wing) and converts them to WebP;
+   - quantises the vertices and compresses them with meshopt;
+   - normalises the part to the game's axes (below).
+
+   It writes `public/models/<skin>/<part>.glb` and lists the part in `public/models/manifest.json`, then
+   prints each part's size and the skin's total against the 1.5 MB budget.
+4. Commit `public/models/`.
+
+### Fixing a badly placed part
+
+If a part comes out the wrong way round or the wrong size, add `assets/models-src/<skin>/parts.json` with
+overrides per part and run the script again. For example:
+
+```json
+{ "head": { "rotateY": 0 }, "wing": { "rotateY": 90, "fit": ["y", 1.4] }, "block": { "ratio": 0.15, "tex": 256 } }
+```
+
+The keys mean:
+
+- `rotateY` / `rotateX`: degrees. Tripo models usually face +z, and the head has to face -z.
+- `fit`: `[axis, length]`, the size the part is scaled to.
+- `at`: where its bounding box sits. Each axis takes `'c'` for centred, or a value for one face, such as
+  `minY: -0.45`.
+- `ratio`: how much of the mesh to keep when simplifying.
+- `tex`: the texture size in pixels.
+
+### Axes and defaults
+
+The game's axes: y up, the head looking down -z, and one body block is a 0.9 cube on a 1.0 grid, with the floor
+at y = -0.5.
+
+| Part | Scaled to | Placed |
+|---|---|---|
+| head | 1.2 wide | centred in x, bottom at y = -0.45, back of the skull at z = 0.55 (it meets the first block) |
+| block | 0.9 wide | centred |
+| tail | 0.9 wide, then scaled with the taper | front at z = 0, spike towards +z |
+| wing | longest side 1.7 | root at x = 0; it is flapped about its root and mirrored for the other side |
+| whole | 2.4 tall | standing on y = 0, centred |
+
+### How the game uses them
+
+See `src/render/models/Glb.tsx`.
+
+- `useSkinParts(skin)` loads a skin's parts lazily the first time the skin is drawn. Until they arrive, or if a
+  file fails to load, the procedural parts stay on screen.
+- **Block:** an instanced mesh per material, on exactly the procedural blocks' matrices: the same taper, body
+  wave, gulp bulge and tail wag.
+- **Head:** `GlbHead` squashes and stretches open when food is ahead and snaps on the bite. Its blink is a quick
+  squash, because a baked face has no lids. The flame breath still comes out of the mouth.
+- **Wing:** `GlbWings` flaps about the root, in step with the speed, and tucks in when hit.
+- **Whole:** `GlbShowcase` plays a gentle idle (breathing, a slow turn) for the pedestal, the thumbnails and
+  cut-scenes. Until the file loads it shows a fallback you pass in.
+
+## The six sculpted dragons
+
+Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not assembled from primitives.
+
+- `scripts/sculpt/`: each part is a smooth blend of shapes (a signed distance field) built to coordinates
+  measured off the concept. `node scripts/sculpt/build.mjs [part]` meshes it, bakes its ambient shading and
+  writes `public/models/sculpt/*.glb`. Edit the numbers in `crimson-head.mjs`, `phoenix-head.mjs` or `body.mjs`.
+- `src/render/models/dragons.ts`: colours, eyes and options per dragon. Meshes carry region weights, not
+  colours, so one sculpt serves several skins.
+- `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
+- `crystals.ts` (Glacier's ice) and `plumage.ts` (feather wings, crests, tail plumes) are built at run time.
+- Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
+
+Compare with the concept (needs `npm run dev`):
+
+```
+node scripts/fit.mjs out.png front side three                      # Crimson's head crops
+node scripts/fit.mjs out.png sheet-front sheet-side sheet-three row
+SHEET=docs/concepts/12-skin-glacier-sheet.webp Q=skin=x_glacier node scripts/fit.mjs out.png sheet-side
+Q=skin=x_phoenix node scripts/fit.mjs out.png sheet-phoenix
+CARD=2,1 Q=skin=x_jade node scripts/fit.mjs out.png sheet-card     # column,row of the shop card
+```
+
+Each row of the result is the concept, the render, and the two blended.
+
+## Dragon proportions and palette
+
+These are for the older block dragon, now the fallback while the sculpt loads. Measured from `docs/concepts/01-dragon-sheet.webp`, side row. The colours are sampled in light and
+shade.
+
+### Proportions
+
+| Measure | Concept | Procedural model |
+|---|---|---|
+| head length / block length | ≈ 2.0 | 1.9 (skull 0.96 + snout 0.84, ×1.1) |
+| head height / block height | ≈ 1.35 | 1.2 |
+| head width / block width | ≈ 1.2 | 1.2 |
+| eye diameter / head height | ≈ 0.33 | 0.36 |
+| horn length / head length | ≈ 0.55, curving back, ridged | 0.5, 7 ridges |
+| blocks, head to tail | 14 | as many as the snake is long |
+| last block / first block | ≈ 0.35 | 0.38 (`thin`) |
+| taper | flat for the first third, then even | full size, then a smooth run over the last 11 blocks |
+| gold plate / block top | ≈ 0.55 × 0.5, thick and bevelled | 0.54 × 0.5 × 0.17, bevel 0.065 |
+| belly band | the lower ≈ 35 % | the lower 36 % |
+| tail spike length / last block | ≈ 1.3 | 1.3 (0.62 cone with a collar) |
+| wing height above the back / block height | ≈ 1.3 | 1.35 (knuckle at 0.74, tips to 1.2 out) |
+
+### Palette
+
+| Part | Concept (lit / shade) | Model |
+|---|---|---|
+| body | `#ba4a3c` / `#973126` | top `#b5392b`, alternate `#9c2f25` |
+| belly band | `#6b211a` | `#63191a` |
+| plate | `#b0845a` | `#b98c52` |
+| tail spike | `#916339` | `#a6773f` |
+| iris | `#e5a858` (amber, with a darker rim) | `#f29a1d`, painted gradient |
+| wing membrane | `#6f352a` | `#86261f` |
+| wing bone | beige | `#d9b68c` |
+| horn | brown, lighter ridges | `#6b3f1d` to `#a87a45` |
+
+The surface is satin clay: roughness 0.62, sheen 0.55, no noise textures.

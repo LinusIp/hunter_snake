@@ -133,7 +133,7 @@ export function App() {
   const damage = useMemo(() => {
     const p = getState().progress;
     const done = LEVELS.filter((l) => l.world === world && (p.levels[String(l.id)]?.stars ?? 0) > 0).length;
-    return 0.8 * (1 - done / 10);
+    return 0.5 * (1 - done / 10);
   }, [active, world]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a new day brings new quests, also when the tab was left open overnight
@@ -201,7 +201,7 @@ export function App() {
           popupLayer={popupLayer}
           showcase={active === demo}
           resting={resting}
-          damage={healed ? 0 : damage}
+          damage={healed || active === demo ? 0 : damage}
           restored={healed}
           onFrame={active === demo ? undefined : onPlayFrame}
         />

@@ -499,24 +499,24 @@ const CANDY: WorldStyle = {
 
 // ================================================================ 7. HAUNTED HOLLOW
 const HAUNTED: WorldStyle = {
-  tiles: [capTile('#4a3e34', '#7a7a62', { tuft: '#64644c' }), stoneTile('#8a857c', '#7a756c', { n: 4 }), stoneTile('#6a5c4e', '#5a4e42', { n: 5 }), capTile('#4a3e34', '#6e6e58')],
+  tiles: [capTile('#4a3e52', '#6f948a', { tuft: '#5b8077' }), stoneTile('#9a93b2', '#878099', { n: 4 }), stoneTile('#7a6a86', '#6a5b76', { n: 5 }), capTile('#4a3e52', '#668b82')],
   pick: (x, z) => {
     const n = patch(x, z, 5);
     if (n < 0.32) return 1;
     if (n > 0.7) return 2;
     return hash(x, z) > 0.5 ? 0 : 3;
   },
-  land: capTile('#4a3e34', '#66664e', { tuft: '#55553e' }),
-  land2: stoneTile('#4a3e34', '#3e342c'),
-  boulder: (k, v) => P.tombstone(k, '#7a766e', Math.floor(v * 10)),
+  land: capTile('#4a3e52', '#5f8179', { tuft: '#507069' }),
+  land2: stoneTile('#7a6a86', '#6a5b76'),
+  boulder: (k, v) => P.tombstone(k, '#9a94a8', Math.floor(v * 10)),
   raised: 0.2,
-  cliff: ['#3a302a', '#2a2420'],
+  cliff: ['#4a3e52', '#3a3248'],
   under: 'roots',
   reach: 4,
   wobble: 1.6,
   lake: { deep: '#1a2a1a', shallow: '#3a5a2a', fall: '#6a8a4a', bed: '#2a2420', glow: 0.15 },
   wall: wallSet({
-    body: '#5e554c', cap: '#4a433c', post: '#4a433c', look: 'brick',
+    body: '#7a7090', cap: '#615878', post: '#615878', look: 'brick',
     extra: (k, nb) => {
       const along = nb.e || nb.w || !(nb.n || nb.s);
       for (let i = 0; i < 4; i++) {
@@ -528,35 +528,35 @@ const HAUNTED: WorldStyle = {
   }),
   life: [
     { kind: 'bat', count: 8, colors: ['#1f1f24'], r: [10, 16], y: [2, 6], speed: 1.4 },
-    { kind: 'wisp', count: 14, colors: ['#bef264', '#a7f3d0'], r: [9.5, 14], y: [0, 2] },
+    { kind: 'wisp', count: 14, colors: ['#ffd28a', '#a7f3e0'], r: [9.5, 14], y: [0, 2] },
   ],
   dress: (c) => {
     const { k } = c;
     const cs = c.take(3, 5, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#5e554c', roof: '#3f6212', banner: '#65a30d', door: c.restored ? '#ffb347' : '#a3e635' }));
-    scatter(c, 12, 2, 7, (i) => P.deadTree(k, i % 2 ? '#3a302a' : '#2a2420'), { scale: [1, 1.6] });
+    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#7a7090', roof: '#4c3f7a', banner: '#7fe0c8', door: '#ffb347' }));
+    scatter(c, 12, 2, 7, (i) => P.deadTree(k, i % 2 ? '#5a4a62' : '#4a3e52'), { scale: [1, 1.6] });
     scatter(c, 14, 1, 5, (i) => {
-      P.tombstone(k, tone('#7a766e', (i % 3) * 0.04).getStyle(), i);
+      P.tombstone(k, tone('#9a94a8', (i % 3) * 0.04).getStyle(), i);
       if (c.hurt(i)) k.box('#2a2018', 0, 0.02, 0.35, 0.36, 0.04, 0.5, { b: 0.4 });
     });
     scatter(c, 8, 1, 5, () => P.pumpkin(k, '#f97316', true));
     scatter(c, 4, 2, 5, (i) => P.fence(k, '#1f1f24', 1.6, c.hurt(80 + i)));
-    scatter(c, 4, 2, 5, () => P.lanternPost(k, '#1f1f24', c.restored ? '#ffb347' : '#a3e635', 1.2));
+    scatter(c, 7, 1, 5, () => P.lanternPost(k, '#2a2438', '#ffb347', 1.2));
     sprinkle(c, 30, () => P.tuft(k, '#5a5a3a', 1.2));
     ransack(c, { cloth: '#44403c', stripe: '#65a30d', load: 'sacks', extra: (kk) => { kk.box('#5a4838', 0, 0.02, 0, 0.5, 0.04, 0.8, { b: 0.4 }); kk.cyl('#6b4423', 0.3, 0.4, 0, 0.02, 0.02, 0.8, { seg: 5, rz: 0.4 }); } });
     bloom(c, ['#ffb347', '#fde68a', '#fb923c']);
   },
   backdrop: (c) => {
     const f = c.far;
-    f.at(12, -10, -40, -0.3, 1.5, () => {
-      f.box('#2a2430', 0, 6, 0, 8, 12, 6, { b: 0.05 });
-      f.box('#231f28', -3, 14, 0, 3, 8, 3, { b: 0.05, rz: 0.06 });
-      f.cone('#1a1620', -3, 20, 0, 2.6, 5, { seg: 4 });
-      f.cone('#1a1620', 1.5, 14, 0, 5, 5, { seg: 4 });
-      for (let i = 0; i < 6; i++) f.box(hash(i, 2) > 0.4 ? '#d9f99d' : '#1a1620', -2.5 + (i % 3) * 2.5, 4 + Math.floor(i / 3) * 4, 3.05, 1, 1.4, 0.1, { mat: hash(i, 2) > 0.4 ? 'glow' : 'clay', glow: 1.2, b: 0.1 });
+    f.at(16, -12, -58, -0.3, 1.0, () => {
+      f.box('#4a4262', 0, 6, 0, 8, 12, 6, { b: 0.05 });
+      f.box('#433b5a', -3, 14, 0, 3, 8, 3, { b: 0.05, rz: 0.06 });
+      f.cone('#2e2748', -3, 20, 0, 2.6, 5, { seg: 4 });
+      f.cone('#2e2748', 1.5, 14, 0, 5, 5, { seg: 4 });
+      for (let i = 0; i < 6; i++) f.box(hash(i, 2) > 0.25 ? '#ffcf7a' : '#2e2748', -2.5 + (i % 3) * 2.5, 4 + Math.floor(i / 3) * 4, 3.05, 1, 1.4, 0.1, { mat: hash(i, 2) > 0.25 ? 'glow' : 'clay', glow: 1.2, b: 0.1 });
     });
-    ring(c, 16, 24, 50, (i, x, z) => c.far.at(x, -12 + hash(i, 3) * 5, z, hash(i, 4) * 6, 3 + hash(i, 5) * 2, () => P.deadTree(f, '#1a1620')));
-    cloudSea(c, '#2b3350', -12, 24);
+    ring(c, 16, 24, 50, (i, x, z) => c.far.at(x, -12 + hash(i, 3) * 5, z, hash(i, 4) * 6, 3 + hash(i, 5) * 2, () => P.deadTree(f, '#3a3250')));
+    cloudSea(c, '#5a5488', -12, 24);
   },
 };
 

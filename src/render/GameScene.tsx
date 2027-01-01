@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { PLAY_FOV, PLAY_PITCH, fitBoard } from './fit.ts';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { THEMES } from '../game/themes.ts';
@@ -6,7 +7,7 @@ import { powerActive, isInvincible } from '../game/engine.ts';
 import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import type { Session } from '../state/session.ts';
 import { Board, FogOfWar } from './Board.tsx';
-import { EnemyView, PickupView } from './Actors.tsx';
+import { EatenSquash, EnemyView, PickupView } from './Actors.tsx';
 import { Scenery } from './Scenery.tsx';
 import { SnakeBody, type SnakeFrame } from './Snake.tsx';
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
@@ -103,7 +104,7 @@ function CameraRig({ session, view, showcase, reducedMotion }: { session: Sessio
       }
       return;
     }
-    const desiredFov = portrait ? 55 : 45;
+    const desiredFov = portrait ? 55 : PLAY_FOV;
     if (cam.fov !== desiredFov) {
       cam.fov = desiredFov;
       cam.updateProjectionMatrix();
@@ -115,18 +116,21 @@ function CameraRig({ session, view, showcase, reducedMotion }: { session: Sessio
     yaw.current += d * Math.min(1, delta * 6);
     const head = session.state.snake[0] ?? { x: 0, z: 0 };
     const follow = portrait;
-    const tx = follow ? Math.max(-4, Math.min(4, head.x)) : 0;
-    const tz = follow ? Math.max(-4, Math.min(4, head.z)) : 0;
-    target.current.lerp(new THREE.Vector3(tx, 0, tz), Math.min(1, delta * 3));
-    const dist = portrait ? 20 : 16.2 * Math.max(1, 1.5 / (size.width / size.height));
-    const pitch = portrait ? 1.0 : 0.8;
+    // a wide window shows the whole board; a phone held upright follows the snake
+    const fit = fitBoard(aspect);
+    const tx = follow ? Math.max(-4, Math.min(4, head.x)) : Math.sin(yaw.current) * fit.shift;
+    const tz = follow ? Math.max(-4, Math.min(4, head.z)) : Math.cos(yaw.current) * fit.shift;
+    target.current.lerp(new THREE.Vector3(tx, 0, tz), Math.min(1, delta * (follow ? 3 : 12)));
+    const dist = portrait ? 20 : fit.dist;
+    const pitch = portrait ? 1.0 : PLAY_PITCH;
     const sh = session.shake * (reducedMotion ? 0 : 0.35);
     cam.position.set(
       target.current.x + Math.sin(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
       Math.sin(pitch) * dist + (Math.random() - 0.5) * sh,
       target.current.z + Math.cos(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
     );
-    cam.lookAt(target.current.x, -0.5, target.current.z - 0.5);
+    if (portrait) cam.lookAt(target.current.x, -0.5, target.current.z - 0.5);
+    else cam.lookAt(target.current.x, 0, target.current.z);
   });
   return null;
 }
@@ -144,6 +148,7 @@ function Actors({ session }: { session: Session }) {
       {s.pickups.map((p) => (
         <PickupView key={p.id} pickup={p} theme={theme} state={get} />
       ))}
+      <EatenSquash state={get} />
     </group>
   );
 }

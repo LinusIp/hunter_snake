@@ -21,7 +21,7 @@ export type ShapeId =
   | 'dragon' | 'phoenix' | 'mech' | 'crystal' | 'skeleton' | 'kraken' | 'eel' | 'galaxy' | 'ninja' | 'train'
   | 'plush' | 'gummy' | 'bee' | 'tiger' | 'ghost' | 'cactus' | 'golem' | 'unicorn';
 
-export type Unlock = { type: 'achievement'; id: string } | { type: 'level'; level: number };
+export type Unlock = { type: 'achievement'; id: string } | { type: 'level'; level: number } | { type: 'event'; id: string };
 
 interface Base {
   id: string;
@@ -147,6 +147,13 @@ const SKIN_ROWS: SkinRow[] = [
   ['comboist', 'Combo Master', 'epic', 'rainbow', '#f472b6', '#22d3ee', '#fde047', '#111827', 'Hit a x5 combo'],
   ['gourmet', 'Gourmet', 'rare', 'stripes', '#fde68a', '#b91c1c', '#ffffff', '#000000', 'Ate 500 castles'],
   ['daily', 'Loyal Serpent', 'rare', 'bands', '#86efac', '#1d4ed8', '#fde047', '#ffffff', 'A 7-day streak'],
+  // weekly events: earned by playing, never sold (shared/events.ts)
+  ['ev_frost', 'Snowdrift', 'epic', 'ice', '#ffffff', '#8fd3f5', '#e0f7ff', '#0b5c8a', 'Fresh from the crystal caves'],
+  ['ev_bloom', 'Wildflower', 'epic', 'spots', '#5fbf3f', '#2f7d32', '#ff8fb8', '#1a2e05', 'Blossoms on every block'],
+  ['ev_sugar', 'Sugar Cube', 'epic', 'candy', '#ffb3d1', '#fff0f6', '#7fe0d0', '#5b1a3a', 'Rolled in sprinkles'],
+  ['ev_tide', 'Tidepool', 'epic', 'gradient', '#35d6c5', '#1465a8', '#ffb37a', '#062a45', 'Carries the sea along'],
+  ['ev_lantern', 'Lantern', 'epic', 'glow', '#ffb347', '#3a2344', '#ffe08a', '#2a1030', 'A warm light in the dark'],
+  ['ev_brass', 'Bandmaster', 'epic', 'metal', '#e0a63a', '#6b3f1d', '#c0392b', '#1c120a', 'Polished for the parade'],
 ];
 
 type ShapedRow = [id: string, name: string, shape: ShapeId, pattern: Pattern, head: string, body: string, accent: string, eye: string, price: number, desc: string];
@@ -170,6 +177,11 @@ const SHAPED_ROWS: ShapedRow[] = [
   ['x_cactus', 'Cactus Serpent', 'cactus', 'stripes', '#65a30d', '#3f6212', '#bef264', '#111827', 5500, 'Prickly spines and a flower on top.'],
   ['x_golem', 'Magma Golem', 'golem', 'lava', '#f97316', '#292524', '#fde047', '#fde047', 8000, 'Stone chunks held together by glowing magma.'],
   ['x_unicorn', 'Unicorn Serpent', 'unicorn', 'rainbow', '#fdf4ff', '#f5d0fe', '#a5f3fc', '#7c3aed', 8500, 'A horn, a rainbow mane, and sparkles.'],
+  // baby-dragon variants of the dragon model (docs/concepts/09-shop-screen-v2.webp); their looks are in render/models/looks.ts
+  ['x_glacier', 'Glacier', 'dragon', 'solid', '#eef6fb', '#7fb6e0', '#a8d8f0', '#3aa0e8', 8000, 'Ice-crystal horns and frosted wings. Snow falls where it passes.'],
+  ['x_shadow', 'Shadow', 'dragon', 'solid', '#2b2733', '#6d3fb0', '#8a5cf0', '#b36cff', 8500, 'Curled horns and a violet glow. Wisps trail in the dark.'],
+  ['x_sakura', 'Sakura', 'dragon', 'solid', '#f6c6d6', '#fff3f6', '#f7a8c0', '#7a3b52', 9000, 'Cherry blossoms on its crest and petals on the wind.'],
+  ['x_jade', 'Jade', 'dragon', 'solid', '#2f9e6a', '#1f6b47', '#d8a63c', '#f0c040', 9500, 'Gold horns, gold trim and wings like leaves.'],
 ];
 
 const EARNED: Record<string, Unlock> = {
@@ -180,6 +192,12 @@ const EARNED: Record<string, Unlock> = {
   comboist: { type: 'achievement', id: 'combo5' },
   gourmet: { type: 'achievement', id: 'castles500' },
   daily: { type: 'achievement', id: 'streak7' },
+  ev_frost: { type: 'event', id: 'frost' },
+  ev_bloom: { type: 'event', id: 'bloom' },
+  ev_sugar: { type: 'event', id: 'sugar' },
+  ev_tide: { type: 'event', id: 'tide' },
+  ev_lantern: { type: 'event', id: 'lantern' },
+  ev_brass: { type: 'event', id: 'brass' },
 };
 
 function priceFor(rarity: Rarity, i: number): number {
@@ -189,6 +207,9 @@ function priceFor(rarity: Rarity, i: number): number {
   return Math.max(50, base + (rarity === 'common' ? bump / 2 : rarity === 'rare' ? bump : bump * 4));
 }
 
+/** Models still being made: kept here with their prices, but not in the game yet. */
+const DRAFTS = new Set(['x_glacier', 'x_shadow', 'x_sakura', 'x_jade']);
+
 export const SKINS: SkinItem[] = [
   ...SKIN_ROWS.map(([id, name, rarity, pattern, head, body, accent, eye, desc], i): SkinItem => ({
     kind: 'skin', id, name, rarity, pattern, head, body, accent, eye, desc,
@@ -196,7 +217,7 @@ export const SKINS: SkinItem[] = [
     free: i < 6 ? true : undefined,
     unlock: EARNED[id],
   })),
-  ...SHAPED_ROWS.map(([id, name, shape, pattern, head, body, accent, eye, price, desc]): SkinItem => ({
+  ...SHAPED_ROWS.filter(([id]) => !DRAFTS.has(id)).map(([id, name, shape, pattern, head, body, accent, eye, price, desc]): SkinItem => ({
     kind: 'skin', id, name, rarity: 'exotic', shape, pattern, head, body, accent, eye, price, desc,
   })),
 ];

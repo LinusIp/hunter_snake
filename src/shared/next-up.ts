@@ -3,6 +3,7 @@
  * how near each one is, so there is always something within reach.
  */
 import { LEVELS } from '../game/levels.ts';
+import { featOf } from '../game/feats.ts';
 import { challengeIdAt, challengeDay } from '../game/challenge.ts';
 import { STAGES } from '../story/data.ts';
 import { stageOf } from '../story/logic.ts';
@@ -11,7 +12,7 @@ import { CHALLENGE_AFTER, questDef } from './habits.ts';
 import { clutchesWaiting, readyToHatch, warmth } from './nest.ts';
 import { isUnlocked, type Progress } from './progress.ts';
 
-export type GoalKind = 'level' | 'star' | 'evolution' | 'skin' | 'quest' | 'hatch' | 'challenge';
+export type GoalKind = 'level' | 'star' | 'evolution' | 'skin' | 'quest' | 'hatch' | 'challenge' | 'feat';
 export interface Goal {
   kind: GoalKind;
   text: string;
@@ -66,7 +67,12 @@ export function nextUp(p: Progress, now: number, max = 3): Goal[] {
   }
   if (star) rest.push(star);
 
-  // the best skin the player is well on the way to affording, otherwise the cheapest
+  // a level played to three stars still hides something
+  const secret = LEVELS.find((l) => stars(l.id) >= 3 && !p.levels[String(l.id)]?.feat);
+  const feat = secret && featOf(secret.id);
+  if (secret && feat) rest.push({ kind: 'feat', text: `Hidden challenge on ${secret.world}-${secret.index}: ${feat.text[0]!.toLowerCase()}${feat.text.slice(1)}`, n: 0, need: 1, levelId: secret.id });
+
+  // the cheapest skin that is still out of reach
   const skins = [...ITEM_BY_ID.values()].filter((i) => i.kind === 'skin' && isForSale(i) && !p.owned.includes(i.id) && i.price > p.coins).sort((a, b) => a.price - b.price);
   const skin = skins[0];
   if (skin) rest.push({ kind: 'skin', text: `${skin.name} skin`, n: p.coins, need: skin.price, itemId: skin.id });

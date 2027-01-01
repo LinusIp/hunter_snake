@@ -28,6 +28,8 @@ export interface Habit {
   challenge: { day: string; best: number; stars: number };
   challengeWins: number;
   nest: Nest;
+  /** Points in this week's event (events.ts). */
+  event: { week: number; points: number };
 }
 /** The incubator (rules in nest.ts). */
 export interface Nest {
@@ -76,7 +78,7 @@ export const questDef = (id: string): QuestDef | undefined => BY_ID.get(id);
 /** What habits need to know about the player; Progress fits it. */
 export interface Player { coins: number; levels: Record<string, { stars: number }>; stats: { coinsEarned: number }; daily: { last: string; streak: number }; habit: Habit }
 
-export const newHabit = (): Habit => ({ tz: 0, day: '', quests: [], rerolled: false, fullDays: 0, shards: 0, shields: 0, challenge: { day: '', best: 0, stars: 0 }, challengeWins: 0, nest: { warming: null, hatched: [], found: [], companion: 0 } });
+export const newHabit = (): Habit => ({ tz: 0, day: '', quests: [], rerolled: false, fullDays: 0, shards: 0, shields: 0, challenge: { day: '', best: 0, stars: 0 }, challengeWins: 0, nest: { warming: null, hatched: [], found: [], companion: 0 }, event: { week: 0, points: 0 } });
 
 // ------------------------------------------------------------------ days
 
@@ -257,6 +259,8 @@ export function sanitizeHabit(input: unknown): Habit {
   h.challengeWins = int(o.challengeWins, 100_000);
   const c = o.challenge;
   if (c && typeof c === 'object' && isDay(c.day)) h.challenge = { day: c.day, best: int(c.best, 10_000_000), stars: int(c.stars, 3) };
+  const ev = o.event;
+  if (ev && typeof ev === 'object') h.event = { week: int(ev.week, 100_000), points: int(ev.points, 100_000) };
   const n = o.nest;
   if (n && typeof n === 'object') {
     const world = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= WORLD_COUNT;

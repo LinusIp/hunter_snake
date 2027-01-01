@@ -12,6 +12,7 @@ import {
 import { challengeDay, challengeIdFor, challengeLevel, isChallenge } from '../game/challenge.ts';
 import { CHALLENGE_AFTER, migratedHabit, rerollQuest, rollDay, setTimeZone } from '../shared/habits.ts';
 import { NEST_ERRORS, nestAction, type NestAction } from '../shared/nest.ts';
+import { EVENT_GOAL, eventOfWeek } from '../shared/events.ts';
 import { clutchHome } from '../story/logic.ts';
 import { dayKey } from '../shared/catalog.ts';
 import { checkName, checkRun, defaultName, readRun, serverStars } from '../shared/validate.ts';
@@ -123,7 +124,7 @@ export function capMigrated(input: unknown): Progress {
   for (const l of LEVELS) {
     const rec = local.levels[String(l.id)];
     if (!rec || rec.stars <= 0 || !isUnlocked(p, l.id)) break;
-    p.levels[String(l.id)] = { stars: Math.min(3, rec.stars), best: Math.min(rec.best, l.maxScore), bestTimeMs: Math.max(rec.bestTimeMs, l.minTimeMs), clears: Math.min(rec.clears, 500) };
+    p.levels[String(l.id)] = { stars: Math.min(3, rec.stars), best: Math.min(rec.best, l.maxScore), bestTimeMs: Math.max(rec.bestTimeMs, l.minTimeMs), clears: Math.min(rec.clears, 500), ...(rec.feat ? { feat: true } : {}) };
   }
   p.stats = { ...local.stats, bestScore: Math.min(local.stats.bestScore, 500_000) };
   p.coins = Math.min(local.coins, 3000);
@@ -140,6 +141,11 @@ export function capMigrated(input: unknown): Progress {
   }
   p.daily = local.daily;
   p.habit = migratedHabit(local.habit);
+  // one event's progress comes along, with its skin if the points are there
+  const ev = local.habit.event;
+  p.habit.event = { week: ev.week, points: Math.min(ev.points, EVENT_GOAL) };
+  const evSkin = eventOfWeek(ev.week).skin;
+  if (ev.points >= EVENT_GOAL && local.owned.includes(evSkin)) p.owned.push(evSkin);
   // hatchlings are for looks only, but they need their eggs
   const nest = p.habit.nest;
   nest.hatched = nest.hatched.filter((w) => clutchHome(p, w));

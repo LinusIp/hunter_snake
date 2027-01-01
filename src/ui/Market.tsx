@@ -1,3 +1,4 @@
+import { eventOfSkin, nextRun } from '../shared/events.ts';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BUNDLES, DEAL_DISCOUNT, ITEMS, ITEM_BY_ID, RARITY, bundlePrice, dailyDeals, isForSale, priceToday,
@@ -20,6 +21,12 @@ type Tab = 'deals' | 'skin' | 'hat' | 'trail' | 'bundles';
 function unlockText(item: Item): string | null {
   if (!item.unlock) return null;
   if (item.unlock.type === 'level') return `Clear level ${item.unlock.level} to earn it.`;
+  if (item.unlock.type === 'event') {
+    const e = eventOfSkin(item.id);
+    if (!e) return null;
+    const start = nextRun(e.id, Date.now());
+    return start <= Date.now() ? `Earn it this week in ${e.name}.` : `Earn it in ${e.name}, back on ${new Date(start).toLocaleDateString(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' })}.`;
+  }
   const a = ACHIEVEMENTS.find((x) => x.id === (item.unlock as { id: string }).id);
   return a ? `Earned with the trophy ${a.name}: ${a.desc.toLowerCase()}.` : 'Earned with a trophy.';
 }

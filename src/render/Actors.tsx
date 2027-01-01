@@ -1,11 +1,11 @@
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Theme } from '../game/themes.ts';
 import type { Enemy, EnemyKind, Pickup, PowerKind } from '../game/types.ts';
 import type { GameState } from '../game/engine.ts';
 import { CLAY } from './clay.ts';
-import { castle, Person, type RoofStyle } from './People.tsx';
+import { castle, Person, type Act, type Role, type RoofStyle } from './People.tsx';
 
 const ROOF: Record<Theme['castleStyle'], RoofStyle> = { classic: 'cone', gothic: 'spike', arabian: 'dome', ice: 'crystal', volcanic: 'spike' };
 
@@ -56,12 +56,24 @@ function GhostModel({ color }: { color: string }) {
   );
 }
 
-const VILLAGERS = ['farmer', 'woman', 'beret'] as const;
+const VILLAGERS: Role[] = ['farmer', 'woman', 'beret'];
+
+/** What a person is doing, read every frame from the game state (no re-render). */
+function personAct(st: GameState, e: Enemy, kind: EnemyKind, x: number, z: number): Act {
+  const head = st.snake[0];
+  const dist = head ? Math.hypot(head.x - x, head.z - z) : 99;
+  const afraid = kind === 'villager' || (st.time < st.power.rage && kind !== 'boss');
+  if (afraid && dist < 1.8) return 'cower';
+  if (afraid && dist < 4.5) return 'flee';
+  return st.time - (e.movedAt ?? -1000) < 420 ? 'walk' : 'idle';
+}
+/** The knights' tunic per world, where the theme's own colour doesn't suit. */
 const KNIGHT: Partial<Record<Theme['id'], string>> = { VALLEY: '#4a7fb5' };
 
 export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossIndex }: { id: number; kind: EnemyKind; state: () => GameState; theme: Theme; bossIndex: number }) {
   const ref = useRef<THREE.Group>(null);
   const yaw = useRef(0);
+  const act = useRef<Act>('idle');
   useFrame((s, delta) => {
     const g = ref.current;
     const st = state();
@@ -72,31 +84,31 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
     const x = e.prev.x + (e.pos.x - e.prev.x) * k;
     const z = e.prev.z + (e.pos.z - e.prev.z) * k;
     const t = s.clock.elapsedTime;
-    const hop = kind === 'ghost' ? 0 : Math.abs(Math.sin(t * 5 + id * 1.7)) * 0.12 * (kind === 'boss' ? 0.5 : 1);
+    act.current = kind === 'ghost' ? 'idle' : personAct(st, e, kind, x, z);
+    const hop = kind === 'ghost' ? 0 : act.current === 'walk' ? Math.abs(Math.sin(t * 5 + id * 1.7)) * 0.05 : 0;
     g.position.set(x, hop - 0.5, z);
     const head = st.snake[0];
     let target = yaw.current;
-    if (kind === 'villager' && head) target = Math.atan2(x - head.x, z - head.z);
+    if ((act.current === 'flee' || act.current === 'cower') && head) target = Math.atan2(x - head.x, z - head.z) + (act.current === 'cower' ? Math.PI : 0);
     else if (head && (kind === 'chaser' || kind === 'boss' || kind === 'ghost')) target = Math.atan2(head.x - x, head.z - z);
     else target = { UP: Math.PI, DOWN: 0, LEFT: -Math.PI / 2, RIGHT: Math.PI / 2 }[e.facing];
     let d = target - yaw.current;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     yaw.current += d * Math.min(1, delta * 8);
-    g.rotation.y = yaw.current + (kind === 'knight' ? Math.sin(t * 0.8 + id) * 0.3 : 0);
+    g.rotation.y = yaw.current;
     const stunned = e.stunnedUntil !== undefined && e.stunnedUntil > st.time;
     g.rotation.z = stunned ? Math.sin(t * 20) * 0.15 : 0;
-    const raging = st.time < st.power.rage && kind !== 'villager';
-    g.scale.setScalar(raging && kind !== 'boss' ? 0.9 + Math.sin(t * 10) * 0.05 : 1);
   });
+  const getAct = useMemo(() => () => act.current, []);
   return (
     <group ref={ref}>
-      {kind === 'knight' && <Person role="knight" mood="angry" main={KNIGHT[theme.id] ?? theme.humanBody} accent={theme.humanAccent === '#000000' ? '#c8403a' : theme.humanAccent} phase={id} />}
-      {kind === 'villager' && <Person role={VILLAGERS[id % 3]!} mood="scared" phase={id} scale={0.95} />}
-      {kind === 'guard' && <Person role="guard" mood="angry" main="#3f74ad" accent="#2f5c8f" phase={id} />}
-      {kind === 'chaser' && <Person role="traveller" mood="angry" main="#8a4a2c" phase={id} />}
+      {kind === 'knight' && <Person role="knight" mood="angry" main={KNIGHT[theme.id] ?? theme.humanBody} accent={theme.humanAccent === '#000000' ? '#c8403a' : theme.humanAccent} phase={id} act={getAct} />}
+      {kind === 'villager' && <Person role={VILLAGERS[id % VILLAGERS.length] as Role} phase={id} scale={0.95} act={getAct} />}
+      {kind === 'guard' && <Person role="guard" mood="angry" main="#3f74ad" accent="#2f5c8f" phase={id} act={getAct} />}
+      {kind === 'chaser' && <Person role="traveller" mood="angry" main="#8a4a2c" phase={id} act={getAct} />}
       {kind === 'ghost' && <GhostModel color={theme.glow ?? '#a7f3d0'} />}
-      {kind === 'boss' && <Person role="king" mood="angry" main={theme.humanBody} accent={bossIndex % 2 ? '#7a2fa0' : '#b3322e'} scale={1.75} />}
+      {kind === 'boss' && <Person role="king" mood="angry" main={theme.humanBody} accent={bossIndex % 2 ? '#7a2fa0' : '#b3322e'} scale={1.75} act={getAct} />}
       {(kind === 'chaser' || kind === 'guard') && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.38, 0.46, 24]} />
@@ -106,6 +118,47 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
     </group>
   );
 });
+
+/**
+ * When the snake eats a person, they don't just vanish: a clay copy squashes flat under the snake for half a
+ * second. Mount once next to the enemies.
+ */
+const squash = (): Act => 'squash';
+
+export function EatenSquash({ state }: { state: () => GameState }) {
+  const seen = useRef(new Map<number, { kind: EnemyKind; x: number; z: number }>());
+  const [gone, setGone] = useState<{ key: number; kind: EnemyKind; x: number; z: number; at: number }[]>([]);
+  useFrame(() => {
+    const st = state();
+    const now = performance.now();
+    const alive = new Set<number>();
+    let changed = false;
+    const add: typeof gone = [];
+    for (const e of st.enemies) {
+      alive.add(e.id);
+      seen.current.set(e.id, { kind: e.kind, x: e.pos.x, z: e.pos.z });
+    }
+    const head = st.snake[0];
+    for (const [id, v] of seen.current) {
+      if (alive.has(id)) continue;
+      seen.current.delete(id);
+      // only when the snake is on top of them (not a level reset or a despawn far away)
+      if (v.kind !== 'ghost' && head && Math.abs(head.x - v.x) + Math.abs(head.z - v.z) <= 1) add.push({ key: id, ...v, at: now });
+    }
+    const keep = gone.filter((g) => now - g.at < 650);
+    if (keep.length !== gone.length) changed = true;
+    if (add.length || changed) setGone([...keep, ...add]);
+  });
+  return (
+    <>
+      {gone.map((g) => (
+        <group key={g.key} position={[g.x, -0.5, g.z]}>
+          <Person role={g.kind === 'villager' ? (VILLAGERS[g.key % VILLAGERS.length] as Role) : g.kind === 'chaser' ? 'traveller' : g.kind === 'guard' ? 'guard' : g.kind === 'boss' ? 'king' : 'knight'} act={squash} squashAge={() => (performance.now() - g.at) / 1000} />
+        </group>
+      ))}
+    </>
+  );
+}
 
 // ---------------------------------------------------------------- pickups
 

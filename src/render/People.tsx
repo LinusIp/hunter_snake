@@ -175,22 +175,52 @@ function parts(role: Role, mood: Mood, main: string, accent: string): Parts {
   return p;
 }
 
-export function Person({ role, mood = 'calm', main = '#4a7fb5', accent = '#c8403a', scale = 1, phase = 0 }: { role: Role; mood?: Mood; main?: string; accent?: string; scale?: number; phase?: number }) {
-  const g = parts(role, mood, main, accent);
+export type Act = 'idle' | 'walk' | 'flee' | 'cower' | 'squash';
+
+/**
+ * A person. `act` (read every frame, no re-render) drives the motion: walk, flee (running, the arm up, a
+ * scared face), cower (crouched and trembling) or squash (flattened when eaten, `squashAge` in seconds).
+ */
+export function Person({ role, mood = 'calm', main = '#4a7fb5', accent = '#c8403a', scale = 1, phase = 0, act, squashAge }: { role: Role; mood?: Mood; main?: string; accent?: string; scale?: number; phase?: number; act?: () => Act; squashAge?: () => number }) {
+  const calm = parts(role, mood, main, accent);
+  const root = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Mesh>(null);
   const armRef = useRef<THREE.Group>(null);
+  const armMesh = useRef<THREE.Mesh>(null);
   const legs = useRef<(THREE.Mesh | null)[]>([]);
   useFrame((s) => {
     const t = s.clock.elapsedTime + phase;
-    const panic = mood === 'scared';
-    if (armRef.current) armRef.current.rotation.x = (panic ? -0.5 : -0.12) + Math.sin(t * (panic ? 11 : 5)) * (panic ? 0.5 : 0.14);
-    legs.current.forEach((l, i) => { if (l) l.rotation.x = Math.sin(t * (panic ? 14 : 9) + i * Math.PI) * 0.45; });
+    const a: Act = act ? act() : mood === 'scared' ? 'flee' : 'walk';
+    const afraid = a === 'flee' || a === 'cower' || a === 'squash';
+    // the scared face is a second build of the same person
+    const g = afraid && mood !== 'scared' ? parts(role, 'scared', main, accent) : calm;
+    if (body.current && body.current.geometry !== g.body) {
+      body.current.geometry = g.body;
+      if (armMesh.current) armMesh.current.geometry = g.arm;
+    }
+    const r = root.current;
+    const walk = a === 'walk' || a === 'flee';
+    const speed = a === 'flee' ? 15 : 9;
+    legs.current.forEach((l, i) => { if (l) l.rotation.x = walk ? Math.sin(t * speed + i * Math.PI) * (a === 'flee' ? 0.75 : 0.45) : a === 'cower' ? -0.5 : 0; });
+    if (armRef.current) {
+      armRef.current.rotation.x = a === 'flee' ? -2.6 + Math.sin(t * 13) * 0.4 : a === 'cower' ? -2.3 : walk ? -0.12 + Math.sin(t * 5) * 0.14 : -0.08 + Math.sin(t * 1.6) * 0.04;
+    }
+    if (r) {
+      const sq = a === 'squash' ? Math.min(1, (squashAge?.() ?? 0) / 0.22) : 0;
+      const crouch = a === 'cower' ? 1 : 0;
+      r.position.set(a === 'cower' ? Math.sin(t * 46) * 0.018 : 0, walk ? Math.abs(Math.cos(t * speed)) * (a === 'flee' ? 0.06 : 0.03) : 0, 0);
+      r.rotation.x = a === 'flee' ? 0.2 : crouch * 0.2;
+      r.scale.set(1 + sq * 0.55, 1 - crouch * 0.2 - sq * 0.85, 1 + sq * 0.55);
+    }
   });
   return (
     <group scale={scale}>
-      <mesh geometry={g.body} material={CLAY} castShadow receiveShadow />
-      {[0.1, -0.1].map((x, i) => <mesh key={x} ref={(m) => { legs.current[i] = m; }} geometry={g.leg} material={CLAY} position={[x, 0.155, 0]} castShadow />)}
-      <group ref={armRef} position={[0.235, 0.4, 0.01]} rotation={[0, 0, 0.3]}>
-        <mesh geometry={g.arm} material={CLAY} castShadow />
+      <group ref={root}>
+        <mesh ref={body} geometry={calm.body} material={CLAY} castShadow receiveShadow />
+        {[0.1, -0.1].map((x, i) => <mesh key={x} ref={(m) => { legs.current[i] = m; }} geometry={calm.leg} material={CLAY} position={[x, 0.155, 0]} castShadow />)}
+        <group ref={armRef} position={[0.235, 0.4, 0.01]} rotation={[0, 0, 0.3]}>
+          <mesh ref={armMesh} geometry={calm.arm} material={CLAY} castShadow />
+        </group>
       </group>
     </group>
   );
