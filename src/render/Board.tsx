@@ -140,7 +140,7 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
         mesh.setMatrixAt(i, m);
         const j = 1 + (hash(c.x, c.z, 9) - 0.5) * 0.08;
         col.setRGB(j, j, j);
-        if (scorch && scorch.amount > 0 && hash(c.x, c.z, 21) < scorch.amount * 0.45) col.multiply(burnt).multiplyScalar(1.6);
+        if (scorch && scorch.amount > 0 && hash(c.x, c.z, 21) < scorch.amount * 0.45) col.multiply(burnt);
         mesh.setColorAt(i, col);
       });
       mesh.instanceMatrix.needsUpdate = true;

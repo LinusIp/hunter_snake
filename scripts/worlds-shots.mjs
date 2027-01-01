@@ -9,8 +9,8 @@ const vp = process.env.MOBILE ? { width: 390, height: 844 } : { width: 1280, hei
 const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: !!process.env.MOBILE });
 const logs = [];
 await page.addInitScript((q) => localStorage.setItem('hs_settings', JSON.stringify({ quality: q, music: false, sound: false })), process.env.Q ?? 'high');
-// every level unlocked
-await page.addInitScript(() => {
+// every level unlocked (except in MENU mode, which sets its own progress per shot)
+if (!process.env.MENU) await page.addInitScript(() => {
   const levels = {};
   for (let i = 1; i <= 110; i++) levels[String(i)] = { stars: 1, best: 1 };
   const cur = JSON.parse(localStorage.getItem('hs_progress_v2') ?? '{}');
@@ -20,14 +20,44 @@ page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && logs.push(`[error] ${m.text()}`));
 const mood = process.env.MOOD ?? '';
 await page.goto(`http://localhost:4173/?debug${mood ? '&' + mood.replace(':', '=') : ''}`);
-await page.waitForFunction(() => !!window.__hs, null, { timeout: 30000 });
+if (!process.env.MENU) await page.waitForFunction(() => !!window.__hs, null, { timeout: 30000 });
+else await page.waitForTimeout(2000);
 for (const id of levels) {
+  if (process.env.MENU) {
+    // the menu shows the first level without stars: star everything before `id`
+    await page.evaluate((id) => {
+      const levels = {};
+      for (let i = 1; i < id; i++) levels[String(i)] = { stars: 1, best: 1 };
+      localStorage.setItem('hs_progress_v2', JSON.stringify({ ...JSON.parse(localStorage.getItem('hs_progress_v2') ?? '{}'), levels }));
+    }, id);
+    await page.evaluate(() => localStorage.setItem('hs_menu_only', '1'));
+    await page.reload();
+    await page.waitForTimeout(Number(process.env.WAIT ?? 3000));
+    await page.addStyleTag({ content: '.z-20{opacity:0!important}' });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${out}/menu${String(id).padStart(3, '0')}${process.env.MOBILE ? '-phone' : ''}.png` });
+    continue;
+  }
   await page.evaluate((id) => window.__hs.start(id), id);
   await page.waitForTimeout(700);
   await page.evaluate(() => { window.__hs.session?.setPaused(true); });
   await page.addStyleTag({ content: '.z-20{opacity:0!important}' });
   await page.waitForTimeout(Number(process.env.WAIT ?? 2500));
   const tag = process.env.TAG ? '-' + process.env.TAG : '';
+  const info = await page.evaluate(async () => {
+    const gl = window.__gl;
+    if (!gl) return '';
+    window.__hs.session?.setPaused(false);
+    gl.info.autoReset = false;
+    gl.info.reset();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const r = gl.info.render;
+    const out = `${r.calls} calls, ${Math.round(r.triangles / 1000)}k tris (2 frames)`;
+    gl.info.autoReset = true;
+    window.__hs.session?.setPaused(true);
+    return out;
+  });
+  console.log(`level ${id}: ${info}`);
   await page.screenshot({ path: `${out}/level${String(id).padStart(3, '0')}${process.env.MOBILE ? '-phone' : ''}${tag}.png` });
 }
 console.log(logs.slice(0, 20).join('\n'));

@@ -7,8 +7,11 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-/** Material buckets. `sway` bends in the wind (by height above its ground); `glow` is unlit and blooms. */
-export type Mat = 'clay' | 'gloss' | 'metal' | 'glow' | 'sway' | 'far';
+/**
+ * Material buckets. `sway` bends in the wind (by height above its ground); `glow` is unlit and blooms;
+ * `ground` is clay that doesn't cast shadows (flat tiles and cliffs); `far` is the unfogged backdrop.
+ */
+export type Mat = 'clay' | 'gloss' | 'metal' | 'glow' | 'sway' | 'far' | 'ground';
 
 export interface PartOpts {
   rx?: number; ry?: number; rz?: number;
@@ -105,6 +108,10 @@ export class Kit {
   swayAmt = 1;
   /** material for parts that don't name one */
   defMat: Mat = 'clay';
+  /** low detail: tile makers skip drips and specks */
+  lite = false;
+  /** tile makers skip drips (hidden inner land) */
+  noDrip = false;
   /** every part (except glowing ones) goes to this material: used for the far backdrop */
   forceMat: Mat | null = null;
 
@@ -135,7 +142,7 @@ export class Kit {
 
   /** Add a unit geometry, placed at (x,y,z) (its centre), scaled to (sx,sy,sz), coloured. */
   add(g: THREE.BufferGeometry, color: THREE.ColorRepresentation, x: number, y: number, z: number, sx: number, sy: number, sz: number, o: PartOpts = {}): void {
-    const mat = this.forceMat && o.mat !== 'glow' ? this.forceMat : (o.mat ?? this.defMat);
+    const mat = this.forceMat && o.mat !== 'glow' ? this.forceMat : o.mat === 'clay' || !o.mat ? this.defMat : o.mat;
     tmpQ.setFromEuler(tmpE.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0));
     tmpM.compose(tmpP.set(x, y, z), tmpQ, tmpS.set(sx, sy, sz));
     const world = this.m.clone().multiply(tmpM);

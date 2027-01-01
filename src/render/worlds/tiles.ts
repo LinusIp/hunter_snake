@@ -23,17 +23,17 @@ export function capTile(body: C, top: C, o: { drip?: boolean; speck?: C; tuft?: 
   return (k, v) => {
     k.box(body, 0, -0.27, 0, T, 0.46, T, { b: 0.09, mat: o.mat });
     k.box(top, 0, -0.07, 0, T + 0.02, 0.14, T + 0.02, { b: 0.35, mat: o.mat });
-    if (o.drip !== false)
-      for (let i = 0; i < 4; i++) {
+    if (o.drip !== false && !k.lite && !k.noDrip)
+      for (let i = 0; i < 2; i++) {
         const side = Math.floor(hash(i, Math.floor(v * 991)) * 4);
         const t = (hash(i, Math.floor(v * 991), 5) - 0.5) * 0.6;
         const a = (side * Math.PI) / 2;
         const px = Math.sin(a) * 0.475 + Math.cos(a) * t;
         const pz = Math.cos(a) * 0.475 - Math.sin(a) * t;
-        k.caps(top, px, -0.17, pz, 0.05, 0.08 + hash(i, 9, Math.floor(v * 71)) * 0.08, { seg: 6, mat: o.mat, noAo: true });
+        k.ball(top, px, -0.15, pz, 0.06, 0.08 + hash(i, 9, Math.floor(v * 71)) * 0.05, 0.05, { seg: 5, mat: o.mat, noAo: true });
       }
-    if (o.speck) specks(k, o.speck, v, 3, 0.05, o.mat);
-    if (o.tuft && hash(Math.floor(v * 1000), 7) < 0.5)
+    if (o.speck && !k.lite) specks(k, o.speck, v, 3, 0.05, o.mat);
+    if (o.tuft && !k.lite && hash(Math.floor(v * 1000), 7) < 0.5)
       for (let i = 0; i < 3; i++) k.cone(tone(o.tuft, i * 0.03), 0.22 + i * 0.04, 0.05, -0.18 + (i % 2) * 0.05, 0.03, 0.1, { seg: 4, rz: (i - 1) * 0.4, noAo: true });
   };
 }
@@ -43,7 +43,7 @@ export function stoneTile(c: C, speck?: C, o: { mat?: Mat; bevel?: number; n?: n
   return (k, v) => {
     k.box(c, 0, -0.25, 0, T, 0.5, T, { b: o.bevel ?? 0.1, mat: o.mat });
     if (o.side) k.box(o.side, 0, -0.38, 0, T + 0.004, 0.2, T + 0.004, { b: 0.2, mat: o.mat });
-    if (speck) specks(k, speck, v, o.n ?? 4, 0.07, o.mat);
+    if (speck && !k.lite) specks(k, speck, v, o.n ?? 4, 0.07, o.mat);
   };
 }
 
@@ -101,12 +101,12 @@ export function panelTile(body: C, edge: C, glow = 1.6): TileFn {
 }
 
 /** Basalt with glowing cracks (Volcano). */
-export function lavaTile(basalt: C, crack: C, cracks = 2): TileFn {
+export function lavaTile(basalt: C, crack: C, cracks = 2, glow = 1.8): TileFn {
   return (k, v) => {
     k.box(basalt, 0, -0.25, 0, T, 0.5, T, { b: 0.1, flat: true });
     for (let i = 0; i < cracks; i++) {
       const a = hash(i, Math.floor(v * 401)) * Math.PI;
-      k.box(crack, (hash(i, 5, Math.floor(v * 77)) - 0.5) * 0.4, 0.002, (hash(i, 6, Math.floor(v * 77)) - 0.5) * 0.4, 0.5, 0.004, 0.035, { ry: a, mat: 'glow', glow: 1.8, b: 0.1 });
+      k.box(crack, (hash(i, 5, Math.floor(v * 77)) - 0.5) * 0.4, 0.002, (hash(i, 6, Math.floor(v * 77)) - 0.5) * 0.4, 0.5, 0.004, 0.035, { ry: a, mat: glow > 0 ? 'glow' : 'clay', glow, b: 0.1 });
     }
   };
 }

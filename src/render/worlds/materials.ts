@@ -28,8 +28,10 @@ let mats: Record<Mat, THREE.Material> | null = null;
 
 export function kitMaterials(): Record<Mat, THREE.Material> {
   if (mats) return mats;
+  const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
   mats = {
-    clay: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }),
+    clay,
+    ground: clay,
     gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.55 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),

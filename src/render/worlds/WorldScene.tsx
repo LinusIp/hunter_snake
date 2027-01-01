@@ -108,7 +108,7 @@ function KitMeshes({ built, shadows }: { built: Built[]; shadows: boolean }) {
   return (
     <>
       {built.map((b) => (
-        <mesh key={b.mat} geometry={b.geometry} material={mats[b.mat]} castShadow={shadows && b.mat !== 'glow' && b.mat !== 'far'} receiveShadow={b.mat !== 'glow' && b.mat !== 'far'} />
+        <mesh key={b.mat} geometry={b.geometry} material={mats[b.mat]} castShadow={shadows && b.mat !== 'glow' && b.mat !== 'far' && b.mat !== 'ground'} receiveShadow={b.mat !== 'glow' && b.mat !== 'far'} />
       ))}
     </>
   );

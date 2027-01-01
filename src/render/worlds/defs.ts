@@ -25,7 +25,7 @@ const VALLEY: WorldStyle = {
     if (n * 0.75 + edgeness(x, z) * 0.4 > 0.84) return hash(x, z) > 0.5 ? 0 : 1;
     return noise2(x * 0.4, z * 0.4 + 7, 5) < 0.38 ? 3 : 2;
   },
-  scorch: { tint: '#5e4a3a', variants: [0, 1] },
+  scorch: { tint: '#d8a872', variants: [0, 1] },
   land: capTile('#8d5b36', '#8fcb50', { tuft: '#6fae3c' }),
   land2: stoneTile('#efdaa2', '#e0c68a', { n: 3 }),
   boulder: (k, v) => {
@@ -84,7 +84,7 @@ const VALLEY: WorldStyle = {
   backdrop: (c) => {
     const f = c.far;
     cloudSea(c, '#fff4ea', -12, 34);
-    ring(c, 9, 22, 40, (i, x, z) => f.at(x, -3 + hash(i, 3) * 10, z, hash(i, 4) * 6, 0.8 + hash(i, 5) * 0.6, () => islet(f, '#8fcb50', '#8d5b36', '#7d6f86', 1, (kk) => P.pine(kk, { leaf: '#4f9a3c' }))), 0.3);
+    ring(c, 9, 24, 40, (i, x, z) => f.at(x, -6 + hash(i, 3) * 8, z, hash(i, 4) * 6, 0.8 + hash(i, 5) * 0.6, () => islet(f, '#8fcb50', '#8d5b36', '#7d6f86', 1, (kk) => P.pine(kk, { leaf: '#4f9a3c' }))), 0.3);
     ring(c, 10, 45, 75, (i, x, z) => f.at(x, 8 + hash(i, 6) * 14, z, hash(i, 7) * 6, 1, () => cloud(f, '#ffffff', 2.5 + hash(i, 8) * 2.5, i)));
   },
 };
@@ -152,10 +152,10 @@ const REEF: WorldStyle = {
       const h = 8 + hash(i, 2) * 10;
       f.at(x, -16, z, hash(i, 3) * 6, 1.4 + hash(i, 4), () => {
         for (let j = 0; j < 4; j++) f.box(tone('#2f6f88', j * 0.02), 0, (j + 0.5) * (h / 4), 0, 2.2 - j * 0.15, h / 4 - 0.1, 2.2 - j * 0.15, { b: 0.3 });
-        P.kelp(f, '#2f6f4a', 4);
+        if (i % 3 === 0) P.kelp(f, '#2f6f4a', 3);
       });
     });
-    ring(c, 24, 14, 30, (i, x, z) => f.at(x, -15.8, z, hash(i, 5) * 6, 2 + hash(i, 6) * 2, () => (i % 2 ? P.branchCoral(f, '#3f8fb0', 1.5) : P.fanCoral(f, '#4a7fb5', 1.6))), 0.2);
+    ring(c, 14, 14, 30, (i, x, z) => f.at(x, -15.8, z, hash(i, 5) * 6, 2 + hash(i, 6) * 2, () => (i % 2 ? P.branchCoral(f, '#3f8fb0', 1.5) : P.fanCoral(f, '#4a7fb5', 1.6))), 0.2);
   },
 };
 

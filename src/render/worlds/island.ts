@@ -180,6 +180,9 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
 /** Tiles, cliff and underside into the kit. */
 export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: LakeInfo | null, seed: number, low: boolean): void {
   const [cliffA, cliffB] = st.cliff;
+  // flat land and cliffs only receive shadows
+  k.defMat = 'ground';
+  k.lite = low;
   // land tiles
   for (const c of cells) {
     const v = hash(c.x, c.z, seed);
@@ -189,9 +192,14 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
         return;
       }
       k.ground = c.top - 0.5;
+      k.noDrip = !c.edge && c.d > 1 && c.top === LAND;
       const alt = st.land2 && c.d >= 2 && noise2(c.x * 0.4 + 3, c.z * 0.4, seed + 5) < 0.3;
       (alt ? (st.land2 as TileFn) : st.land)(k, v);
-      if (c.raised) k.at(0, 0, 0, 0, 1, () => st.boulder(k, v));
+      if (c.raised) {
+        k.defMat = 'clay';
+        k.at(0, 0, 0, 0, 1, () => st.boulder(k, v));
+        k.defMat = 'ground';
+      }
     });
     // the column under the tile: short inside, deep at the edge
     const bottomTop = c.top - 0.5;
@@ -205,6 +213,8 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
       k.box(cliffA, c.x, bottomTop - 0.3, c.z, 0.98, 0.6, 0.98, { b: 0.06, noAo: true });
     }
   }
+  k.lite = false;
+  k.noDrip = false;
   // the board's own base, under its tiles
   k.ground = -3;
   k.box(cliffA, 0, -1.35, 0, GRID * 2 + 1.0, 0.7, GRID * 2 + 1.0, { b: 0.05, noAo: true });
@@ -239,6 +249,7 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
         k.ground = c.top - 3;
         k.caps('#5b4228', c.x + Math.sign(c.x) * 0.5, c.top - 1.4, c.z + Math.sign(c.z) * 0.5, 0.045, 1.4 + hash(c.z, c.x) * 1.2, { seg: 5, mat: 'sway', rz: 0.1 });
       }
+  k.defMat = 'clay';
   if (lake?.lip) {
     // foam where the water tips over
     const { x, z, dx, dz } = lake.lip;
