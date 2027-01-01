@@ -17,6 +17,7 @@ import { patternTexture } from './textures.ts';
 import { HatModel } from './Hats.tsx';
 import { bandMul, clay, geo, gloss, glow as glowMat, matte as matteMat, merge, pillow, wedge, withBand } from './models/clay.ts';
 import { lookFor, type Look } from './models/looks.ts';
+import type { Spine } from './models/SculptDragon.tsx';
 import { CuteHead, DragonHead, MechHead, PhoenixHead } from './models/Heads.tsx';
 import { BatWings, FeatherWings } from './models/Wings.tsx';
 import { blockScrews, chamferBox } from './models/mech.ts';
@@ -271,6 +272,8 @@ export interface ShapedProps {
   alwaysTrail?: boolean;
   /** Evolution stage 0..6 (see models/stages.ts: hatchling snake .. oasis guardian). Leave out for the skin as sold. */
   stage?: number;
+  /** A pose off the board for the sculpted dragons (the shop's stance). */
+  spine?: Spine;
   /** Override the skin's look (the evolution palette). */
   look?: Look;
 }

@@ -22,6 +22,7 @@ import { EvolutionLineup } from './Evolution.tsx';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { GlbLab } from './Glb.tsx';
 import { ShopSnake } from './ShopPose.tsx';
+import { FitCam, FitDragon, FitModel } from './Fit.tsx';
 import { DragonHead } from './Heads.tsx';
 import { DRAGON_LOOK } from './looks.ts';
 import { clay } from './clay.ts';
@@ -47,6 +48,7 @@ function path(kind: string, n: number): { segs: Vec[]; dir: Dir } {
 function Cam() {
   const { camera } = useThree();
   useEffect(() => {
+    if (m === 'fit') return;
     const c = camera as THREE.PerspectiveCamera;
     const n = num('n', 14);
     if (m === 'shop') {
@@ -157,14 +159,14 @@ function Scene() {
     <>
       <SoftEnvironment top="#fffaf2" horizon="#f1e9de" ground="#b9ab98" intensity={0.55} />
       <hemisphereLight args={['#fff6ea', '#b8a894', 0.75]} />
-      <directionalLight position={[-5, 9, 7]} intensity={2.1} color="#fff3e2" castShadow shadow-mapSize={[2048, 2048]} shadow-radius={8} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} />
+      <directionalLight position={[-5, 9, 7]} intensity={2.1} color="#fff3e2" castShadow shadow-mapSize={m === 'fit' ? [1024, 1024] : [2048, 2048]} shadow-radius={8} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} />
       <directionalLight position={[4, 4, -8]} intensity={0.7} color="#e8eeff" />
       <Cam />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow>
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {m === 'fit' ? <><FitCam view={view} />{view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
     </>
   );

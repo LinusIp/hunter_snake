@@ -5,6 +5,9 @@ import type { SkinItem, TrailItem } from '../shared/catalog.ts';
 import type { Dir, Vec } from '../game/types.ts';
 import { patternTexture, spriteTexture } from './textures.ts';
 import { ShapedSnake, type ShapedProps } from './Shapes.tsx';
+import { SculptDragon, useDragonParts } from './models/SculptDragon.tsx';
+import { DRAGONS } from './models/dragons.ts';
+import { HatModel } from './Hats.tsx';
 
 export interface SnakeFrame {
   segments: Vec[];
@@ -126,6 +129,17 @@ export function gulp(f: SnakeFrame, i: number): number {
  * horned snake, winged drake, full dragon (see models/Evolution.tsx).
  */
 export function SnakeBody(props: ShapedProps) {
+  // the sculpted dragons (models/SculptDragon.tsx); anything else, and until their parts load, the block snakes
+  const spec = props.stage === undefined && !props.look ? DRAGONS[props.skin.id] : undefined;
+  const parts = useDragonParts(spec);
+  const low = !!props.frame().low;
+  if (spec && parts) {
+    return (
+      <SculptDragon spec={spec} parts={parts} frame={props.frame} calm={props.alwaysTrail} low={low} spine={props.spine} trail={props.trail}>
+        {props.hat && <group position={[0, 0.5, 0.02]}><HatModel hat={props.hat} /></group>}
+      </SculptDragon>
+    );
+  }
   return <ShapedSnake {...props} />;
 }
 

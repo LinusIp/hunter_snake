@@ -10,6 +10,19 @@ import type { HatItem, SkinItem, TrailItem } from '../../shared/catalog.ts';
 import type { Vec } from '../../game/types.ts';
 import { SnakeBody, type SnakeFrame } from '../Snake.tsx';
 import { GlbShowcase } from './Glb.tsx';
+import type { Spine } from './SculptDragon.tsx';
+
+// ------------------------------------------------------------------ the dragons' stance
+const PX = 0.00836; // world units per sheet pixel
+/** The reared stance of the sheet's top row, traced from its side view. */
+const px = (x: number, y: number) => new THREE.Vector3(0, (455 - y) * PX - 0.5, (x - 418) * PX);
+export const STANCE: Spine = {
+  head: [0, (455 - 137) * PX - 0.5, (400.5 - 418) * PX],
+  look: [0, 0, 0],
+  curve: new THREE.CatmullRomCurve3([px(412, 172), px(392, 222), px(386, 276), px(408, 336), px(462, 388), px(526, 412), px(582, 422), px(632, 430), px(694, 438)], false, 'centripetal'),
+  back: [0, 0.2, 1],
+  sizes: [[58, 96], [80, 108], [80, 112], [82, 112], [68, 98], [55, 76], [43, 57], [36, 44], [28, 34], [22, 25], [15, 17], [11, 12]],
+};
 
 /** The spine of the pose, head first (head looking down -z, floor at y = -0.5). */
 const SPINE = new THREE.CatmullRomCurve3(
@@ -60,7 +73,7 @@ export function ShopSnake({ skin, hat, trail, n = 13, still }: { skin: SkinItem;
     const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still, pose3: pose };
     return () => f;
   }, [n, still]);
-  const body = <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail />;
+  const body = <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail spine={STANCE} />;
   // turned so the face looks at a camera in front (+z), three-quarter
   return (
     <group rotation={[0, Math.PI - 0.5, 0]}>
