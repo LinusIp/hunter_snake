@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Companion } from './Companion.tsx';
 import { PLAY_FOV, PLAY_PITCH, fitBoard } from './fit.ts';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -30,6 +31,8 @@ export interface SceneProps {
   /** The story's state of this land (see worlds/mood.ts). */
   damage?: number;
   restored?: boolean;
+  /** The hatchling that comes along (its world), or 0. */
+  companion?: number;
   /** Called every frame; the menu uses it to run the demo bot. */
   onFrame?: (dtMs: number) => void;
 }
@@ -153,7 +156,7 @@ function Actors({ session }: { session: Session }) {
   );
 }
 
-function World({ session, look, quality, reducedMotion, view, popupLayer, showcase, damage, restored, onFrame }: SceneProps) {
+function World({ session, look, quality, reducedMotion, view, popupLayer, showcase, damage, restored, companion, onFrame }: SceneProps) {
   const s = session.state;
   const theme = THEMES[s.level.theme];
   const skin = (ITEM_BY_ID.get(look.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem;
@@ -230,6 +233,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       <Board key={session.id} state={() => session.state} theme={theme} quality={quality} />
       <Actors session={session} />
       <SnakeBody frame={frame} skin={skin} hat={hat ?? null} trail={trail ?? null} />
+      {!!companion && <Companion key={`c${session.id}`} world={companion} frame={frame} showcase={showcase} still={reducedMotion} />}
       {s.level.fog && !showcase && <FogOfWar state={() => session.state} radius={s.level.fog} />}
       <Effects drain={drain} popupLayer={popupLayer} reducedMotion={reducedMotion} />
       <CameraRig session={session} view={view} showcase={showcase} reducedMotion={reducedMotion} />
