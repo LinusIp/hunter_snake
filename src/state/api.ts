@@ -1,11 +1,13 @@
 /** The game server (Cloudflare Pages Functions under /api). */
 import type { Progress, RunResult } from '../shared/progress.ts';
+import type { HabitOutcome } from '../shared/habits.ts';
 import type { ItemKind } from '../shared/catalog.ts';
 
 export interface ApiProgressResponse {
   progress: Progress;
   achievements?: { id: string; name: string; icon: string; coins: number }[];
   outcome?: { coins: number; stars: number };
+  habits?: HabitOutcome;
 }
 export interface MeResponse extends ApiProgressResponse {
   profile: { uid: string; name: string; guest: boolean; migrated: boolean };
@@ -21,7 +23,7 @@ export function setTokenSource(fn: TokenSource): void {
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await tokenSource();
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  const headers: Record<string, string> = { 'content-type': 'application/json', 'x-tz': String(new Date().getTimezoneOffset()) };
   if (token) headers.authorization = 'Bearer ' + token;
   let res: Response;
   try {
@@ -46,7 +48,10 @@ export const api = {
   buy: (b: { itemId?: string; bundleId?: string }) => post<ApiProgressResponse>('buy', b),
   equip: (kind: ItemKind, id: string | null) => post<ApiProgressResponse>('equip', { kind, id }),
   daily: () => post<ApiProgressResponse>('daily', {}),
+  reroll: (index: number) => post<ApiProgressResponse>('reroll', { index }),
   story: (seen: string[]) => post<ApiProgressResponse>('story', { seen }),
   rename: (name: string) => post<MeResponse>('name', { name }),
+  /** The daily challenge's board; `day` is a UTC date, today by default. */
+  dailyBoard: (day?: string) => call<BoardResponse>(`leaderboard?board=daily${day ? '&day=' + day : ''}`),
   board: (board: string, level?: number) => call<BoardResponse>(`leaderboard?board=${encodeURIComponent(board)}${level ? '&level=' + level : ''}`),
 };

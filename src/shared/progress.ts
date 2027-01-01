@@ -4,9 +4,10 @@
  * of truth once signed in), so both agree on every number.
  */
 import {
-  BUNDLES, FREE_ITEMS, ITEM_BY_ID, bundlePrice, dailyReward, dayKey, levelReward, priceToday, type ItemKind,
+  BUNDLES, FREE_ITEMS, ITEM_BY_ID, bundlePrice, dailyReward, levelReward, priceToday, type ItemKind,
 } from './catalog.ts';
 import { CUTSCENE_IDS } from '../story/data.ts';
+import { challengeResult, localDay, newHabit, nextStreak, questProgress, sanitizeHabit, type Habit, type HabitOutcome } from './habits.ts';
 
 export interface LevelRecord { stars: number; best: number; bestTimeMs: number; clears: number }
 export interface Stats {
@@ -25,11 +26,15 @@ export interface Progress {
   daily: { last: string; streak: number };
   /** Story cutscenes already watched (see src/story). Eggs and evolution follow from `levels`. */
   story: { seen: string[] };
+  /** Daily quests, streak shields and the daily challenge (see habits.ts). */
+  habit: Habit;
 }
 
 export interface RunResult {
   levelId: number; won: boolean; score: number; timeMs: number; stars: number;
   castles: number; hunted: number; foes: number; gems: number; hitsTaken: number; maxCombo: number; steps: number;
+  /** Story powers used. Older clients don't send it. */
+  abilities?: number;
 }
 
 export function newProgress(): Progress {
@@ -41,6 +46,7 @@ export function newProgress(): Progress {
     achievements: [],
     daily: { last: '', streak: 0 },
     story: { seen: [] },
+    habit: newHabit(),
   };
 }
 
@@ -119,18 +125,13 @@ export function checkAchievements(p: Progress): Achievement[] {
 
 // ------------------------------------------------------------------ level results
 
-export interface ResultOutcome { coins: number; newBest: boolean; prevStars: number; achievements: Achievement[]; unlocked: string[] }
+export interface ResultOutcome { coins: number; newBest: boolean; prevStars: number; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome }
 
-export function applyResult(p: Progress, r: RunResult, bossLevel: boolean): ResultOutcome {
+export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: number): ResultOutcome {
   const key = String(r.levelId);
   const prev = p.levels[key];
   const prevStars = prev?.stars ?? 0;
-  p.stats.runs++;
-  p.stats.castles += r.castles;
-  p.stats.hunted += r.hunted;
-  p.stats.foes += r.foes;
-  p.stats.gems += r.gems;
-  p.stats.bestCombo = Math.max(p.stats.bestCombo, r.maxCombo);
+  countRun(p, r);
   const unlocked: string[] = [];
   let coins = 0;
   let newBest = false;
@@ -155,12 +156,38 @@ export function applyResult(p: Progress, r: RunResult, bossLevel: boolean): Resu
       unlocked.push(item);
     }
   }
+  const habits = questProgress(p, r, { fresh: prevStars === 0, challenge: false }, now);
   const achievements = checkAchievements(p);
   for (const a of achievements) {
     const u = UNLOCK_BY_ACHIEVEMENT.get(a.id);
     if (u) unlocked.push(u);
   }
-  return { coins, newBest, prevStars, achievements, unlocked };
+  return { coins, newBest, prevStars, achievements, unlocked, habits };
+}
+
+function countRun(p: Progress, r: RunResult): void {
+  p.stats.runs++;
+  p.stats.castles += r.castles;
+  p.stats.hunted += r.hunted;
+  p.stats.foes += r.foes;
+  p.stats.gems += r.gems;
+  p.stats.bestCombo = Math.max(p.stats.bestCombo, r.maxCombo);
+}
+
+/** A run of the daily challenge: it feeds stats and quests, but opens no levels and gives no campaign stars. */
+export function applyChallenge(p: Progress, r: RunResult, day: string, now: number): ResultOutcome {
+  const before = p.habit.challenge;
+  const prevStars = before.day === day ? before.stars : 0;
+  countRun(p, r);
+  if (r.won) {
+    p.stats.wins++;
+    p.stats.bestScore = Math.max(p.stats.bestScore, r.score);
+  }
+  const c = challengeResult(p, day, r);
+  const habits = questProgress(p, r, { fresh: false, challenge: true }, now);
+  const achievements = checkAchievements(p);
+  const unlocked = achievements.flatMap((a) => UNLOCK_BY_ACHIEVEMENT.get(a.id) ?? []);
+  return { coins: c.coins, newBest: c.newBest, prevStars, achievements, unlocked, habits };
 }
 
 // ------------------------------------------------------------------ market
@@ -216,19 +243,19 @@ export function equip(p: Progress, kind: ItemKind, id: string | null): boolean {
 // ------------------------------------------------------------------ daily reward
 
 export function canClaimDaily(p: Progress, now: number): boolean {
-  return p.daily.last !== dayKey(now);
+  return localDay(now, p.habit.tz) > p.daily.last;
 }
 
-export function claimDaily(p: Progress, now: number): { ok: boolean; coins: number; streak: number; achievements: Achievement[] } {
-  const today = dayKey(now);
-  if (p.daily.last === today) return { ok: false, coins: 0, streak: p.daily.streak, achievements: [] };
-  const yesterday = dayKey(now - 86_400_000);
-  p.daily.streak = p.daily.last === yesterday ? p.daily.streak + 1 : 1;
-  p.daily.last = today;
+export function claimDaily(p: Progress, now: number): { ok: boolean; coins: number; streak: number; shieldsUsed: number; achievements: Achievement[] } {
+  if (!canClaimDaily(p, now)) return { ok: false, coins: 0, streak: p.daily.streak, shieldsUsed: 0, achievements: [] };
+  const today = localDay(now, p.habit.tz);
+  const next = nextStreak(p.daily.last, p.daily.streak, p.habit.shields, today);
+  p.habit.shields -= next.shieldsUsed;
+  p.daily = { last: today, streak: next.streak };
   const coins = dailyReward(p.daily.streak);
   p.coins += coins;
   p.stats.coinsEarned += coins;
-  return { ok: true, coins, streak: p.daily.streak, achievements: checkAchievements(p) };
+  return { ok: true, coins, streak: p.daily.streak, shieldsUsed: next.shieldsUsed, achievements: checkAchievements(p) };
 }
 
 // ------------------------------------------------------------------ sanitising (for storage and migration)
@@ -261,6 +288,7 @@ export function sanitize(input: unknown, maxLevel: number): Progress {
   if (Array.isArray(o.achievements)) p.achievements = o.achievements.filter((a) => typeof a === 'string' && ACHIEVEMENTS.some((x) => x.id === a));
   if (o.daily && typeof o.daily === 'object') p.daily = { last: typeof o.daily.last === 'string' ? o.daily.last.slice(0, 10) : '', streak: num(o.daily.streak, 10000) };
   if (o.story && typeof o.story === 'object' && Array.isArray(o.story.seen)) p.story.seen = sanitizeSeen(o.story.seen);
+  p.habit = sanitizeHabit(o.habit);
   if (o.equipped && typeof o.equipped === 'object') {
     const e = o.equipped;
     if (typeof e.skin === 'string' && p.owned.includes(e.skin)) p.equipped.skin = e.skin;

@@ -381,7 +381,7 @@ function worldSpecs(): Spec[][] {
 
 // ------------------------------------------------------------------ scoring bounds
 
-function baseScore(l: Omit<LevelDef, 'stars' | 'maxScore' | 'minTimeMs'>): number {
+function baseScore(l: RawLevel): number {
   const o = l.objective;
   const gemCount = (l.map ?? []).join('').split('g').length - 1;
   switch (o.type) {
@@ -403,6 +403,22 @@ const STAR_MULT: Record<Objective['type'], [number, number]> = {
 
 function roundTo(n: number, step: number): number {
   return Math.round(n / step) * step;
+}
+
+/** A level before its star thresholds and score limits are worked out. */
+export type RawLevel = Omit<LevelDef, 'stars' | 'maxScore' | 'minTimeMs'>;
+
+/** Adds the star thresholds and the bounds the server checks results against. */
+export function completeLevel(def: RawLevel): LevelDef {
+  const base = baseScore(def);
+  // Multipliers calibrated against the bot (tests/unit/calib.test.ts): a steady player earns two stars,
+  // three stars needs combos, power-ups and few hits.
+  const [m2, m3] = STAR_MULT[def.objective.type];
+  const stars: [number, number] = [roundTo(base * m2, 50), roundTo(base * m3, 50)];
+  const maxScore = (base + 60 * 100) * 5 * 1.5 + 3 * 200 + (def.timeLimit ?? 0) * 10 + 20000;
+  const minItems = def.objective.type === 'castles' ? def.objective.count : def.objective.type === 'hunt' ? def.objective.count : 1;
+  const minTimeMs = def.objective.type === 'survive' ? def.objective.seconds * 1000 : Math.round(minItems * 2 * def.speed.min * 0.6);
+  return { ...def, stars, maxScore: Math.round(maxScore), minTimeMs };
 }
 
 // ------------------------------------------------------------------ build
@@ -443,7 +459,7 @@ function build(): LevelDef[] {
         : { start: Math.max(190, 300 - w * 9 - li * 2), step: 12, min: 80 });
       const enemyMoveMs = spec.enemyMoveMs ?? (original ? 1400 : Math.max(850, 1400 - w * 45 - li * 8));
       const bossLevel = spec.objective.type === 'boss';
-      const def: Omit<LevelDef, 'stars' | 'maxScore' | 'minTimeMs'> = {
+      const def: RawLevel = {
         id, world: world.id, index: li + 1,
         name: spec.name,
         theme: spec.theme ?? world.theme,
@@ -468,15 +484,7 @@ function build(): LevelDef[] {
         boss_level: bossLevel,
         seed,
       };
-      const base = baseScore(def);
-      // Multipliers calibrated against the bot (tests/unit/calib.test.ts): a steady player earns two stars,
-      // three stars needs combos, power-ups and few hits.
-      const [m2, m3] = STAR_MULT[def.objective.type];
-      const stars: [number, number] = [roundTo(base * m2, 50), roundTo(base * m3, 50)];
-      const maxScore = (base + 60 * 100) * 5 * 1.5 + 3 * 200 + (def.timeLimit ?? 0) * 10 + 20000;
-      const minItems = def.objective.type === 'castles' ? def.objective.count : def.objective.type === 'hunt' ? def.objective.count : 1;
-      const minTimeMs = def.objective.type === 'survive' ? def.objective.seconds * 1000 : Math.round(minItems * 2 * speed.min * 0.6);
-      out.push({ ...def, stars, maxScore: Math.round(maxScore), minTimeMs });
+      out.push(completeLevel(def));
     });
   });
   return out;

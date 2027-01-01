@@ -75,3 +75,18 @@ test('the title card leads to the menu', async ({ page }) => {
   await page.getByRole('button', { name: /Tap to play/ }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 });
+
+test('daily challenge: plays as its own level, without powers, and today has three quests', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?debug&menu');
+  await page.waitForFunction(() => !!(window as any).__hs);
+  const id = 100_000 + Math.floor((Date.now() - Date.UTC(2027, 0, 1)) / 86_400_000);
+  await page.evaluate((level) => (window as any).__hs.start(level), id);
+  await expect(page.getByText('Daily', { exact: true })).toBeVisible();
+  // run into the wall: a result that isn't one of the 110 levels must still show
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
+  const saved = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(saved).toContain('quests');
+  expect(errors).toEqual([]);
+});

@@ -68,6 +68,7 @@ export interface GameState {
   /** The story ability for this run (see src/story): one charge, used by the player. Null = none. */
   ability: AbilityKind | null;
   abilityCharges: number;
+  abilitiesUsed: number;
   /** Wing Hop is armed until this time: the next crash into a wall or pit hops over it instead. */
   hopUntil: number;
 }
@@ -103,7 +104,7 @@ export function createGame(level: LevelDef, seedOverride?: number): GameState {
     radius: GRID,
     nextShrinkAt: level.shrink ? level.shrink.everyMs : Infinity,
     status: 'playing', cause: '', events: [], steps: 0, nextId: 1, pendingGrowth: 0,
-    ability: null, abilityCharges: 0, hopUntil: 0,
+    ability: null, abilityCharges: 0, abilitiesUsed: 0, hopUntil: 0,
   };
   for (const k of parsed.keys) s.pickups.push({ id: s.nextId++, kind: 'key', pos: k });
   for (const g of parsed.gems) s.pickups.push({ id: s.nextId++, kind: 'gem', pos: g });
@@ -256,6 +257,7 @@ export function useAbility(s: GameState): boolean {
     return true;
   }
   s.abilityCharges--;
+  s.abilitiesUsed++;
   if (a === 'horn' || a === 'roar') s.power.shield = true;
   if (a === 'hiss' || a === 'roar') {
     s.power.slow = s.time + POWER_MS.slow;
@@ -387,6 +389,7 @@ function stepSnake(s: GameState): void {
     if ((t === 'wall' || t === 'pit') && inBounds(next.x, next.z) && !solidForSnake(s, land) && !body.some((q) => same(q, land)) && !s.portals.has(idx(land.x, land.z))) {
       s.hopUntil = 0;
       s.abilityCharges = Math.max(0, s.abilityCharges - 1);
+      s.abilitiesUsed++;
       emit(s, { t: 'ability', ability: 'hop', pos: next });
       next = land;
     }
@@ -749,6 +752,8 @@ export interface LevelResult {
   hitsTaken: number;
   maxCombo: number;
   steps: number;
+  /** Story powers used (at most one a run). */
+  abilities: number;
 }
 
 export function starsFor(level: LevelDef, score: number, won: boolean): number {
@@ -764,7 +769,7 @@ export function resultOf(s: GameState): LevelResult {
     levelId: s.level.id, won, score: s.score, timeMs: Math.round(s.time),
     stars: starsFor(s.level, s.score, won),
     castles: s.castles, hunted: s.hunted, foes: s.foes, gems: s.gemsTotal - s.gemsLeft,
-    hitsTaken: s.hitsTaken, maxCombo: s.maxCombo, steps: s.steps,
+    hitsTaken: s.hitsTaken, maxCombo: s.maxCombo, steps: s.steps, abilities: s.abilitiesUsed,
   };
 }
 

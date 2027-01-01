@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScene } from '../render/GameScene.tsx';
 import { makeHero, Session } from '../state/session.ts';
 import type { LevelDef } from '../game/types.ts';
-import { LEVELS, levelById } from '../game/levels.ts';
+import { LEVELS } from '../game/levels.ts';
+import { findLevel, isChallenge } from '../game/challenge.ts';
 import { finishLevel, useApp, type FinishOutcome } from '../state/store.ts';
 import { canClaimDaily, isUnlocked } from '../shared/progress.ts';
 import { ITEM_BY_ID, type SkinItem } from '../shared/catalog.ts';
@@ -15,7 +16,7 @@ import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
 import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
-import { getState, markStorySeen } from '../state/store.ts';
+import { getState, markStorySeen, refreshDay } from '../state/store.ts';
 import { setAbility } from '../game/engine.ts';
 import { INTRO, type Line } from '../story/data.ts';
 import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore } from '../story/logic.ts';
@@ -63,13 +64,13 @@ export function App() {
 
   // ---- play flow
   const launch = useCallback((levelId: number) => {
-    const level = levelById(levelId);
+    const level = findLevel(levelId);
     if (!level) return;
     play('click');
     const s = new Session(level);
     s.reducedMotion = settings.reducedMotion;
     const before = getState().progress;
-    const ability = abilityOf(before);
+    const ability = isChallenge(levelId) ? null : abilityOf(before); // the daily challenge is a level field
     setAbility(s.state, ability?.id ?? null);
     const lines = linesFor(levelId);
     const bossFirst = !!level.boss_level && !((before.levels[String(levelId)]?.stars ?? 0) > 0);
@@ -99,8 +100,9 @@ export function App() {
 
   /** Start a level, after any story that comes first: the intro, the world card, the boss's banter. */
   const start = useCallback((levelId: number) => {
-    const level = levelById(levelId);
+    const level = findLevel(levelId);
     if (!level) return;
+    if (isChallenge(levelId)) return launch(levelId);
     const p = getState().progress;
     const steps: StoryStep[] = [];
     if (!seen(p, 'intro')) steps.push({ kind: 'scene', cutscene: INTRO });
@@ -115,6 +117,14 @@ export function App() {
   useEffect(() => {
     if (location.search.includes('debug')) (window as unknown as { __hs: unknown }).__hs = { session, demo, start };
   }, [session, demo, start]);
+
+  // a new day brings new quests, also when the tab was left open overnight
+  useEffect(() => {
+    refreshDay();
+    const onShow = () => { if (document.visibilityState === 'visible') refreshDay(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, []);
 
   // the scene rests behind full panels, once it has had a moment to draw the world it changed to
   const [resting, setResting] = useState(false);
