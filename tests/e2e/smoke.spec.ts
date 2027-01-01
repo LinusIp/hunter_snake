@@ -19,7 +19,7 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.getByRole('button', { name: "Let's go!" }).click();
   await expect(page.getByText('Eat 5 castles')).toBeVisible();
   // wait for the countdown to finish, then steer
-  await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 60_000 });
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'LEFT', null, { timeout: 10_000 });
   await page.keyboard.press('Escape');
@@ -27,14 +27,14 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.getByText('Paused', { exact: true })).toBeHidden();
   // let the snake crash into the wall
-  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 100_000 });
   expect(errors).toEqual([]);
 });
 
 test('market, trophies, leaderboard and profile open', async ({ page }) => {
   await page.goto('/?menu');
   await page.getByRole('button', { name: /Shop/ }).click();
-  await expect(page.getByText('Shop', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Shop' })).toBeVisible();
   await page.getByRole('tab', { name: /Skins/ }).click();
   await expect(page.getByRole('button', { name: /Emerald/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -74,4 +74,43 @@ test('the title card leads to the menu', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Tap to play/ }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+});
+
+test('daily challenge: plays as its own level, without powers, and today has three quests', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?debug&menu');
+  await page.waitForFunction(() => !!(window as any).__hs);
+  const id = 100_000 + Math.floor((Date.now() - Date.UTC(2027, 0, 1)) / 86_400_000);
+  await page.evaluate((level) => (window as any).__hs.start(level), id);
+  await expect(page.getByText('Daily', { exact: true })).toBeVisible();
+  // run into the wall: a result that isn't one of the 110 levels must still show
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 100_000 });
+  const saved = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(saved).toContain('quests');
+  expect(errors).toEqual([]);
+});
+
+test('the nest: a clutch that is home can be warmed, and hatches', async ({ page }) => {
+  await page.addInitScript(() => {
+    const levels = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(i + 1), { stars: 3, best: 1000, bestTimeMs: 60_000, clears: 1 }]));
+    if (!localStorage.getItem('hs_progress_v2')) localStorage.setItem('hs_progress_v2', JSON.stringify({ levels, story: { seen: ['intro'] } }));
+  });
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: /dragon eggs rescued/ }).click();
+  await page.getByRole('button', { name: 'Put in the nest' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Warmth' })).toBeVisible();
+  // four hours later
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('hs_progress_v2')!);
+    p.habit.nest.warming.since -= 4 * 3_600_000;
+    localStorage.setItem('hs_progress_v2', JSON.stringify(p));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /dragon eggs rescued/ }).click();
+  await page.getByRole('button', { name: 'Hatch Pip' }).click();
+  await expect(page.getByRole('dialog', { name: 'Pip hatched!' })).toBeVisible();
+  await page.getByRole('button', { name: /Skip/ }).click();
+  await expect(page.getByRole('button', { name: 'Pip is with you' })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

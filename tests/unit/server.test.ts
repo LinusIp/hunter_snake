@@ -4,6 +4,7 @@ import { handle, capMigrated, type D1Like, type D1Stmt, type Deps, type Env } fr
 import { LEVELS } from '../../src/game/levels.ts';
 import { createGame, resultOf } from '../../src/game/engine.ts';
 import { autoplay } from '../../src/game/bot.ts';
+import { challengeIdAt, challengeLevel } from '../../src/game/challenge.ts';
 import { checkName } from '../../src/shared/validate.ts';
 import { newProgress } from '../../src/shared/progress.ts';
 import type { RunResult } from '../../src/shared/progress.ts';
@@ -33,10 +34,10 @@ const as = (uid: string, guest = true): Deps => ({
   verify: async (h) => (h === 'Bearer ok' ? { ok: true, account: { uid, email: '', name: 'x', guest } } : { ok: false, status: 401, message: 'Sign in' }),
   now: () => clock,
 });
-async function call(uid: string, method: string, path: string, body?: unknown, guest = uid.startsWith('g')) {
+async function call(uid: string, method: string, path: string, body?: unknown, guest = uid.startsWith('g'), headers: Record<string, string> = {}) {
   const req = new Request('https://hunter-snake.pages.dev/api/' + path, {
     method,
-    headers: { authorization: 'Bearer ok', 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer ok', 'content-type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const res = await handle(req, env, as(uid, guest));
@@ -184,5 +185,76 @@ describe('names', () => {
   it('allows ordinary names and blocks abuse', () => {
     for (const ok of ['SpicySnake', 'Grape Ape', 'Essex Eel', 'Peacock', 'Class Act']) expect(checkName(ok).ok, ok).toBe(true);
     for (const bad of ['fuuuck', 'N4zi', 'b1tch queen', 'Admin', 'kkk']) expect(checkName(bad).ok, bad).toBe(false);
+  });
+});
+
+describe('each day', () => {
+  const clearFive = async (uid: string) => {
+    for (let id = 1; id <= 5; id++) {
+      clock += 10 * 60_000;
+      expect((await call(uid, 'POST', 'result', winRun(id))).status).toBe(200);
+    }
+  };
+  const challengeRun = (id: number) => {
+    const level = challengeLevel(id)!;
+    for (let k = 0; k < 8; k++) {
+      const r = resultOf(autoplay(createGame(level, level.seed + k * 101)));
+      if (r.won) return r;
+    }
+    throw new Error('not won');
+  };
+
+  it('deals quests on the first visit, keeps them, and allows one swap', async () => {
+    const a = await call('u1', 'GET', 'me', undefined, false, { 'x-tz': '-120' });
+    expect(a.body.progress.habit.quests).toHaveLength(3);
+    expect(a.body.progress.habit.tz).toBe(-120);
+    expect((await call('u1', 'GET', 'me')).body.progress.habit.quests).toEqual(a.body.progress.habit.quests);
+    expect((await call('u1', 'POST', 'reroll', { index: 9 })).status).toBe(409);
+    expect((await call('u1', 'POST', 'reroll', { index: 0 })).status).toBe(200);
+    expect((await call('u1', 'POST', 'reroll', { index: 1 })).status).toBe(409);
+  });
+
+  it('counts an accepted run towards the quests', async () => {
+    await call('u1', 'GET', 'me');
+    clock += 10 * 60_000;
+    const r = await call('u1', 'POST', 'result', winRun(1));
+    expect(r.body.habits).toHaveProperty('quests');
+    expect(r.body.progress.habit.quests.some((q: { n: number }) => q.n > 0)).toBe(true);
+  });
+
+  it('the challenge is locked at first, then takes only the current one, and has its own board', async () => {
+    const id = challengeIdAt(clock);
+    await call('u1', 'GET', 'me');
+    clock += 10 * 60_000;
+    expect((await call('u1', 'POST', 'result', challengeRun(id))).status).toBe(403);
+    await clearFive('u1');
+    clock += 10 * 60_000;
+    expect((await call('u1', 'POST', 'result', challengeRun(id - 1))).status).toBe(409);
+    expect((await call('u1', 'POST', 'result', { ...challengeRun(id), levelId: id + 1 })).status).toBe(409);
+    expect((await call('u1', 'POST', 'result', { ...challengeRun(id), abilities: 1 })).status).toBe(422);
+    clock += 10 * 60_000;
+    const run = challengeRun(id);
+    const ok = await call('u1', 'POST', 'result', run);
+    expect(ok.status).toBe(200);
+    expect(ok.body.outcome.coins).toBeGreaterThanOrEqual(80);
+    expect(ok.body.progress.levels[String(id)]).toBeUndefined();
+    const board = await call('u1', 'GET', 'leaderboard?board=daily');
+    expect(board.body).toMatchObject({ players: 1, entries: [{ rank: 1, value: run.score, me: true }] });
+    expect((await call('u1', 'GET', 'leaderboard?board=daily&day=2999-01-01')).status).toBe(400);
+    expect((await call('u1', 'GET', 'leaderboard?board=daily&day=nonsense')).status).toBe(400);
+  });
+
+  it('the nest: refuses a clutch that is not home, then warms and hatches by the server clock', async () => {
+    await call('u1', 'GET', 'me');
+    expect((await call('u1', 'POST', 'nest', { do: 'warm', world: 1 })).status).toBe(409);
+    const local = newProgress();
+    for (let i = 1; i <= 10; i++) local.levels[String(i)] = { stars: 3, best: 500, bestTimeMs: 60_000, clears: 1 };
+    expect((await call('u2', 'POST', 'migrate', { progress: local })).status).toBe(200);
+    expect((await call('u2', 'POST', 'nest', { do: 'warm', world: 1 })).status).toBe(200);
+    expect((await call('u2', 'POST', 'nest', { do: 'hatch' })).status).toBe(409);
+    clock += 4 * 3_600_000;
+    const r = await call('u2', 'POST', 'nest', { do: 'hatch' });
+    expect(r.body.progress.habit.nest).toEqual({ warming: null, hatched: [1], found: [], companion: 1 });
+    expect((await call('u2', 'POST', 'nest', { do: 'junk' })).status).toBe(409);
   });
 });

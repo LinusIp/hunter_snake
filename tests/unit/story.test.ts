@@ -8,7 +8,7 @@ import {
 } from '../../src/story/data.ts';
 import { _raw, levelLines } from '../../src/story/lines.ts';
 import {
-  EGG_TOTAL, abilityOf, cutscenesAfter, eggCount, endingFor, hatched, linesFor, restoredCount, stageOf, worldCardBefore, worldRestored,
+  EGG_TOTAL, abilityOf, clutchHome, cutscenesAfter, eggCount, endingFor, hatched, linesFor, restoredCount, stageOf, worldCardBefore, worldRestored,
 } from '../../src/story/logic.ts';
 
 const clear = (p: Progress, ids: number[], stars = 1): Progress => {
@@ -45,7 +45,7 @@ describe('story data', () => {
     const scenes = [INTRO, ENDING, ...STAGES.slice(1).map((s) => evolutionCutscene(s.stage))];
     const lines: Line[] = scenes.flatMap((c) => c.shots.flatMap((s) => s.lines));
     for (const c of scenes) for (const s of c.shots) {
-      expect(s.art.length).toBeGreaterThan(0);
+      expect(s.scene.actors.length).toBeGreaterThan(0);
       expect(s.alt.length).toBeGreaterThan(10);
     }
     for (const w of WORLD_STORY) lines.push(...w.bossIntro, ...w.bossOutro);
@@ -102,13 +102,14 @@ describe('story progress', () => {
     expect(stageOf(upTo(110))).toBe(6);
   });
 
-  it('rescues eggs on clears and golden eggs on 3 stars, and hatches a world\'s three', () => {
+  it('rescues eggs on clears and golden eggs on 3 stars, and a world\'s three make a clutch', () => {
     const p = upTo(10);
     expect(eggCount(p)).toBe(2); // 1-5 and the boss; 1-8 needs 3 stars
-    expect(hatched(p, 1)).toBe(false);
+    expect(clutchHome(p, 1)).toBe(false);
     clear(p, [8], 3);
     expect(eggCount(p)).toBe(3);
-    expect(hatched(p, 1)).toBe(true);
+    expect(clutchHome(p, 1)).toBe(true);
+    expect(hatched(p, 1)).toBe(false); // it still has to be warmed in the nest
     expect(eggCount(upTo(110, 3))).toBe(33);
   });
 
@@ -129,13 +130,13 @@ describe('story progress', () => {
     expect(worldCardBefore(p, 1)).toBeNull();
   });
 
-  it('queues evolution, hatching and the ending after a run', () => {
+  it('queues evolution and the ending after a run; hatching waits for the nest', () => {
     const before = upTo(9);
     clear(before, [8], 3);
     const after = clear(structuredClone(before), [10]);
-    expect(cutscenesAfter(before, after).map((c) => c.id)).toEqual(['evolve:1', 'hatch:1']);
+    expect(cutscenesAfter(before, after).map((c) => c.id)).toEqual(['evolve:1']);
     markSeen(after, ['evolve:1']);
-    expect(cutscenesAfter(before, after).map((c) => c.id)).toEqual(['hatch:1']);
+    expect(cutscenesAfter(before, after).map((c) => c.id)).toEqual([]);
 
     const last = upTo(109);
     const done = clear(structuredClone(last), [110]);
@@ -244,5 +245,17 @@ describe('story abilities', () => {
     for (let i = 0; i < 20 && s.status === 'playing'; i++) stepOnce(s);
     expect(s.status).toBe('lost'); // 3s passed before reaching the wall
     expect(s.abilityCharges).toBe(1);
+  });
+});
+
+describe('story art', () => {
+  it('folds a snake of any length into joined, distinct cells', async () => {
+    const { coil } = await import('../../src/story/render/Diorama.tsx');
+    for (let n = 1; n <= 30; n++) {
+      const c = coil(n);
+      expect(c).toHaveLength(n);
+      expect(new Set(c.map((p) => `${p.x},${p.z}`)).size).toBe(n);
+      for (let i = 1; i < n; i++) expect(Math.abs(c[i]!.x - c[i - 1]!.x) + Math.abs(c[i]!.z - c[i - 1]!.z)).toBe(1);
+    }
   });
 });
