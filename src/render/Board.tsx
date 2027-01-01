@@ -161,6 +161,8 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
 /** Walls, built from the world's wall set, joined into runs with their neighbours, merged into a few meshes. */
 function Walls({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
   const style: WorldStyle = styleFor(theme);
+  const mood = useWorldMood();
+  const broken = mood.restored ? 0 : Math.round(mood.damage * 10) / 10;
   const built = useMemo(() => {
     const isWall = (x: number, z: number) => Math.abs(x) <= GRID && Math.abs(z) <= GRID && tiles[(z + GRID) * SIZE + (x + GRID)] === 'wall';
     const k = new Kit();
@@ -169,10 +171,19 @@ function Walls({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
       if (t !== 'wall') return;
       const c = fromIdx(i);
       n++;
-      k.at(c.x, -0.5, c.z, 0, 1, () => style.wall(k, { n: isWall(c.x, c.z - 1), s: isWall(c.x, c.z + 1), e: isWall(c.x + 1, c.z), w: isWall(c.x - 1, c.z) }, hash(c.x, c.z, 5)));
+      k.at(c.x, -0.5, c.z, 0, 1, () => {
+        style.wall(k, { n: isWall(c.x, c.z - 1), s: isWall(c.x, c.z + 1), e: isWall(c.x + 1, c.z), w: isWall(c.x - 1, c.z) }, hash(c.x, c.z, 5));
+        // the story's damage: soot, a crack and rubble, all inside the wall's own cell
+        if (broken > 0 && hash(c.x, c.z, 41) < broken * 0.55) {
+          k.disc('#1f1a17', (hash(c.x, c.z, 42) - 0.5) * 0.3, 0.98, (hash(c.x, c.z, 43) - 0.5) * 0.3, 0.2, { seg: 9, noAo: true });
+          k.box('#1f1a17', 0, 0.45, 0.415, 0.04, 0.5, 0.01, { rz: 0.5, b: 0.2 });
+          k.box('#1f1a17', 0.08, 0.3, 0.415, 0.03, 0.3, 0.01, { rz: -0.6, b: 0.2 });
+          for (let i = 0; i < 3; i++) k.rock('#8a8078', (hash(i, c.x, 44) - 0.5) * 0.7, 0.05, 0.38 + hash(i, c.z) * 0.06, 0.08, 0.06, 0.07);
+        }
+      });
     });
     return n ? k.build() : [];
-  }, [tiles, style]);
+  }, [tiles, style, broken]);
   useEffect(() => () => built.forEach((b) => b.geometry.dispose()), [built]);
   const mats = kitMaterials();
   return (

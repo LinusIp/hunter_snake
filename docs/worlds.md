@@ -244,4 +244,27 @@ setWorldMood({ restored: true });    // level won: everything regrows
 - `restored` overrides damage.
 - The scene rebuilds its static mesh only when the damage crosses a tenth.
 
-For previews, `?damage=0.8` or `?restored` in the URL set the starting mood.
+For previews, `?damage=0.8` or `?restored` in the URL set the starting mood. `<WorldScene damage={…} restored={…} />` overrides the shared mood for one scene, such as a preview.
+
+What the mood changes:
+
+| | damage (in seeded order, more with more damage) | restored |
+|---|---|---|
+| Trees | burnt to charcoal, or cut to stumps and log piles | full, some with a nest of eggs |
+| Nests | empty | eggs back (three spotted dragon eggs) |
+| Camps | 1–3 tents with a smoking campfire (flickering light) | none |
+| Loot | carts of stolen eggs, logs, crystals or sacks; stacks of egg crates | none |
+| World extras | broken fences and gears, bleached coral, nets and anchors, bulldozers and scaffolds, drills, hazard barricades | flowers, banners, extra life, golden sparkles |
+| Board | grass tiles scorched dry, walls sooted and cracked with rubble | clean |
+| Water | the Desert oasis dries to mud past 0.6 | full |
+| Life | halved | ×1.6 |
+
+## Screenshots
+
+`docs/screenshots/worlds/` is regenerated with `scripts/worlds-shots.mjs` (see its header); the shots are converted to webp to keep the repository small. Run `npx vite preview --port 4173` first.
+
+- `levelNNN.webp`: desktop, 1280×800, high quality.
+- `levelNNN-phone.webp`: 390×844, low quality.
+- `menuNNN.webp`: the menu's low showcase camera in that world.
+- `-damaged` and `-restored`: the story states.
+- `compare-*.webp`: each concept next to the game.

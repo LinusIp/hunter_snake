@@ -214,8 +214,15 @@ function Caustics({ strength }: { strength: number }) {
   );
 }
 
-export function WorldScene({ theme, quality, still = false }: { theme: Theme; quality: 'high' | 'low'; still?: boolean }) {
-  const mood = useWorldMood();
+const SPARKLE = { kind: 'spark' as const, count: 24, colors: ['#fde68a', '#ffffff'], r: [8.8, 14] as [number, number], y: [-0.2, 2] as [number, number], speed: 0.6 };
+
+/**
+ * `damage` and `restored` override the shared mood (src/render/worlds/mood.ts) when given; the story normally drives
+ * the mood with setWorldMood instead.
+ */
+export function WorldScene({ theme, quality, still = false, damage, restored }: { theme: Theme; quality: 'high' | 'low'; still?: boolean; damage?: number; restored?: boolean }) {
+  const shared = useWorldMood();
+  const mood = { damage: damage ?? shared.damage, restored: restored ?? shared.restored };
   const mk = moodKey(mood);
   const style = styleFor(theme);
   const low = quality === 'low';
@@ -248,7 +255,7 @@ export function WorldScene({ theme, quality, still = false }: { theme: Theme; qu
       {lights.map((l, i) =>
         l.fire ? <FireLight key={i} pos={l.pos} /> : <pointLight key={i} position={l.pos} color={l.color} intensity={l.intensity} distance={6} decay={1.5} />,
       )}
-      <Life specs={style.life} low={low} still={still} extra={mood.restored ? 1.6 : mood.damage > 0.5 ? 0.5 : 1} />
+      <Life specs={mood.restored ? [...style.life, SPARKLE] : style.life} low={low} still={still} extra={mood.restored ? 1.6 : mood.damage > 0.5 ? 0.5 : 1} />
     </group>
   );
 }
