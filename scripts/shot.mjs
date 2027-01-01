@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 const [url = 'http://localhost:4173/', out = 'shots', ...steps] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const vp = process.env.MOBILE ? { width: 390, height: 844 } : { width: 960, height: 600 };
+const vp = process.env.MOBILE ? { width: 390, height: 844 } : process.env.W ? { width: Number(process.env.W), height: Number(process.env.H) } : { width: 960, height: 600 };
 const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: !!process.env.MOBILE });
 const logs = [];
 if (process.env.Q) await page.addInitScript((q) => localStorage.setItem('hs_settings', JSON.stringify({ quality: q })), process.env.Q);

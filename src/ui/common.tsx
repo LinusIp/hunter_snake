@@ -18,7 +18,7 @@ export function Stars({ n, size = 'text-base', of = 3 }: { n: number; size?: str
   return (
     <span className={`${size} tracking-tight`} aria-label={`${n} of ${of} stars`}>
       {Array.from({ length: of }, (_, i) => (
-        <span key={i} className={i < n ? 'text-yellow-300 drop-shadow-[0_0_4px_rgba(253,224,71,0.6)]' : 'text-white/20'}>★</span>
+        <span key={i} className={i < n ? 'text-yellow-300' : 'text-white/20'}>★</span>
       ))}
     </span>
   );
@@ -130,7 +130,7 @@ export function Screen({ title, onBack, children, right, wide }: { title: string
       <div className={`panel float-in flex max-h-full w-full flex-col overflow-hidden rounded-3xl ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
           <button
-            className="btn btn-ghost h-10 w-10 shrink-0 rounded-full"
+            className="btn btn-ghost h-11 w-11 shrink-0 rounded-full"
             onClick={() => {
               play('click');
               onBack();

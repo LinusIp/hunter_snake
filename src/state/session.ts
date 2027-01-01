@@ -15,7 +15,7 @@ export interface Fx {
   at: number;
 }
 
-const POWER_COLOR: Record<string, string> = { speed: '#fde047', shield: '#60a5fa', magnet: '#f87171', slow: '#c084fc', rage: '#f97316' };
+const POWER_COLOR: Record<string, string> = { speed: '#fde047', shield: '#60a5fa', magnet: '#f87171', slow: '#5eead4', rage: '#f97316' };
 const POWER_LABEL: Record<string, string> = { speed: 'SPEED!', shield: 'SHIELD!', magnet: 'MAGNET!', slow: 'SLOW-MO!', rage: 'RAGE!' };
 
 let sessionCounter = 0;

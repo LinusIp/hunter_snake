@@ -9,7 +9,8 @@ import { updateSettings, useApp, type FinishOutcome } from '../state/store.ts';
 import { ITEM_BY_ID } from '../shared/catalog.ts';
 import type { LevelResult } from '../game/engine.ts';
 import { Coin, Stars } from './common.tsx';
-import { Heart, Pause, RotateCw, Shield, Timer } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, Magnet, Snail, Zap, Crown, Heart, Pause, Play as PlayIcon, RotateCcw, RotateCw, Shield, Skull, Timer, Trophy, ListOrdered } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 /** Screen direction -> world direction, given the camera's quarter turns. */
 export function toWorld(screen: Dir, view: number): Dir {
@@ -79,10 +80,10 @@ function SwipeLayer({ session, view }: { session: Session; view: number }) {
 }
 
 function DPad({ session, view }: { session: Session; view: number }) {
-  const btn = (d: Dir, label: string, cls: string) => (
+  const btn = (d: Dir, label: React.ReactNode, cls: string) => (
     <button
       aria-label={`Move ${d.toLowerCase()}`}
-      className={`absolute grid h-16 w-16 place-items-center rounded-2xl border border-white/15 bg-black/45 text-2xl text-white active:bg-emerald-500/60 ${cls}`}
+      className={`chip absolute grid h-16 w-16 place-items-center rounded-2xl text-white transition-transform duration-75 active:translate-y-px active:scale-[0.985] active:bg-emerald-500/60 ${cls}`}
       onPointerDown={(e) => {
         e.preventDefault();
         session.input(toWorld(d, view));
@@ -93,16 +94,16 @@ function DPad({ session, view }: { session: Session; view: number }) {
   );
   return (
     <div className="pointer-events-auto absolute bottom-4 right-4 h-52 w-52 select-none" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
-      {btn('UP', '▲', 'left-18 top-0')}
-      {btn('LEFT', '◀', 'left-0 top-18')}
-      {btn('RIGHT', '▶', 'right-0 top-18')}
-      {btn('DOWN', '▼', 'left-18 bottom-0')}
+      {btn('UP', <ChevronUp size={30} strokeWidth={2.5} />, 'left-18 top-0')}
+      {btn('LEFT', <ChevronLeft size={30} strokeWidth={2.5} />, 'left-0 top-18')}
+      {btn('RIGHT', <ChevronRight size={30} strokeWidth={2.5} />, 'right-0 top-18')}
+      {btn('DOWN', <ChevronDown size={30} strokeWidth={2.5} />, 'left-18 bottom-0')}
     </div>
   );
 }
 
-const POWER_UI: Record<string, { icon: string; color: string }> = {
-  speed: { icon: '⚡', color: '#fde047' }, magnet: { icon: '🧲', color: '#f87171' }, slow: { icon: '🐌', color: '#c084fc' }, rage: { icon: '🔥', color: '#f97316' },
+const POWER_UI: Record<string, { icon: LucideIcon; color: string }> = {
+  speed: { icon: Zap, color: '#fde047' }, magnet: { icon: Magnet, color: '#f87171' }, slow: { icon: Snail, color: '#5eead4' }, rage: { icon: Flame, color: '#f97316' },
 };
 
 export function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
@@ -139,8 +140,8 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
           <div className="chip rounded-full px-3 py-1 text-right">
             <p className="num text-lg font-semibold leading-tight sm:text-xl">{s.score.toLocaleString()}</p>
           </div>
-          <button className="btn btn-ghost hidden h-10 w-10 rounded-full sm:inline-flex" onClick={() => updateSettings({ view: (settings.view + 1) % 4 })} aria-label="Rotate camera" title="Rotate camera (Q/E)"><RotateCw size={18} /></button>
-          <button className="btn btn-ghost h-10 w-10 rounded-full" onClick={onPause} aria-label="Pause" title="Pause (Esc)"><Pause size={18} fill="currentColor" strokeWidth={0} /></button>
+          <button className="btn btn-ghost hidden h-11 w-11 rounded-full sm:inline-flex" onClick={() => updateSettings({ view: (settings.view + 1) % 4 })} aria-label="Rotate camera" title="Rotate camera (Q/E)"><RotateCw size={18} /></button>
+          <button className="btn btn-ghost h-11 w-11 rounded-full" onClick={onPause} aria-label="Pause" title="Pause (Esc)"><Pause size={18} fill="currentColor" strokeWidth={0} /></button>
         </div>
       </div>
 
@@ -177,7 +178,11 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
         <div className="flex gap-2">
           {powers.map((p) => (
             <div key={p} className="panel flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold" style={{ color: POWER_UI[p]?.color }}>
-              {POWER_UI[p]?.icon} {Math.ceil((s.power[p] - s.time) / 1000)}s
+              {(() => {
+                const Icon = POWER_UI[p]?.icon ?? Zap;
+                return <Icon size={14} strokeWidth={2.25} />;
+              })()}
+              <span className="num">{Math.ceil((s.power[p] - s.time) / 1000)}s</span>
             </div>
           ))}
         </div>
@@ -227,16 +232,16 @@ export function PauseMenu({ onResume, onRestart, onQuit }: { onResume: () => voi
     </button>
   );
   return (
-    <div className="pointer-events-auto absolute inset-0 grid place-items-center bg-black/40 p-4">
+    <div className="pointer-events-auto absolute inset-0 grid place-items-center bg-[#05070f]/60 p-4">
       <div className="panel float-in w-full max-w-xs rounded-3xl p-6 text-center">
-        <h2 className="pixel-font mb-5 text-2xl">PAUSED</h2>
+        <h2 className="mb-5 text-3xl font-semibold">Paused</h2>
         <div className="flex flex-col gap-2">
-          <button className="btn btn-primary py-3 text-lg" onClick={onResume} autoFocus>▶ Resume</button>
-          <button className="btn btn-ghost py-2" onClick={onRestart}>↻ Restart</button>
+          <button className="btn btn-primary py-3 text-lg" onClick={onResume} autoFocus><PlayIcon size={18} fill="currentColor" strokeWidth={0} />Resume</button>
+          <button className="btn btn-ghost py-2" onClick={onRestart}><RotateCcw size={17} />Restart level</button>
           {toggle('Sound', settings.sfx, () => updateSettings({ sfx: !settings.sfx }))}
           {toggle('Music', settings.music, () => updateSettings({ music: !settings.music }))}
           {toggle('On-screen pad', settings.dpad, () => updateSettings({ dpad: !settings.dpad }))}
-          <button className="btn py-2 text-sm text-slate-300 underline underline-offset-4" onClick={onQuit}>Quit to levels</button>
+          <button className="btn py-2 text-sm text-slate-300" onClick={onQuit}><ListOrdered size={16} />Quit to levels</button>
         </div>
       </div>
     </div>
@@ -270,26 +275,30 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
   if (!level) return null;
   const unlocked = outcome?.unlocked.map((id) => ITEM_BY_ID.get(id)?.name).filter(Boolean) ?? [];
   return (
-    <div className="pointer-events-auto absolute inset-0 grid place-items-center bg-black/40 p-4">
+    <div className="pointer-events-auto absolute inset-0 grid place-items-center bg-[#05070f]/60 p-4">
       <div className={`panel float-in w-full max-w-sm rounded-3xl p-6 text-center ${result.won ? 'border-emerald-400/40' : 'border-red-500/30'}`}>
-        <div className="mb-2 text-6xl">{result.won ? (level.boss_level ? '👑' : '🏆') : '☠️'}</div>
-        <h2 className={`pixel-font mb-1 text-xl sm:text-2xl ${result.won ? 'text-emerald-400' : 'text-white'}`}>{result.won ? (level.boss_level ? 'BOSS DEFEATED!' : 'LEVEL CLEAR!') : 'GAME OVER'}</h2>
-        <p className="mb-3 text-sm text-slate-300">{result.won ? `${level.icon} ${level.name}` : cause}</p>
+        <div className="mb-3 flex justify-center">
+          <span className={`grid h-16 w-16 place-items-center rounded-full ${result.won ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950' : 'bg-white/10 text-rose-200'}`} style={{ boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.25)' }}>
+            {result.won ? (level.boss_level ? <Crown size={30} strokeWidth={2} /> : <Trophy size={30} strokeWidth={2} />) : <Skull size={30} strokeWidth={2} />}
+          </span>
+        </div>
+        <h2 className={`mb-1 text-3xl font-semibold ${result.won ? 'text-emerald-300' : 'text-white'}`}>{result.won ? (level.boss_level ? 'Boss defeated' : 'Level clear') : 'Game over'}</h2>
+        <p className="mb-3 text-sm text-slate-300">{result.won ? level.name : cause}</p>
         {result.won && (
           <div className="mb-3 text-5xl">
             {[0, 1, 2].map((i) => (
-              <span key={i} className={i < Math.min(shown, result.stars) ? 'pop inline-block text-yellow-300 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]' : 'inline-block text-white/15'}>★</span>
+              <span key={i} className={i < Math.min(shown, result.stars) ? 'pop inline-block text-yellow-300' : 'inline-block text-white/15'}>★</span>
             ))}
           </div>
         )}
         <div className="mb-3 flex justify-center gap-6">
           <div>
-            <p className="text-[10px] uppercase text-slate-400">Score</p>
-            <p className="font-mono text-2xl font-bold text-emerald-300">{result.score.toLocaleString()}</p>
+            <p className="text-[11px] tracking-wider text-slate-400 uppercase">Score</p>
+            <p className="num text-3xl font-semibold text-emerald-300">{result.score.toLocaleString()}</p>
           </div>
           <div>
-            <p className="text-[10px] uppercase text-slate-400">Time</p>
-            <p className="font-mono text-2xl font-bold">{(result.timeMs / 1000).toFixed(1)}s</p>
+            <p className="text-[11px] tracking-wider text-slate-400 uppercase">Time</p>
+            <p className="num text-3xl font-semibold">{(result.timeMs / 1000).toFixed(1)}s</p>
           </div>
         </div>
         {result.won && (
@@ -304,9 +313,9 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
         {unlocked.length > 0 && <p className="mb-2 text-sm font-bold text-amber-300">Unlocked: {unlocked.join(', ')}</p>}
         {outcome?.rejected && <p className="mb-2 text-xs text-red-300">Cloud: {outcome.rejected}</p>}
         <div className="mt-3 flex flex-col gap-2">
-          {result.won && onNext && <button className="btn btn-primary py-3 text-lg" onClick={next} autoFocus>▶ Next level</button>}
-          <button className={`btn py-3 ${result.won ? 'btn-ghost' : 'bg-white text-red-900'}`} onClick={onRetry} autoFocus={!result.won}>↻ {result.won ? 'Replay' : 'Try again'}</button>
-          <button className="btn py-2 text-sm text-slate-300 underline underline-offset-4" onClick={onLevels}>Level select</button>
+          {result.won && onNext && <button className="btn btn-primary py-3 text-lg" onClick={next} autoFocus><PlayIcon size={18} fill="currentColor" strokeWidth={0} />Next level</button>}
+          <button className={`btn py-3 ${result.won ? 'btn-ghost' : 'btn-primary text-lg'}`} onClick={onRetry} autoFocus={!result.won}><RotateCcw size={17} />{result.won ? 'Replay level' : 'Try again'}</button>
+          <button className="btn py-2 text-sm text-slate-300" onClick={onLevels}><ListOrdered size={16} />Level select</button>
         </div>
       </div>
     </div>

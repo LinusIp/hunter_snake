@@ -9,6 +9,7 @@ import { play } from '../audio/sfx.ts';
 import { Coin, ItemSwatch, RarityTag, Screen, Tabs } from './common.tsx';
 import { Preview } from './Preview.tsx';
 import { ThumbFactory, useThumb } from './Thumbs.tsx';
+import { Crown, Package, Palette, Sparkles, Tag } from 'lucide-react';
 import type { Look } from '../render/GameScene.tsx';
 
 type Tab = 'deals' | 'skin' | 'hat' | 'trail' | 'bundles';
@@ -81,7 +82,7 @@ export function Market({ onBack }: { onBack: () => void }) {
           setSelected(i.id);
         }}
         data-selected={selected === i.id}
-        className={`frame relative flex flex-col items-center gap-1 p-2.5 text-center transition-transform duration-150 hover:-translate-y-0.5 ${RARITY[i.rarity].order >= 3 ? 'frame-glow' : ''} ${selected === i.id ? 'bg-white/10' : ''}`}
+        className={`frame lift relative flex flex-col items-center gap-1 p-2.5 text-center ${RARITY[i.rarity].order >= 3 ? 'frame-glow' : ''} ${selected === i.id ? 'bg-white/10' : ''}`}
         style={{ ['--r' as string]: RARITY[i.rarity].color }}
         aria-label={`${i.name}, ${RARITY[i.rarity].label}${mine ? ', owned' : ''}`}
       >
@@ -91,7 +92,7 @@ export function Market({ onBack }: { onBack: () => void }) {
         </div>
         <p className="display w-full truncate text-sm font-semibold">{i.name}</p>
         <div className="text-[10px]">
-          {eq ? <span className="font-bold text-emerald-300">✓ EQUIPPED</span> : mine ? <span className="text-slate-300">Owned</span> : i.unlock ? <span className="text-amber-300">🏅 Earn</span> : price !== null ? (
+          {eq ? <span className="font-semibold text-emerald-300">Equipped</span> : mine ? <span className="text-slate-300">Owned</span> : i.unlock ? <span className="text-amber-300">Earned by play</span> : price !== null ? (
             <span className="flex items-center gap-1">
               {deal && <s className="text-slate-500">{i.price}</s>}
               <Coin n={price} />
@@ -121,14 +122,14 @@ export function Market({ onBack }: { onBack: () => void }) {
               <div className="mt-3 flex gap-2">
                 {isOwned(item.id) ? (
                   equippedId(item.kind) === item.id ? (
-                    item.kind === 'skin' ? <span className="btn btn-ghost grow py-2 text-sm">✓ Equipped</span> : (
+                    item.kind === 'skin' ? <span className="btn btn-ghost grow py-2 text-sm">Equipped</span> : (
                       <button className="btn btn-ghost grow py-2 text-sm" onClick={() => void equipItem(item.kind, null)}>Take off</button>
                     )
                   ) : (
                     <button className="btn btn-primary grow py-2" onClick={() => { play('click'); void equipItem(item.kind, item.id); }}>Equip</button>
                   )
                 ) : item.unlock ? (
-                  <p className="text-xs font-semibold text-amber-300">🏅 {unlockText(item)}</p>
+                  <p className="text-xs font-semibold text-amber-300">{unlockText(item)}</p>
                 ) : isForSale(item) ? (
                   <button
                     className="btn btn-gold grow py-2"
@@ -158,11 +159,11 @@ export function Market({ onBack }: { onBack: () => void }) {
               value={tab}
               onChange={setTab}
               tabs={[
-                { id: 'deals', label: '🔥 Deals' },
-                { id: 'skin', label: `🐍 Skins ${counts('skin')}` },
-                { id: 'hat', label: `🎩 Hats ${counts('hat')}` },
-                { id: 'trail', label: `✨ Trails ${counts('trail')}` },
-                { id: 'bundles', label: '🎁 Bundles' },
+                { id: 'deals', label: <><Tag size={15} />Deals</> },
+                { id: 'skin', label: <><Palette size={15} />Skins <span className="num opacity-60">{counts('skin')}</span></> },
+                { id: 'hat', label: <><Crown size={15} />Hats <span className="num opacity-60">{counts('hat')}</span></> },
+                { id: 'trail', label: <><Sparkles size={15} />Trails <span className="num opacity-60">{counts('trail')}</span></> },
+                { id: 'bundles', label: <><Package size={15} />Bundles</> },
               ]}
             />
           </div>
@@ -188,11 +189,11 @@ export function Market({ onBack }: { onBack: () => void }) {
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{deals.map((id) => card(ITEM_BY_ID.get(id) as Item, true))}</div>
                 <h3 className="mt-5 mb-2 text-sm font-bold text-slate-200">How to earn coins</h3>
                 <ul className="space-y-1 text-xs text-slate-300">
-                  <li>🏁 First clear of a level: 50 coins (boss: 120)</li>
-                  <li>⭐ Each new star: 25 coins</li>
-                  <li>🔁 Every win: 10 + 4 per star</li>
-                  <li>🏅 Achievements: 50 to 2,000 coins</li>
-                  <li>📅 Daily reward: 60 to 250 coins, more for a streak</li>
+                  <li>First clear of a level: 50 coins (a boss: 120)</li>
+                  <li>Each new star: 25 coins</li>
+                  <li>Every win: 10 coins, plus 4 per star</li>
+                  <li>Achievements: 50 to 2,000 coins</li>
+                  <li>Daily reward: 60 to 250 coins, growing with your streak</li>
                 </ul>
                 <h3 className="mt-5 mb-2 text-sm font-bold text-slate-200">Price list</h3>
                 <div className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-5">
@@ -231,7 +232,7 @@ export function Market({ onBack }: { onBack: () => void }) {
                         })}
                       </div>
                       {all ? (
-                        <p className="text-xs font-bold text-emerald-300">✓ You own everything in this bundle</p>
+                        <p className="text-xs font-bold text-emerald-300">You own everything in this bundle</p>
                       ) : (
                         <button
                           className="btn btn-gold w-full py-2 text-sm"

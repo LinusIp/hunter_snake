@@ -10,20 +10,20 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.goto('/?debug');
   await expect(page.getByRole('heading', { name: 'HUNTER' })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('SELECT LEVEL')).toBeVisible();
+  await expect(page.getByText('Select level')).toBeVisible();
   await page.getByRole('button', { name: /Green Valley/ }).click();
-  await page.getByRole('button', { name: /START/ }).click();
+  await page.getByRole('button', { name: 'Start level' }).click();
   await expect(page.getByText('Eat 5 castles')).toBeVisible();
   // wait for the countdown to finish, then steer
   await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 30_000 });
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'LEFT', null, { timeout: 10_000 });
   await page.keyboard.press('Escape');
-  await expect(page.getByText('PAUSED')).toBeVisible();
+  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Resume/ }).click();
-  await expect(page.getByText('PAUSED')).toBeHidden();
+  await expect(page.getByText('Paused', { exact: true })).toBeHidden();
   // let the snake crash into the wall
-  await expect(page.getByText(/GAME OVER|LEVEL CLEAR/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/Game over|Level clear/)).toBeVisible({ timeout: 45_000 });
   expect(errors).toEqual([]);
 });
 
@@ -38,8 +38,8 @@ test('market, trophies, leaderboard and profile open', async ({ page }) => {
   await expect(page.getByText('First Bite')).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: /Ranks/ }).click();
-  await expect(page.getByText('LEADERBOARD')).toBeVisible();
+  await expect(page.getByText('Leaderboard', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: /Profile and settings/ }).click();
-  await expect(page.getByText('PROFILE & SETTINGS')).toBeVisible();
+  await expect(page.getByText('Profile & settings')).toBeVisible();
 });

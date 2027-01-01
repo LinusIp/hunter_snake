@@ -61,7 +61,7 @@ test('a guest who taps Buy signs in with Google, keeps their progress and buys a
   const buy = page.getByRole('button', { name: /Buy for/ });
   await expect(buy).toBeVisible();
   await buy.click();
-  await expect(page.getByText('✓ Equipped').first()).toBeVisible();
+  await expect(page.getByText('Equipped', { exact: true }).first()).toBeVisible();
   const row = await env.DB.prepare('SELECT guest, progress FROM players WHERE uid = ?').bind('guest42').first<{ guest: number; progress: string }>();
   expect(row?.guest).toBe(0);
   const saved = JSON.parse(row!.progress);

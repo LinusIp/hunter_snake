@@ -438,7 +438,7 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
 
 // ---------------------------------------------------------------- pickups
 
-const POWER_COLORS: Record<PowerKind, string> = { speed: '#fde047', shield: '#60a5fa', magnet: '#f87171', slow: '#c084fc', rage: '#f97316' };
+const POWER_COLORS: Record<PowerKind, string> = { speed: '#fde047', shield: '#60a5fa', magnet: '#f87171', slow: '#5eead4', rage: '#f97316' };
 
 function PowerModel({ power }: { power: PowerKind }) {
   const c = POWER_COLORS[power];

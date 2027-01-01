@@ -10,7 +10,7 @@ import { play, startMusic, stopMusic } from '../audio/sfx.ts';
 import type { LevelResult } from '../game/engine.ts';
 import { THEMES } from '../game/themes.ts';
 import { Coin, SkinSwatch } from './common.tsx';
-import { Award, ChevronRight, FastForward, Gift, Play, Settings, ShoppingBag, Star, Trophy, UserRound } from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, ChevronRight, FastForward, Gift, Info, Play, Settings, ShoppingBag, Star, Trophy, UserRound } from 'lucide-react';
 import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play.tsx';
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
@@ -186,7 +186,7 @@ export function App() {
             <div className="flex grow items-end justify-center p-4 pb-8 sm:items-center">
               <div className="panel float-in w-full max-w-sm rounded-[28px] p-6 text-center sm:p-8">
                 <div className="mb-1 flex justify-center gap-1.5" aria-hidden>
-                  {['#fb7185', '#fbbf24', '#4ade80', '#38bdf8', '#a78bfa'].map((c) => <span key={c} className="h-1.5 w-6 rounded-full" style={{ background: c }} />)}
+                  {['#fb7185', '#fbbf24', '#4ade80', '#38bdf8', '#2dd4bf'].map((c) => <span key={c} className="h-1.5 w-6 rounded-full" style={{ background: c }} />)}
                 </div>
                 <h1 className="pixel-font mt-3 text-[34px] leading-tight text-emerald-300 drop-shadow-[0_3px_0_rgba(6,78,59,0.9)] sm:text-[44px]">HUNTER</h1>
                 <h1 className="pixel-font mb-2 text-[34px] leading-tight text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.9)] sm:text-[44px]">SNAKE</h1>
@@ -239,8 +239,8 @@ export function App() {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex flex-col items-center gap-2 px-3" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`panel float-in flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${t.tone === 'bad' ? 'text-red-200' : t.tone === 'good' ? 'text-amber-200' : ''}`}>
-            {t.icon && <span className="text-lg">{t.icon}</span>}
+          <div key={t.id} className={`chip float-in flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${t.tone === 'bad' ? 'text-red-200' : t.tone === 'good' ? 'text-amber-200' : ''}`}>
+            {t.tone === 'bad' ? <AlertTriangle size={17} className="shrink-0" /> : t.tone === 'good' ? <CheckCircle2 size={17} className="shrink-0 text-emerald-300" /> : <Info size={17} className="shrink-0" />}
             {t.text}
           </div>
         ))}

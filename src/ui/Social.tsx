@@ -7,6 +7,15 @@ import { LEVELS } from '../game/levels.ts';
 import { rename, resetPassword, signInEmail, signInGoogle, signOut } from '../state/auth.ts';
 import { play } from '../audio/sfx.ts';
 import { Coin, Screen, Tabs } from './common.tsx';
+import { Award, CalendarCheck, Castle, Crown, Flame, Gem, Gift, Link, Medal, Shield, Shirt, Sparkles, Star, Trophy, Users, UtensilsCrossed, CalendarDays, Target, Globe } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+const ACH_ICON: [RegExp, LucideIcon][] = [
+  [/^first$/, Castle], [/^realm|^world/, Crown], [/^allbosses$/, Trophy], [/^star/, Star], [/^castles/, UtensilsCrossed],
+  [/^hunt/, Users], [/^foes/, Flame], [/^gems/, Gem], [/^combo/, Link], [/^flawless/, Shield], [/^score/, Sparkles],
+  [/^wins/, Medal], [/^owned/, Shirt], [/^streak/, CalendarCheck],
+];
+const achIcon = (id: string): LucideIcon => ACH_ICON.find(([r]) => r.test(id))?.[1] ?? Award;
 
 type Board = 'stars' | 'score' | 'weekly' | 'level';
 
@@ -33,16 +42,16 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
 
   const unit = board === 'stars' ? '★' : 'pts';
   return (
-    <Screen title="LEADERBOARD" onBack={onBack}>
+    <Screen title="Leaderboard" onBack={onBack}>
       <div className="flex flex-wrap items-center gap-2 p-3">
         <Tabs<Board>
           value={board}
           onChange={setBoard}
           tabs={[
-            { id: 'stars', label: '⭐ Stars' },
-            { id: 'score', label: '🏆 Total score' },
-            { id: 'weekly', label: '📅 This week' },
-            { id: 'level', label: '🎯 Per level' },
+            { id: 'stars', label: <><Star size={15} />Stars</> },
+            { id: 'score', label: <><Trophy size={15} />Total score</> },
+            { id: 'weekly', label: <><CalendarDays size={15} />This week</> },
+            { id: 'level', label: <><Target size={15} />Per level</> },
           ]}
         />
         {board === 'level' && (
@@ -64,9 +73,14 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
           <ol className="space-y-1">
             {data.entries.map((e) => (
               <li key={e.rank + e.name} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${e.me ? 'bg-emerald-500/20 ring-1 ring-emerald-400/60' : 'bg-black/30'}`}>
-                <span className={`w-8 text-center font-mono font-bold ${e.rank <= 3 ? 'text-xl' : 'text-slate-400'}`}>{e.rank === 1 ? '🥇' : e.rank === 2 ? '🥈' : e.rank === 3 ? '🥉' : e.rank}</span>
+                <span
+                  className={`num grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${e.rank > 3 ? 'text-slate-400' : 'text-slate-900'}`}
+                  style={e.rank <= 3 ? { background: ['#fcd34d', '#e2e8f0', '#f0a060'][e.rank - 1], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.2)' } : undefined}
+                >
+                  {e.rank}
+                </span>
                 <span className="grow truncate font-semibold">{e.name}{e.me ? ' (you)' : ''}</span>
-                <span className="font-mono font-bold text-yellow-200">{e.value.toLocaleString()} {unit}</span>
+                <span className="num font-semibold text-yellow-200">{e.value.toLocaleString()} {unit}</span>
               </li>
             ))}
           </ol>
@@ -88,7 +102,7 @@ export function Trophies({ onBack }: { onBack: () => void }) {
   const { progress } = useApp();
   const got = ACHIEVEMENTS.filter((a) => progress.achievements.includes(a.id)).length;
   return (
-    <Screen title="TROPHIES" onBack={onBack} right={<span className="text-sm font-bold text-amber-300">{got}/{ACHIEVEMENTS.length}</span>}>
+    <Screen title="Trophies" onBack={onBack} right={<span className="text-sm font-bold text-amber-300">{got}/{ACHIEVEMENTS.length}</span>}>
       <div className="scroll-area grow p-3">
         <div className="mb-3 grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
           <Stat label="Stars" value={`${totalStars(progress)}/${LEVELS.length * 3}`} />
@@ -101,12 +115,19 @@ export function Trophies({ onBack }: { onBack: () => void }) {
             const done = progress.achievements.includes(a.id);
             return (
               <div key={a.id} className={`flex items-center gap-3 rounded-xl border p-3 ${done ? 'border-amber-400/40 bg-amber-500/10' : 'border-white/5 bg-black/30 opacity-70'}`}>
-                <span className={`text-3xl ${done ? '' : 'grayscale'}`}>{a.icon}</span>
+                {(() => {
+                  const Icon = achIcon(a.id);
+                  return (
+                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${done ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950' : 'bg-white/8 text-slate-400'}`} style={done ? { boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.2)' } : undefined}>
+                      <Icon size={20} strokeWidth={2} />
+                    </span>
+                  );
+                })()}
                 <div className="grow">
                   <p className="font-bold">{a.name}</p>
                   <p className="text-xs text-slate-300">{a.desc}</p>
                 </div>
-                <span className="text-xs">{done ? '✅' : <Coin n={a.coins} />}</span>
+                <span className="text-xs">{done ? <span className="font-semibold text-emerald-300">Earned</span> : <Coin n={a.coins} />}</span>
               </div>
             );
           })}
@@ -120,7 +141,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-black/30 p-2">
       <p className="text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
-      <p className="font-mono text-lg font-bold">{value}</p>
+      <p className="num text-xl font-semibold">{value}</p>
     </div>
   );
 }
@@ -133,10 +154,10 @@ export function DailyReward({ onClose }: { onClose: () => void }) {
   const next = can ? (progress.daily.last === yesterday ? streak + 1 : 1) : streak;
   const [got, setGot] = useState<number | null>(null);
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-black/50 p-4" onClick={onClose}>
+    <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-[#05070f]/70 p-4" onClick={onClose}>
       <div className="panel float-in w-full max-w-md rounded-3xl p-6 text-center" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Daily reward">
-        <div className="text-5xl">🎁</div>
-        <h3 className="pixel-font mt-2 text-lg">DAILY REWARD</h3>
+        <div className="flex justify-center"><span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950" style={{ boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.25)' }}><Gift size={30} strokeWidth={2} /></span></div>
+        <h3 className="mt-3 text-2xl font-semibold">Daily reward</h3>
         <p className="mt-1 text-sm text-slate-300">Come back every day. The streak grows your reward.</p>
         <div className="mt-4 grid grid-cols-7 gap-1">
           {DAILY_REWARDS.map((c, i) => {
@@ -144,9 +165,9 @@ export function DailyReward({ onClose }: { onClose: () => void }) {
             const active = day === Math.min(7, next);
             const past = day < Math.min(7, next) || (!can && day <= Math.min(7, streak));
             return (
-              <div key={i} className={`rounded-lg p-1 text-[10px] ${active && can ? 'glow-pulse bg-amber-500/30 ring-2 ring-amber-300' : past ? 'bg-emerald-500/20' : 'bg-black/30'}`}>
-                <p className="font-bold">Day {day}</p>
-                <p className="text-amber-300">{c}</p>
+              <div key={i} className={`rounded-xl p-1.5 text-[11px] ${active && can ? 'bg-amber-500/25 ring-2 ring-amber-300' : past ? 'bg-emerald-500/15' : 'bg-black/30'}`}>
+                <p className="display font-semibold">Day {day}</p>
+                <p className="num font-semibold text-amber-300">{c}</p>
               </div>
             );
           })}
@@ -197,7 +218,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
     </button>
   );
   return (
-    <Screen title="PROFILE & SETTINGS" onBack={onBack}>
+    <Screen title="Profile & settings" onBack={onBack}>
       <div className="scroll-area grow space-y-5 p-4">
         <section>
           <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Account</h3>
@@ -305,9 +326,9 @@ export function SignInPrompt() {
   if (!signInPrompt) return null;
   const close = () => askSignIn(null);
   return (
-    <div className="pointer-events-auto absolute inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={close}>
+    <div className="pointer-events-auto absolute inset-0 z-50 grid place-items-center bg-[#05070f]/75 p-4" onClick={close}>
       <div className="panel float-in w-full max-w-sm rounded-3xl p-6 text-center" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sign in">
-        <div className="text-5xl">🐍🔐</div>
+        <div className="flex justify-center"><span className="grid h-16 w-16 place-items-center rounded-full bg-white text-slate-900"><Globe size={28} strokeWidth={2} /></span></div>
         <h3 className="mt-3 text-lg font-extrabold">{signInPrompt}</h3>
         <p className="mt-2 text-sm text-slate-300">
           Your skins, coins, stars and trophies are saved to your Google account, so they follow you to any device.
