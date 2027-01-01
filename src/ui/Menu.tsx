@@ -63,33 +63,33 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
       </div>
 
       <div className="absolute top-20 right-6 hidden lg:block"><NextUpCard onGoal={onGoal} /></div>
-      <div className="float-in flex grow flex-col justify-between sm:w-[440px] sm:justify-center sm:gap-8 lg:ml-[4vw]">
-        <Logo className="mt-4 text-center text-[clamp(50px,15vw,64px)] sm:mt-0 sm:text-left sm:text-[76px]" />
-        <div className="stagger flex flex-col gap-3">
-          <TodayCard onOpen={() => onGo('daily')} onChallenge={onContinue} onGoal={onGoal} />
-          <button className="chip on-scene lift hidden h-12 items-center gap-2.5 self-start rounded-full pr-4 pl-2 sm:flex" onClick={() => onGo('market')} aria-label={`Skin: ${skin.name}. Change skin`}>
+      <div className="float-in flex grow flex-col justify-between sm:w-[440px] sm:justify-center sm:gap-8 lg:ml-[4vw] short:grid short:w-full short:max-w-[860px] short:grid-cols-2 short:content-center short:items-center short:gap-x-6 short:gap-y-2 lg:short:ml-0">
+        <Logo className="mt-4 text-center text-[clamp(50px,15vw,64px)] sm:mt-0 sm:text-left sm:text-[76px] short:col-start-1 short:row-span-2 short:row-start-1 short:self-end short:text-[54px]" />
+        <div className="stagger flex flex-col gap-3 short:contents">
+          <div className="short:col-start-1 short:row-start-3"><TodayCard onOpen={() => onGo('daily')} onChallenge={onContinue} onGoal={onGoal} /></div>
+          <button className="chip on-scene lift hidden h-12 items-center gap-2.5 self-start rounded-full pr-4 pl-2 sm:flex short:hidden" onClick={() => onGo('market')} aria-label={`Skin: ${skin.name}. Change skin`}>
             <span className="well grid h-9 place-items-center rounded-full px-2"><SkinSwatch skin={skin} size={24} /></span>
             <span className="display">{skin.name}</span>
             <span className="text-sm font-bold text-ink-3">Change</span>
           </button>
-          <button className="btn btn-primary btn-hero on-scene min-h-[76px] flex-col gap-0 leading-none" onClick={() => onGo('levels')}>
+          <button className="btn btn-primary btn-hero on-scene min-h-[76px] flex-col gap-0 leading-none short:col-start-2 short:row-start-1 short:min-h-[62px]" onClick={() => onGo('levels')}>
             <span className="text-stroke flex items-center gap-2.5 text-[32px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><Play size={28} fill="#fff" stroke="#1d5a1b" strokeWidth={3} />Play</span>
           </button>
           {continueLevel && (
-            <button className="btn on-scene min-h-[52px] text-[17px]" onClick={() => onContinue(continueLevel.id)}>
+            <button className="btn on-scene min-h-[52px] text-[17px] short:col-start-2 short:row-start-2 short:min-h-[46px] short:text-[15px]" onClick={() => onContinue(continueLevel.id)}>
               <span className="num rounded-lg bg-well px-2 py-0.5 text-[15px]">{continueLevel.world}-{continueLevel.index}</span>
               <span className="truncate">Continue: {continueLevel.name}</span>
             </button>
           )}
-          <nav className="grid grid-cols-4 gap-2.5" aria-label="More">
+          <nav className="grid grid-cols-4 gap-2.5 short:col-start-2 short:row-start-3" aria-label="More">
             {tiles.map(([id, label, icon]) => (
               <button
                 key={id}
-                className={`btn on-scene relative min-h-[82px] flex-col gap-0.5 pt-1.5 text-[15px] ${id === 'daily' && dailyReady ? 'btn-gold' : ''}`}
+                className={`btn on-scene relative min-h-[82px] flex-col gap-0.5 pt-1.5 text-[15px] short:min-h-[64px] short:text-sm ${id === 'daily' && dailyReady ? 'btn-gold' : ''}`}
                 aria-label={id === 'daily' ? (dailyReady ? 'Daily reward, ready to claim' : 'Daily reward') : label}
                 onClick={() => onGo(id)}
               >
-                <GameIcon name={icon} size={38} className={id === 'daily' && dailyReady ? 'breathe' : ''} />
+                <GameIcon name={icon} size={38} className={`short:h-7 short:w-7 ${id === 'daily' && dailyReady ? 'breathe' : ''}`} />
                 {label}
                 {id === 'daily' && dailyReady && <span className="badge-dot" aria-hidden>!</span>}
               </button>

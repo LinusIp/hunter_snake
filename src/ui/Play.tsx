@@ -127,7 +127,7 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
         <div className="chip flex min-w-0 items-center gap-2 rounded-[18px] py-1.5 pr-4 pl-1.5">
           <WorldEmblem world={level.world} size={36} />
           <div className="min-w-0">
-            <p className="display max-w-[30vw] truncate text-base leading-tight sm:max-w-[36vw] sm:text-lg">{level.name}</p>
+            <p className="display max-w-[30vw] truncate text-base leading-tight sm:max-w-[36vw] sm:text-lg short:max-w-[22vw] short:text-base">{level.name}</p>
             <p className="num text-sm leading-tight text-ink-3">{isChallenge(level.id) ? 'Daily' : `${level.world}-${level.index}`}</p>
           </div>
         </div>
@@ -145,8 +145,8 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
         </div>
       </div>
 
-      <div className="mt-2.5 flex flex-col items-center gap-2 sm:-mt-12">
-        <div className="chip w-[260px] rounded-[18px] px-3.5 pt-1.5 pb-2.5 sm:w-[320px]">
+      <div className="mt-2.5 flex flex-col items-center gap-2 sm:-mt-12 short:mt-1.5 short:gap-1">
+        <div className="chip w-[260px] rounded-[18px] px-3.5 pt-1.5 pb-2.5 sm:w-[320px] short:w-[230px] short:pt-1 short:pb-1.5">
           <div className="flex items-center justify-between gap-3">
             <span className="display flex min-w-0 items-center gap-1.5 truncate text-base"><Target size={17} strokeWidth={2.75} className="shrink-0 text-brick" />{objectiveText(level)}</span>
             <span className="num shrink-0 text-base text-ink-2">{prog.done}/{prog.total}</span>
@@ -199,7 +199,7 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
       )}
 
       {(tipOpen || session.countdown > 0) && (
-        <p className={`chip mt-auto max-w-[92vw] self-center rounded-[18px] px-5 py-2.5 text-center text-base font-bold ${settings.dpad ? 'mb-60' : 'mb-4 sm:mb-2'}`}>
+        <p className={`chip mt-auto self-center rounded-[18px] px-5 py-2.5 text-center text-base font-bold short:py-1.5 short:text-sm ${settings.dpad ? 'mb-60 short:mb-2' : 'mb-4 sm:mb-2'} ${s.ability ? 'max-w-[calc(100vw-2*7.5rem)] max-sm:mr-[6.5rem] max-sm:ml-0 max-sm:self-start max-sm:max-w-none max-sm:text-left' : 'max-w-[92vw]'}`}>
           {level.tip ?? 'Steer with the arrow keys, WASD or a swipe. Knights hurt you.'}
         </p>
       )}

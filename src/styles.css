@@ -325,3 +325,6 @@ h1, h2, h3, .display, .btn, [role='tab'] { font-family: var(--font-display); fon
 @media (prefers-reduced-motion: reduce) { .fire-glow { animation: none; } }
 .reduced-motion .fire-glow { animation: none; }
 
+
+/* `short:` = a phone held sideways (or any window under 500px tall) */
+@custom-variant short (@media (max-height: 500px));
