@@ -23,7 +23,7 @@ When a model, skin or screen doesn't fit, it gets fixed or cut.
 - **Fill:** a hemisphere light, with a sky colour on top and a bounce colour from the ground.
 - **Rim:** a cool directional light from behind, so silhouettes separate from the ground.
 - **Post-processing (high quality only):**
-  - ACES filmic tone mapping.
+  - Neutral tone mapping (ACES turned the greens khaki).
   - A gentle vignette.
   - N8AO ambient occlusion, subtle.
   - Bloom with a high threshold, so only emissive surfaces glow.
@@ -54,14 +54,8 @@ When a model, skin or screen doesn't fit, it gets fixed or cut.
 - **Reduced motion:** the snake holds a still pose with no shake, and far fewer particles.
 
 ## UI
-- **Type:** *Fredoka* for headings, buttons and numbers (rounded, matching the toy look), and *Inter* for body text. The pixel font is kept only for the HUNTER SNAKE logo, as a nod to the original.
-- **Icons:** only Lucide line icons, at 1.75 stroke, in the UI chrome. No emoji in buttons or headers.
-- **Surfaces:**
-  - Panels are dark glass (`#0b1020` at 80%) with a 1px inner highlight.
-  - Corners are 20–28px, and spacing uses a 4/8px rhythm.
-- **Cards:** one card style everywhere. A rarity frame (a gradient border in the rarity colour) and a soft inner glow for legendary and above.
-- **Buttons:** one primary style (a green clay button with a bottom lip that presses down), one ghost style and one gold "buy" style.
-- **Transitions:** 150–250 ms ease-out. Panels rise 12px and fade in; nothing bounces except rewards.
+
+The interface has its own spec: see [DESIGN.md](DESIGN.md).
 
 ## Checking
 The Playwright screenshots in `docs/screenshots/` (desktop 1280×800, phone 390×844) are reviewed for every world, every shaped skin and the market, before and after each art pass.

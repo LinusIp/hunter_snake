@@ -250,7 +250,7 @@ function WeatherVFX({ w }: { w: Weather }) {
   });
   return (
     <points ref={ref} geometry={geom}>
-      <pointsMaterial color={w.color} size={w.size * 1.6} map={spriteTexture('dot')} alphaTest={0.02} transparent opacity={0.85} depthWrite={false} sizeAttenuation blending={w.glow ? THREE.AdditiveBlending : THREE.NormalBlending} />
+      <pointsMaterial color={w.color} size={w.size * 1.6} map={spriteTexture(w.shape ?? 'dot')} alphaTest={w.shape ? 0.4 : 0.02} transparent opacity={w.shape ? 1 : 0.85} depthWrite={false} sizeAttenuation blending={w.glow ? THREE.AdditiveBlending : THREE.NormalBlending} />
     </points>
   );
 }

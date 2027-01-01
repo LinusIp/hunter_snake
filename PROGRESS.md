@@ -23,6 +23,13 @@
 - Pages Function + D1: progress, purchases and daily reward are server-side; results pass plausibility checks and a rate limit.
 - Leaderboards: stars, total score, weekly, per level. Display names with an abuse filter. Local progress migrates on first sign-in.
 
+## UI redesign: board-game toy box (done)
+- One design spec (`DESIGN.md`): paper and wood surfaces, painted blocks, Fredoka and Nunito, pixel font for the logo only.
+- Menu is a posed 3D scene in the world the player has reached, with the equipped snake up front.
+- Levels are one snake: ten joined blocks in the equipped skin's colours, its head on the next level, and a mini-map of the real board beside it.
+- Market tiles are painted by rarity around 3D pictures, with a wooden try-on stand. Leaderboard has a podium; the daily reward is a week of blocks.
+- Leaves and trail particles are drawn shapes, not the device's emoji.
+
 ## Deployment
 - Cloudflare Pages project `hunter-snake` (GitHub integration, production branch `main`) and D1 `hunter-snake-db` (bound as `DB`) exist.
 - Waiting on: merge of `claude/hunter-snake-v2` into `main` (needs the user's approval), then Firebase authorized domain `hunter-snake.pages.dev`, then making the repo private.

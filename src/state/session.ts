@@ -198,3 +198,24 @@ export class Session {
     }
   }
 }
+
+/**
+ * The menu's key art: the player's snake posed on an open board in the given theme, looking at the camera,
+ * with a castle, a fleeing villager and a knight around it. Nothing is simulated; idle animations still run.
+ */
+export function makeHero(level: LevelDef): Session {
+  const s = new Session({ ...level, map: undefined, guards: [], knights: 0, villagers: 0, ghosts: 0, chasers: 0, boss: undefined, powerups: [], fog: undefined, shrink: undefined, laser: undefined }, 7);
+  s.silent = true;
+  const st = s.state;
+  const path: [number, number][] = [[1, 4], [1, 3], [1, 2], [2, 2], [3, 2], [3, 1], [3, 0], [2, 0], [1, 0], [0, 0], [0, -1], [0, -2]];
+  st.snake = path.map(([x, z]) => ({ x, z }));
+  st.prevSnake = st.snake.map((p) => ({ ...p }));
+  st.dir = 'DOWN';
+  const at = (x: number, z: number) => ({ pos: { x, z }, prev: { x, z } });
+  st.enemies = [
+    { id: 9001, kind: 'villager', facing: 'DOWN', nextMoveAt: Infinity, ...at(5, 4) },
+    { id: 9002, kind: 'knight', facing: 'DOWN', nextMoveAt: Infinity, ...at(5, -2) },
+  ];
+  st.pickups = [{ id: 9003, kind: 'castle', pos: { x: -1, z: -4 } }];
+  return s;
+}

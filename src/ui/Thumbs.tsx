@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
 import { SoftEnvironment } from '../render/GameScene.tsx';
 import { ITEM_BY_ID, type HatItem, type SkinItem } from '../shared/catalog.ts';
 import { SnakeBody, type SnakeFrame } from '../render/Snake.tsx';
@@ -26,7 +27,7 @@ export function useThumb(id: string): string | undefined {
 const PATH: Vec[] = [{ x: 0, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 1 }, { x: 1, z: 2 }, { x: 0, z: 2 }, { x: -1, z: 2 }];
 
 function Env() {
-  return <SoftEnvironment top="#c7d2fe" horizon="#e2e8f0" ground="#334155" intensity={0.55} />;
+  return <SoftEnvironment top="#fff8e8" horizon="#ffe9c4" ground="#b98a52" intensity={0.6} />;
 }
 
 function Shot({ id, onDone }: { id: string; onDone: (url: string) => void }) {
@@ -65,12 +66,12 @@ export function ThumbFactory({ ids }: { ids: string[] }) {
   const id = todo[i];
   if (!id) return null;
   return (
-    <div aria-hidden style={{ position: 'fixed', left: -1000, top: 0, width: 160, height: 120, pointerEvents: 'none' }}>
-      <Canvas gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }} dpr={1.5} camera={{ fov: 35 }} frameloop="always">
+    <div aria-hidden style={{ position: 'fixed', left: -1000, top: 0, width: 192, height: 144, pointerEvents: 'none' }}>
+      <Canvas gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping }} dpr={1.5} camera={{ fov: 35 }} frameloop="always">
         <Env />
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 6, -4]} intensity={2} color="#fff1d6" />
-        <directionalLight position={[-4, 3, 5]} intensity={0.8} color="#93c5fd" />
+        <directionalLight position={[-4, 3, 5]} intensity={0.7} color="#ffe9c4" />
         <Shot
           key={id}
           id={id}

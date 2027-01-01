@@ -7,6 +7,8 @@ export type Landmark = 'windmill' | 'lighthouse' | 'tower' | 'none';
 
 export interface Weather {
   count: number; color: string; size: number; speed: number; sway: number; glow: boolean; windX: number; windZ: number; rise?: boolean;
+  /** a drawn shape from textures.ts instead of a soft dot */
+  shape?: 'leaves';
 }
 
 export interface Theme {
@@ -53,7 +55,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     castleStyle: 'classic', castleBase: '#7c3aed', castleRoof: '#fb7185', castleAccent: '#fbbf24',
     humanBody: '#92400e', humanHead: '#fed7aa', humanAccent: '#dc2626',
     wall: '#78716c', wallTop: '#4d7c0f',
-    weather: [{ count: 150, color: '#84cc16', size: 0.25, speed: 1.5, sway: 1.8, glow: false, windX: 0.5, windZ: 0.5 }],
+    weather: [{ count: 46, color: '#8fce4a', size: 0.17, speed: 1.1, sway: 1.8, glow: false, windX: 0.5, windZ: 0.5, shape: 'leaves' }],
   },
   NIGHT: {
     id: 'NIGHT', name: 'Midnight Realm',
@@ -117,7 +119,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     castleStyle: 'classic', castleBase: '#a16207', castleRoof: '#16a34a', castleAccent: '#facc15',
     humanBody: '#3f6212', humanHead: '#fcd9b6', humanAccent: '#ca8a04',
     wall: '#57534e', wallTop: '#4ade80',
-    weather: [{ count: 160, color: '#86efac', size: 0.22, speed: 1.0, sway: 2.2, glow: false, windX: 0.3, windZ: 0.2 }],
+    weather: [{ count: 50, color: '#5fb04a', size: 0.17, speed: 0.9, sway: 2.2, glow: false, windX: 0.3, windZ: 0.2, shape: 'leaves' }],
   },
   REEF: {
     id: 'REEF', name: 'Sunken Reef',

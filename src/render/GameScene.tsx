@@ -9,7 +9,8 @@ import { Board, FogOfWar } from './Board.tsx';
 import { EnemyView, PickupView } from './Actors.tsx';
 import { Scenery } from './Scenery.tsx';
 import { SnakeBody, type SnakeFrame } from './Snake.tsx';
-import { Bloom, EffectComposer, N8AO, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import { Effects } from './Effects.tsx';
 
 export interface Look { skin: string; hat: string | null; trail: string | null }
@@ -23,6 +24,8 @@ export interface SceneProps {
   popupLayer: React.RefObject<HTMLDivElement | null>;
   /** Menu showcase: slow orbit, wider shot. */
   showcase?: boolean;
+  /** A panel covers the scene: hold the last picture instead of drawing 60 a second behind it. */
+  resting?: boolean;
   /** Called every frame; the menu uses it to run the demo bot. */
   onFrame?: (dtMs: number) => void;
 }
@@ -63,7 +66,8 @@ export function SoftEnvironment({ top, horizon, ground, intensity = 0.35 }: { to
 function Exposure({ value }: { value: number }) {
   const { gl } = useThree();
   useEffect(() => {
-    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    // Khronos neutral: keeps the painted colours saturated (ACES turned the greens khaki)
+    gl.toneMapping = THREE.NeutralToneMapping;
     gl.toneMappingExposure = value;
   }, [gl, value]);
   return null;
@@ -76,32 +80,50 @@ function CameraRig({ session, view, showcase, reducedMotion }: { session: Sessio
   const orbit = useRef(0);
   useFrame((_, delta) => {
     const cam = camera as THREE.PerspectiveCamera;
-    const portrait = size.width / size.height < 0.9;
+    const aspect = size.width / size.height;
+    const portrait = aspect < 0.9;
+    if (showcase) {
+      // the menu's key art: low and close, the snake to the right of the controls (above them on a phone)
+      if (cam.fov !== 36) {
+        cam.fov = 36;
+        cam.updateProjectionMatrix();
+      }
+      orbit.current += Math.min(delta, 0.05);
+      const sway = reducedMotion ? 0 : Math.sin(orbit.current * 0.35) * 0.35;
+      if (portrait) {
+        cam.position.set(-1.2 + sway, 4.6, 14.5);
+        cam.lookAt(1.5, -0.75, 2);
+      } else {
+        const k = Math.max(1, 1.5 / aspect);
+        cam.position.set(-3.1 + sway, 2.9 * k, 3 + 9 * k);
+        cam.lookAt(-0.9, 0.35, 2);
+      }
+      return;
+    }
     const desiredFov = portrait ? 55 : 45;
     if (cam.fov !== desiredFov) {
       cam.fov = desiredFov;
       cam.updateProjectionMatrix();
     }
-    const goalYaw = view * (Math.PI / 2) + (showcase ? orbit.current : 0);
-    if (showcase) orbit.current += delta * (reducedMotion ? 0.02 : 0.08);
+    const goalYaw = view * (Math.PI / 2);
     let d = goalYaw - yaw.current;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     yaw.current += d * Math.min(1, delta * 6);
     const head = session.state.snake[0] ?? { x: 0, z: 0 };
-    const follow = portrait && !showcase;
+    const follow = portrait;
     const tx = follow ? Math.max(-4, Math.min(4, head.x)) : 0;
     const tz = follow ? Math.max(-4, Math.min(4, head.z)) : 0;
     target.current.lerp(new THREE.Vector3(tx, 0, tz), Math.min(1, delta * 3));
-    const dist = showcase ? 21 : portrait ? 20 : 16.2 * Math.max(1, 1.5 / (size.width / size.height));
-    const pitch = portrait ? 1.0 : showcase ? 0.62 : 0.8;
+    const dist = portrait ? 20 : 16.2 * Math.max(1, 1.5 / (size.width / size.height));
+    const pitch = portrait ? 1.0 : 0.8;
     const sh = session.shake * (reducedMotion ? 0 : 0.35);
     cam.position.set(
       target.current.x + Math.sin(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
       Math.sin(pitch) * dist + (Math.random() - 0.5) * sh,
       target.current.z + Math.cos(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
     );
-    cam.lookAt(target.current.x, -0.5, target.current.z + (showcase ? 0 : -0.5));
+    cam.lookAt(target.current.x, -0.5, target.current.z - 0.5);
   });
   return null;
 }
@@ -208,7 +230,8 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
         <EffectComposer multisampling={0} enableNormalPass={false}>
           <N8AO aoRadius={0.9} intensity={1.6} distanceFalloff={0.5} color={theme.art.fillGround} />
           <Bloom mipmapBlur luminanceThreshold={1.0} luminanceSmoothing={0.1} intensity={0.6} />
-          <Vignette offset={0.32} darkness={0.42} />
+          <Vignette offset={0.32} darkness={0.3} />
+          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         </EffectComposer>
       )}
     </>
@@ -218,6 +241,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
 export function GameScene(props: SceneProps) {
   return (
     <Canvas
+      frameloop={props.resting ? 'demand' : 'always'}
       shadows="percentage"
       dpr={props.quality === 'high' ? [1, 2] : [1, 1.25]}
       camera={{ position: [0, 14, 11], fov: 45, near: 0.5, far: 200 }}

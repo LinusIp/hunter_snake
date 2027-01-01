@@ -6,10 +6,10 @@ import {
 import { ACHIEVEMENTS, bundleCostFor } from '../shared/progress.ts';
 import { equipItem, purchase, purchaseBundle, useApp } from '../state/store.ts';
 import { play } from '../audio/sfx.ts';
-import { Coin, ItemSwatch, RarityTag, Screen, Tabs } from './common.tsx';
+import { Coin, inkOn, ItemSwatch, RarityTag, Screen, Tabs } from './common.tsx';
 import { Preview } from './Preview.tsx';
 import { ThumbFactory, useThumb } from './Thumbs.tsx';
-import { Crown, Package, Palette, Sparkles, Tag } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { Look } from '../render/GameScene.tsx';
 
 type Tab = 'deals' | 'skin' | 'hat' | 'trail' | 'bundles';
@@ -32,8 +32,30 @@ function unlockText(item: Item): string | null {
 
 function CardPicture({ item }: { item: Item }) {
   const url = useThumb(item.id);
-  return url ? <img src={url} alt="" className="h-16 w-[86px] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)]" draggable={false} /> : <ItemSwatch item={item} size={40} />;
+  return url ? <img src={url} alt="" className="h-full w-full object-contain" draggable={false} /> : <ItemSwatch item={item} size={44} />;
 }
+
+/** A small painted choice in a filter row. */
+function Pill({ on, onClick, dot, children }: { on: boolean; onClick: () => void; dot?: string; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} aria-pressed={on} className={`display flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[15px] ${on ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-well'}`}>
+      {dot && <span aria-hidden className="h-3.5 w-3.5 rounded-[5px]" style={{ background: dot }} />}
+      {children}
+    </button>
+  );
+}
+
+/** Mixes a paint with paper, for large areas behind the snake. */
+function tint(hex: string, k: number): string {
+  const paper = [255, 246, 225];
+  return '#' + [1, 3, 5].map((i, j) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k + paper[j]! * (1 - k)).toString(16).padStart(2, '0')).join('');
+}
+
+const BUNDLE_ITEMS = [...new Set(BUNDLES.flatMap((b) => b.items))];
+
+const EARN: [string, string][] = [
+  ['Clear a level for the first time', '50'], ['Beat a boss for the first time', '120'], ['Each new star', '25'], ['Every win', '10, plus 4 a star'], ['Trophies', '50 to 2,000'], ['Daily reward', '60 to 250'],
+];
 
 export function Market({ onBack }: { onBack: () => void }) {
   const { progress, busy, account } = useApp();
@@ -74,6 +96,8 @@ export function Market({ onBack }: { onBack: () => void }) {
     const price = priceToday(i.id, now);
     const mine = isOwned(i.id);
     const eq = equippedId(i.kind) === i.id;
+    const on = selected === i.id;
+    const paint = RARITY[i.rarity].color;
     return (
       <button
         key={i.id + (deal ? '-d' : '')}
@@ -81,59 +105,52 @@ export function Market({ onBack }: { onBack: () => void }) {
           play('click');
           setSelected(i.id);
         }}
-        data-selected={selected === i.id}
-        className={`frame lift relative flex flex-col items-center gap-1 p-2.5 text-center ${RARITY[i.rarity].order >= 3 ? 'frame-glow' : ''} ${selected === i.id ? 'bg-white/10' : ''}`}
-        style={{ ['--r' as string]: RARITY[i.rarity].color }}
+        aria-pressed={on}
+        className={`lift relative flex flex-col rounded-[20px] bg-card p-1.5 pb-2.5 text-left ${on ? 'shadow-[0_0_0_4px_var(--color-ink)]' : 'shadow-[0_0_0_2px_var(--color-line),0_4px_0_2px_var(--color-line)]'}`}
         aria-label={`${i.name}, ${RARITY[i.rarity].label}${mine ? ', owned' : ''}`}
       >
-        {(i.rarity === 'legendary' || i.rarity === 'mythic' || i.rarity === 'exotic') && <span className="shiny pointer-events-none absolute inset-0 rounded-xl" />}
-        <div className="flex h-16 items-center">
-          <CardPicture item={i} />
-        </div>
-        <p className="display w-full truncate text-sm font-semibold">{i.name}</p>
-        <div className="text-[10px]">
-          {eq ? <span className="font-semibold text-emerald-300">Equipped</span> : mine ? <span className="text-slate-300">Owned</span> : i.unlock ? <span className="text-amber-300">Earned by play</span> : price !== null ? (
-            <span className="flex items-center gap-1">
-              {deal && <s className="text-slate-500">{i.price}</s>}
-              <Coin n={price} />
-            </span>
-          ) : null}
-        </div>
-        {deal && !mine && <span className="absolute -top-2 right-1 rounded-full bg-pink-500 px-1.5 text-[10px] font-extrabold">-{DEAL_DISCOUNT * 100}%</span>}
+        <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-[15px]" style={{ background: paint }}><CardPicture item={i} /></span>
+        {deal && !mine && <span className="num absolute top-3 left-3 rounded-lg bg-brick px-2 py-0.5 text-sm text-paper">{DEAL_DISCOUNT * 100}% off</span>}
+        {eq && <span className="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-full bg-leaf text-[#12330f] shadow-[0_0_0_3px_#fffdf7]"><Check size={17} strokeWidth={3.5} /></span>}
+        <span className="display mt-2 w-full truncate px-1.5 text-base leading-tight">{i.name}</span>
+        <span className="mt-0.5 flex h-6 items-center px-1.5 text-[15px] font-bold text-ink-3">
+          {eq ? 'Equipped' : mine ? 'Owned' : i.unlock ? 'Earned by play' : price !== null ? <span className="flex items-baseline gap-2"><Coin n={price} className="text-ink" />{deal && <s className="num text-sm">{i.price.toLocaleString()}</s>}</span> : null}
+        </span>
       </button>
     );
   };
 
+  const price = item ? priceToday(item.id, now) ?? 0 : 0;
+  const short = !!item && !isOwned(item.id) && isForSale(item) && canBuy && progress.coins < price;
+  const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4';
+
   return (
-    <Screen title="Market" onBack={onBack} wide right={<Coin n={progress.coins} className="text-lg" />}>
-      <ThumbFactory ids={tab === 'deals' ? deals : list.map((x) => x.id)} />
-      <div className="flex min-h-0 grow flex-col md:flex-row">
-        {/* preview / details */}
-        <div className="flex shrink-0 flex-col border-b border-white/10 md:w-80 md:border-r md:border-b-0">
-          <Preview look={look} className="h-44 w-full md:h-64" />
+    <Screen title="Market" onBack={onBack} wide right={<Coin n={progress.coins} className="text-xl" />}>
+      <ThumbFactory ids={tab === 'deals' ? deals : tab === 'bundles' ? BUNDLE_ITEMS : list.map((x) => x.id)} />
+      <div className="flex min-h-0 grow flex-col gap-3 px-3 pb-3 md:flex-row md:gap-5 md:px-5 md:pb-5">
+        {/* the try-on stand */}
+        <div className="tile flex shrink-0 overflow-hidden md:w-[320px] md:flex-col">
+          <Preview look={look} paint={tint(item ? RARITY[item.rarity].color : '#d6bd8c', 0.6)} className="h-[168px] w-[42%] shrink-0 md:h-auto md:min-h-0 md:w-full md:grow" />
           {item && (
-            <div className="p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-lg font-extrabold">{item.name}</p>
+            <div className="flex min-w-0 grow flex-col justify-center p-3 md:grow-0 md:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <h3 className="text-xl leading-tight md:text-[26px]">{item.name}</h3>
                 <RarityTag rarity={item.rarity} />
               </div>
-              <p className="text-xs text-slate-300">{item.desc}</p>
-              <p className="mt-1 text-[11px] uppercase tracking-wider text-slate-500">{item.kind === 'skin' ? (item.shape ? 'Shaped skin · animated' : `Skin · ${item.pattern}`) : item.kind === 'hat' ? 'Hat' : 'Trail'}</p>
-              <div className="mt-3 flex gap-2">
+              <p className="mt-1 line-clamp-2 text-[15px] text-ink-2 md:mt-2 md:line-clamp-none md:text-base">{item.unlock && !isOwned(item.id) ? unlockText(item) : item.desc}</p>
+              <div className="mt-3 flex md:mt-4">
                 {isOwned(item.id) ? (
                   equippedId(item.kind) === item.id ? (
-                    item.kind === 'skin' ? <span className="btn btn-ghost grow py-2 text-sm">Equipped</span> : (
-                      <button className="btn btn-ghost grow py-2 text-sm" onClick={() => void equipItem(item.kind, null)}>Take off</button>
+                    item.kind === 'skin' ? <span className="display well flex min-h-[46px] grow items-center justify-center gap-2 rounded-2xl text-base"><Check size={19} strokeWidth={3} />Equipped</span> : (
+                      <button className="btn grow text-base" onClick={() => void equipItem(item.kind, null)}>Take off</button>
                     )
                   ) : (
-                    <button className="btn btn-primary grow py-2" onClick={() => { play('click'); void equipItem(item.kind, item.id); }}>Equip</button>
+                    <button className="btn btn-primary grow text-lg" onClick={() => { play('click'); void equipItem(item.kind, item.id); }}>Equip</button>
                   )
-                ) : item.unlock ? (
-                  <p className="text-xs font-semibold text-amber-300">{unlockText(item)}</p>
                 ) : isForSale(item) ? (
                   <button
-                    className="btn btn-gold grow py-2"
-                    disabled={busy || (canBuy && progress.coins < (priceToday(item.id, now) ?? Infinity))}
+                    className="btn btn-gold grow text-base md:min-h-[54px] md:text-lg"
+                    disabled={busy || short}
                     onClick={async () => {
                       if (await purchase(item.id)) {
                         play('buy');
@@ -141,118 +158,112 @@ export function Market({ onBack }: { onBack: () => void }) {
                       }
                     }}
                   >
-                    {canBuy ? 'Buy for' : 'Sign in to buy ·'} <Coin n={priceToday(item.id, now) ?? 0} className="text-amber-950" />
+                    {canBuy ? <>Buy for <Coin n={price} /></> : 'Sign in to buy'}
                   </button>
                 ) : null}
               </div>
-              {!isOwned(item.id) && isForSale(item) && progress.coins < (priceToday(item.id, now) ?? 0) && (
-                <p className="mt-1 text-xs text-slate-400">Need {((priceToday(item.id, now) ?? 0) - progress.coins).toLocaleString()} more coins. Clear levels and earn stars!</p>
-              )}
+              {short && <p className="mt-2.5 text-[15px] text-ink-2">You need {(price - progress.coins).toLocaleString()} more coins.</p>}
             </div>
           )}
         </div>
 
-        {/* catalogue */}
-        <div className="flex min-h-0 grow flex-col">
-          <div className="flex flex-wrap items-center gap-2 p-3">
+        {/* the shelves */}
+        <div className="flex min-h-0 min-w-0 grow flex-col">
+          <div className="flex shrink-0 pb-2">
             <Tabs<Tab>
               value={tab}
               onChange={setTab}
               tabs={[
-                { id: 'deals', label: <><Tag size={15} />Deals</> },
-                { id: 'skin', label: <><Palette size={15} />Skins <span className="num opacity-60">{counts('skin')}</span></> },
-                { id: 'hat', label: <><Crown size={15} />Hats <span className="num opacity-60">{counts('hat')}</span></> },
-                { id: 'trail', label: <><Sparkles size={15} />Trails <span className="num opacity-60">{counts('trail')}</span></> },
-                { id: 'bundles', label: <><Package size={15} />Bundles</> },
+                { id: 'deals', label: 'Deals' },
+                { id: 'skin', label: <>Skins <span className="num opacity-75">{counts('skin')}</span></> },
+                { id: 'hat', label: <>Hats <span className="num opacity-75">{counts('hat')}</span></> },
+                { id: 'trail', label: <>Trails <span className="num opacity-75">{counts('trail')}</span></> },
+                { id: 'bundles', label: 'Bundles' },
               ]}
             />
           </div>
           {(tab === 'skin' || tab === 'hat' || tab === 'trail') && (
-            <div className="flex flex-wrap gap-1.5 px-3 pb-2 text-xs">
-              {(['all', 'common', 'rare', 'epic', 'legendary', 'mythic', 'exotic'] as const).map((r) => (
-                <button key={r} onClick={() => setRarity(r)} className={`rounded-full border px-2 py-0.5 font-bold ${rarity === r ? 'bg-white/20' : 'bg-black/30'}`} style={{ borderColor: r === 'all' ? '#ffffff33' : RARITY[r].color + '88', color: r === 'all' ? 'white' : RARITY[r].color }}>
-                  {r === 'all' ? 'All' : RARITY[r].label}
-                </button>
-              ))}
-              <span className="mx-1 text-white/20">|</span>
-              {(['all', 'owned', 'new'] as const).map((o) => (
-                <button key={o} onClick={() => setOwned(o)} className={`rounded-full border border-white/15 px-2 py-0.5 font-bold ${owned === o ? 'bg-white/20' : 'bg-black/30'}`}>
-                  {o === 'all' ? 'Everything' : o === 'owned' ? 'Owned' : 'Not owned'}
-                </button>
+            <div className="no-bar flex shrink-0 items-center gap-0.5 overflow-x-auto pb-2">
+              <select className="field display mr-1.5 min-h-11 shrink-0 text-[15px]" value={owned} onChange={(e) => setOwned(e.target.value as typeof owned)} aria-label="Show">
+                <option value="all">All items</option>
+                <option value="owned">Owned</option>
+                <option value="new">Not owned</option>
+              </select>
+              {(['all', ...Object.keys(RARITY)] as ('all' | Rarity)[]).map((r) => (
+                <Pill key={r} on={rarity === r} onClick={() => setRarity(r)} dot={r === 'all' ? undefined : RARITY[r].color}>{r === 'all' ? 'All' : RARITY[r].label}</Pill>
               ))}
             </div>
           )}
-          <div className="scroll-area grow px-3 pb-4">
+          <div className="scroll-area -mx-1.5 grow px-1.5 pt-1.5 pb-3">
             {tab === 'deals' && (
-              <div>
-                <p className="mb-2 text-sm text-slate-300">Today's deals: <b className="text-pink-300">{DEAL_DISCOUNT * 100}% off</b>. New deals in <b>{untilReset(now)}</b> (midnight UTC).</p>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{deals.map((id) => card(ITEM_BY_ID.get(id) as Item, true))}</div>
-                <h3 className="mt-5 mb-2 text-sm font-bold text-slate-200">How to earn coins</h3>
-                <ul className="space-y-1 text-xs text-slate-300">
-                  <li>First clear of a level: 50 coins (a boss: 120)</li>
-                  <li>Each new star: 25 coins</li>
-                  <li>Every win: 10 coins, plus 4 per star</li>
-                  <li>Achievements: 50 to 2,000 coins</li>
-                  <li>Daily reward: 60 to 250 coins, growing with your streak</li>
-                </ul>
-                <h3 className="mt-5 mb-2 text-sm font-bold text-slate-200">Price list</h3>
-                <div className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-5">
-                  {(Object.keys(RARITY) as Rarity[]).map((r) => (
-                    <div key={r} className="rounded-lg bg-black/30 px-2 py-1" style={{ color: RARITY[r].color }}>
-                      {RARITY[r].label}: ~{RARITY[r].price.toLocaleString()}
-                    </div>
+              <>
+                <p className="mb-3 text-base text-ink-2">{DEAL_DISCOUNT * 100}% off until the shelf changes in <b className="text-ink">{untilReset(now)}</b>.</p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">{deals.map((id) => card(ITEM_BY_ID.get(id) as Item, true))}</div>
+                <h3 className="mt-8 text-xl">How to earn coins</h3>
+                <dl className="mt-2 grid gap-x-10 sm:grid-cols-2">
+                  {EARN.map(([what, n]) => (
+                    <div key={what} className="flex items-baseline justify-between gap-4 border-b-2 border-line py-2.5 text-base"><dt>{what}</dt><dd className="num shrink-0">{n}</dd></div>
                   ))}
+                </dl>
+                <p className="mt-4 text-[15px] text-ink-3">Every price is fixed and shown up front. No real money and no random boxes.</p>
+              </>
+            )}
+            {(tab === 'skin' || tab === 'hat' || tab === 'trail') && (list.length > 0
+              ? <div className={grid}>{list.map((i) => card(i, deals.includes(i.id)))}</div>
+              : (
+                <div className="grid justify-items-center gap-4 py-14 text-center">
+                  <p className="text-lg text-ink-2">Nothing matches these filters.</p>
+                  <button className="btn px-6 text-base" onClick={() => { setRarity('all'); setOwned('all'); }}>Show all items</button>
                 </div>
-                <p className="mt-3 text-[11px] text-slate-500">Every price is fixed and shown up front. No real money, no random boxes.</p>
-              </div>
-            )}
-            {(tab === 'skin' || tab === 'hat' || tab === 'trail') && (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">{list.map((i) => card(i, deals.includes(i.id)))}</div>
-            )}
+              ))}
             {tab === 'bundles' && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {BUNDLES.map((b) => {
-                  const cost = bundleCostFor(progress, b.id);
-                  const all = b.items.every(isOwned);
-                  return (
-                    <div key={b.id} className="rounded-2xl border border-white/10 bg-black/40 p-3">
-                      <div className="flex items-center justify-between">
-                        <p className="font-extrabold">{b.name}</p>
-                        <span className="rounded-full bg-pink-500/80 px-2 text-[10px] font-extrabold">-{Math.round(b.discount * 100)}%</span>
-                      </div>
-                      <p className="text-xs text-slate-400">{b.desc}</p>
-                      <div className="my-2 flex items-center gap-2">
-                        {b.items.map((id) => {
-                          const it = ITEM_BY_ID.get(id) as Item;
-                          return (
-                            <button key={id} onClick={() => setSelected(id)} className={`rounded-lg p-1 ${isOwned(id) ? 'opacity-50' : ''}`} title={it.name}>
-                              <ItemSwatch item={it} size={30} />
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {all ? (
-                        <p className="text-xs font-bold text-emerald-300">You own everything in this bundle</p>
-                      ) : (
-                        <button
-                          className="btn btn-gold w-full py-2 text-sm"
-                          disabled={busy || (canBuy && progress.coins < cost)}
-                          onClick={async () => {
-                            if (await purchaseBundle(b.id)) play('buy');
-                          }}
-                        >
-                          Buy for <Coin n={cost} className="text-amber-950" />
-                          {cost < bundlePrice(b) && <span className="text-[10px]">(you own some)</span>}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="grid gap-4 lg:grid-cols-2">
+                {BUNDLES.map((b) => <Bundle key={b.id} b={b} owned={isOwned} onPick={setSelected} />)}
               </div>
             )}
           </div>
         </div>
       </div>
     </Screen>
+  );
+}
+
+function Bundle({ b, owned, onPick }: { b: (typeof BUNDLES)[number]; owned: (id: string) => boolean; onPick: (id: string) => void }) {
+  const { progress, busy, account } = useApp();
+  const canBuy = account.status === 'signed-in';
+  const cost = bundleCostFor(progress, b.id);
+  return (
+    <div className="tile p-4">
+      <div className="flex gap-2.5">
+        {b.items.map((id) => {
+          const it = ITEM_BY_ID.get(id) as Item;
+          return (
+            <button key={id} onClick={() => onPick(id)} className="lift relative grid aspect-[4/3] min-w-0 flex-1 place-items-center overflow-hidden rounded-[15px]" style={{ background: RARITY[it.rarity].color, color: inkOn(RARITY[it.rarity].color) }} aria-label={`Try on ${it.name}`} title={it.name}>
+              <CardPicture item={it} />
+              {owned(id) && <span className="absolute top-2 right-2 grid h-6 w-6 place-items-center rounded-full bg-card text-ink"><Check size={15} strokeWidth={3.5} /></span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex items-baseline justify-between gap-3">
+        <h3 className="text-xl leading-tight">{b.name}</h3>
+        <span className="num shrink-0 rounded-lg bg-brick px-2 py-0.5 text-sm text-paper">{Math.round(b.discount * 100)}% off</span>
+      </div>
+      <p className="mt-0.5 text-[15px] text-ink-2">{b.desc}</p>
+      {b.items.every(owned) ? (
+        <p className="display mt-3 flex min-h-[46px] items-center gap-2 text-base text-leaf-deep"><Check size={19} strokeWidth={3} />All yours</p>
+      ) : (
+        <button
+          className="btn btn-gold mt-3 w-full text-base"
+          disabled={busy || (canBuy && progress.coins < cost)}
+          onClick={async () => {
+            if (await purchaseBundle(b.id)) play('buy');
+          }}
+        >
+          Buy for <Coin n={cost} />
+          {cost < bundlePrice(b) && <span className="text-sm">for what's missing</span>}
+        </button>
+      )}
+    </div>
   );
 }

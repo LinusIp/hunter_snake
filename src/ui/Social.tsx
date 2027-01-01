@@ -6,8 +6,8 @@ import { DAILY_REWARDS } from '../shared/catalog.ts';
 import { LEVELS } from '../game/levels.ts';
 import { rename, resetPassword, signInEmail, signInGoogle, signOut } from '../state/auth.ts';
 import { play } from '../audio/sfx.ts';
-import { Coin, Screen, Tabs } from './common.tsx';
-import { Award, CalendarCheck, Castle, Crown, Flame, Gem, Gift, Link, Medal, Shield, Shirt, Sparkles, Star, Trophy, Users, UtensilsCrossed, CalendarDays, Target, Globe } from 'lucide-react';
+import { Coin, Screen, StarIcon, Tabs, Toggle } from './common.tsx';
+import { Award, CalendarCheck, Castle, Check, Crown, Flame, Gem, Link, Medal, Shield, Shirt, Sparkles, Star, Trophy, Users, UtensilsCrossed } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 const ACH_ICON: [RegExp, LucideIcon][] = [
@@ -40,59 +40,63 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
     };
   }, [board, level, account.uid]);
 
-  const unit = board === 'stars' ? '★' : 'pts';
+  const value = (n: number) => <span className="num flex shrink-0 items-center gap-1.5 text-lg">{n.toLocaleString()}{board === 'stars' && <StarIcon size={18} />}</span>;
+  const row = (e: { rank: number; name: string; value: number; me?: boolean }) => (
+    <li key={e.rank + e.name} className={`flex min-h-[54px] items-center gap-4 px-3 ${e.me ? 'rounded-2xl bg-[#d5edbb]' : 'border-b-2 border-line last:border-0'}`}>
+      <span className="num w-10 shrink-0 text-center text-lg text-ink-3">{e.rank}</span>
+      <span className="grow truncate text-lg font-bold">{e.name}{e.me ? ' (you)' : ''}</span>
+      {value(e.value)}
+    </li>
+  );
+  const top = data?.entries.slice(0, 3) ?? [];
   return (
     <Screen title="Leaderboard" onBack={onBack}>
-      <div className="flex flex-wrap items-center gap-2 p-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 px-3 pb-3 sm:px-5">
         <Tabs<Board>
           value={board}
           onChange={setBoard}
-          tabs={[
-            { id: 'stars', label: <><Star size={15} />Stars</> },
-            { id: 'score', label: <><Trophy size={15} />Total score</> },
-            { id: 'weekly', label: <><CalendarDays size={15} />This week</> },
-            { id: 'level', label: <><Target size={15} />Per level</> },
-          ]}
+          tabs={[{ id: 'stars', label: 'Stars' }, { id: 'score', label: 'Total score' }, { id: 'weekly', label: 'This week' }, { id: 'level', label: 'One level' }]}
         />
         {board === 'level' && (
-          <select className="rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-sm" value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-label="Level">
-            {LEVELS.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.world}-{l.index} {l.name}
-              </option>
-            ))}
+          <select className="field display min-w-0 grow text-base" value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-label="Level">
+            {LEVELS.map((l) => <option key={l.id} value={l.id}>{l.world}-{l.index} {l.name}</option>)}
           </select>
         )}
       </div>
-      <div className="scroll-area grow px-3 pb-4">
-        {!online && <p className="mb-3 rounded-xl bg-amber-500/15 p-3 text-sm text-amber-200">You're playing offline, so your scores aren't on the board yet. {account.message ?? ''}</p>}
-        {error && <p className="p-4 text-center text-sm text-red-300">{error}</p>}
-        {!data && !error && <p className="p-6 text-center text-slate-400">Loading…</p>}
-        {data && data.entries.length === 0 && <p className="p-6 text-center text-slate-400">No scores yet. Be the first!</p>}
-        {data && (
-          <ol className="space-y-1">
-            {data.entries.map((e) => (
-              <li key={e.rank + e.name} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${e.me ? 'bg-emerald-500/20 ring-1 ring-emerald-400/60' : 'bg-black/30'}`}>
-                <span
-                  className={`num grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${e.rank > 3 ? 'text-slate-400' : 'text-slate-900'}`}
-                  style={e.rank <= 3 ? { background: ['#fcd34d', '#e2e8f0', '#f0a060'][e.rank - 1], boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.2)' } : undefined}
-                >
-                  {e.rank}
-                </span>
-                <span className="grow truncate font-semibold">{e.name}{e.me ? ' (you)' : ''}</span>
-                <span className="num font-semibold text-yellow-200">{e.value.toLocaleString()} {unit}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        {data?.me && !data.entries.some((e) => e.me) && (
-          <div className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-500/20 px-3 py-2">
-            <span className="w-8 text-center font-mono font-bold">{data.me.rank}</span>
-            <span className="grow truncate font-semibold">{data.me.name} (you)</span>
-            <span className="font-mono font-bold text-yellow-200">{data.me.value.toLocaleString()} {unit}</span>
+      <div className="scroll-area min-h-[320px] grow px-3 pb-5 sm:px-5">
+        {!online && !error && <p className="well mb-3 rounded-2xl px-4 py-3 text-base">You're playing offline, so your scores aren't on the board yet.</p>}
+        {error && (
+          <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+            <Trophy size={52} strokeWidth={1.75} className="text-wood" />
+            <p className="display text-2xl">The board is out of reach</p>
+            <p className="max-w-[36ch] text-base text-ink-2">{error}. Your stars and scores are safe on this device.</p>
           </div>
         )}
-        {data?.players !== undefined && <p className="mt-3 text-center text-xs text-slate-500">{data.players.toLocaleString()} players ranked</p>}
+        {!data && !error && <div aria-label="Loading" className="space-y-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="well h-[54px] rounded-2xl" />)}</div>}
+        {data && data.entries.length === 0 && <p className="px-4 py-14 text-center text-lg text-ink-2">No scores yet. Clear a level and take first place.</p>}
+        {top.length > 0 && (
+          // the podium: second, first, third
+          <ol className="mx-auto mb-4 grid max-w-[520px] grid-cols-3 items-end gap-2" aria-label="Top three">
+            {[1, 0, 2].map((i) => {
+              const e = top[i];
+              if (!e) return <li key={i} />;
+              const paint = ['#ffc43d', '#c9d2d6', '#e39a5c'][i]!;
+              return (
+                <li key={i} className="min-w-0 text-center" style={{ order: [1, 0, 2].indexOf(i) }}>
+                  <p className="display truncate px-1 text-lg leading-tight">{e.name}</p>
+                  {e.me && <p className="text-sm font-bold text-leaf-deep">You</p>}
+                  <div className="mt-2 flex flex-col items-center rounded-t-[18px] pt-3" style={{ background: paint, height: [132, 100, 80][i], boxShadow: 'inset 0 6px 0 rgba(255,255,255,0.35)' }}>
+                    <span className="num text-[34px] leading-none">{i + 1}</span>
+                    <span className="mt-1">{value(e.value)}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {data && data.entries.length > 3 && <ol>{data.entries.slice(3).map(row)}</ol>}
+        {data?.me && !data.entries.some((e) => e.me) && <ol className="mt-3">{row({ ...data.me, me: true })}</ol>}
+        {data?.players !== undefined && data.players > 0 && <p className="mt-4 text-center text-[15px] text-ink-3">{data.players.toLocaleString()} {data.players === 1 ? 'player' : 'players'} ranked</p>}
       </div>
     </Screen>
   );
@@ -101,48 +105,38 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
 export function Trophies({ onBack }: { onBack: () => void }) {
   const { progress } = useApp();
   const got = ACHIEVEMENTS.filter((a) => progress.achievements.includes(a.id)).length;
+  const facts: [string, string][] = [
+    ['Stars', `${totalStars(progress)} of ${LEVELS.length * 3}`], ['Levels cleared', `${levelsCleared(progress)} of ${LEVELS.length}`],
+    ['Castles eaten', progress.stats.castles.toLocaleString()], ['Best combo', `${progress.stats.bestCombo}x`],
+  ];
   return (
-    <Screen title="Trophies" onBack={onBack} right={<span className="text-sm font-bold text-amber-300">{got}/{ACHIEVEMENTS.length}</span>}>
-      <div className="scroll-area grow p-3">
-        <div className="mb-3 grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
-          <Stat label="Stars" value={`${totalStars(progress)}/${LEVELS.length * 3}`} />
-          <Stat label="Levels cleared" value={`${levelsCleared(progress)}/${LEVELS.length}`} />
-          <Stat label="Castles eaten" value={progress.stats.castles.toLocaleString()} />
-          <Stat label="Best combo" value={`x${progress.stats.bestCombo}`} />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+    <Screen wide title="Trophies" onBack={onBack} right={<span className="num flex items-center gap-2 text-lg"><Trophy size={20} strokeWidth={2.5} className="text-honey-deep" />{got}<span className="text-ink-3">of {ACHIEVEMENTS.length}</span></span>}>
+      <div className="scroll-area grow px-3 pb-5 sm:px-5">
+        <dl className="well grid grid-cols-2 gap-y-3 rounded-[20px] px-2 py-4 sm:grid-cols-4">
+          {facts.map(([k, v]) => (
+            <div key={k} className="flex flex-col-reverse px-3"><dt className="text-[15px] font-bold text-ink-3">{k}</dt><dd className="num text-2xl leading-tight">{v}</dd></div>
+          ))}
+        </dl>
+        <ul className="mt-5 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
           {ACHIEVEMENTS.map((a) => {
             const done = progress.achievements.includes(a.id);
+            const Icon = achIcon(a.id);
             return (
-              <div key={a.id} className={`flex items-center gap-3 rounded-xl border p-3 ${done ? 'border-amber-400/40 bg-amber-500/10' : 'border-white/5 bg-black/30 opacity-70'}`}>
-                {(() => {
-                  const Icon = achIcon(a.id);
-                  return (
-                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${done ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950' : 'bg-white/8 text-slate-400'}`} style={done ? { boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.2)' } : undefined}>
-                      <Icon size={20} strokeWidth={2} />
-                    </span>
-                  );
-                })()}
-                <div className="grow">
-                  <p className="font-bold">{a.name}</p>
-                  <p className="text-xs text-slate-300">{a.desc}</p>
+              <li key={a.id} className="flex items-center gap-3.5 border-b-2 border-line py-3">
+                <span className={`grid h-[54px] w-[54px] shrink-0 place-items-center rounded-[17px] ${done ? 'bg-honey text-[#5a3404]' : 'bg-well text-[#a08660]'}`} style={{ boxShadow: `inset 0 -5px 0 ${done ? 'rgba(160,90,0,0.35)' : 'rgba(120,90,40,0.14)'}${done ? ', inset 0 3px 0 rgba(255,255,255,0.4)' : ''}` }}>
+                  <Icon size={26} strokeWidth={2.25} />
+                </span>
+                <div className="min-w-0 grow">
+                  <p className="display text-lg leading-tight">{a.name}</p>
+                  <p className="text-[15px] leading-snug text-ink-2">{a.desc}</p>
                 </div>
-                <span className="text-xs">{done ? <span className="font-semibold text-emerald-300">Earned</span> : <Coin n={a.coins} />}</span>
-              </div>
+                {done ? <Check size={22} strokeWidth={3.5} className="shrink-0 text-leaf-deep" aria-label="Earned" /> : <Coin n={a.coins} className="shrink-0 text-base" />}
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </Screen>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-black/30 p-2">
-      <p className="text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
-      <p className="num text-xl font-semibold">{value}</p>
-    </div>
   );
 }
 
@@ -154,29 +148,34 @@ export function DailyReward({ onClose }: { onClose: () => void }) {
   const next = can ? (progress.daily.last === yesterday ? streak + 1 : 1) : streak;
   const [got, setGot] = useState<number | null>(null);
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-[#05070f]/70 p-4" onClick={onClose}>
-      <div className="panel float-in w-full max-w-md rounded-3xl p-6 text-center" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Daily reward">
-        <div className="flex justify-center"><span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950" style={{ boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.25)' }}><Gift size={30} strokeWidth={2} /></span></div>
-        <h3 className="mt-3 text-2xl font-semibold">Daily reward</h3>
-        <p className="mt-1 text-sm text-slate-300">Come back every day. The streak grows your reward.</p>
-        <div className="mt-4 grid grid-cols-7 gap-1">
+    <div className="scrim pointer-events-auto absolute inset-0 z-30 grid place-items-center p-4" onClick={onClose}>
+      <div className="panel float-in w-full max-w-[480px] p-5 sm:p-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Daily reward">
+        <h2 className="text-center text-[32px] leading-none">Daily reward</h2>
+        <p className="mt-2 text-center text-base text-balance text-ink-2">Play every day and it grows. Miss a day and it starts over.</p>
+        {/* a week of blocks; the seventh is the big one */}
+        <ol className="mt-5 grid grid-cols-4 gap-2.5">
           {DAILY_REWARDS.map((c, i) => {
             const day = i + 1;
-            const active = day === Math.min(7, next);
-            const past = day < Math.min(7, next) || (!can && day <= Math.min(7, streak));
+            const at = Math.min(7, next);
+            const taken = day < at || (day === at && (!can || got !== null));
+            const today = day === at && !taken;
             return (
-              <div key={i} className={`rounded-xl p-1.5 text-[11px] ${active && can ? 'bg-amber-500/25 ring-2 ring-amber-300' : past ? 'bg-emerald-500/15' : 'bg-black/30'}`}>
-                <p className="display font-semibold">Day {day}</p>
-                <p className="num font-semibold text-amber-300">{c}</p>
-              </div>
+              <li
+                key={i}
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-[18px] py-3 ${day === 7 ? 'col-span-2' : ''} ${today ? 'bg-honey' : taken ? 'bg-[#d5edbb]' : 'bg-well'}`}
+                style={{ boxShadow: today ? 'inset 0 -5px 0 rgba(160,90,0,0.35), 0 0 0 4px #3b2415' : 'inset 0 -5px 0 rgba(120,90,40,0.16)' }}
+              >
+                <span className="text-sm font-bold text-ink-2">{today ? 'Today' : `Day ${day}`}</span>
+                {taken ? <Check size={28} strokeWidth={3.5} className="text-leaf-deep" aria-label={`${c} coins, collected`} /> : <Coin n={c} className={day === 7 ? 'text-[26px]' : 'text-xl'} />}
+              </li>
             );
           })}
-        </div>
+        </ol>
         {got !== null ? (
-          <p className="pop mt-5 text-2xl">+<Coin n={got} /></p>
+          <p className="pop display mt-6 flex min-h-[58px] items-center justify-center gap-2 text-2xl">You got <Coin n={got} /></p>
         ) : can ? (
           <button
-            className="btn btn-gold mt-5 w-full py-3 text-lg"
+            className="btn btn-gold mt-6 min-h-[58px] w-full text-xl"
             autoFocus
             onClick={async () => {
               const c = await claimDailyReward();
@@ -186,12 +185,12 @@ export function DailyReward({ onClose }: { onClose: () => void }) {
               }
             }}
           >
-            Claim
+            Claim <Coin n={DAILY_REWARDS[Math.min(7, next) - 1]!} />
           </button>
         ) : (
-          <p className="mt-5 text-sm text-slate-300">Claimed today. Streak: <b>{streak} day{streak === 1 ? '' : 's'}</b>. Come back tomorrow!</p>
+          <p className="mt-6 text-center text-lg font-bold">Claimed. Day {Math.min(7, streak + 1)} opens tomorrow.</p>
         )}
-        <button className="btn mt-2 w-full py-2 text-sm text-slate-400" onClick={onClose}>Close</button>
+        <button className="btn btn-plain mt-2 w-full text-base" onClick={onClose}>Close</button>
       </div>
     </div>
   );
@@ -206,90 +205,82 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const [showEmail, setShowEmail] = useState(false);
   useEffect(() => setName(account.name ?? ''), [account.name]);
   const online = account.status === 'guest' || account.status === 'signed-in';
-  const toggle = (label: string, on: boolean, fn: () => void, hint?: string) => (
-    <button className="flex w-full items-center justify-between rounded-xl bg-black/30 px-4 py-3 text-left" onClick={fn} role="switch" aria-checked={on}>
-      <span>
-        <span className="block text-sm font-semibold">{label}</span>
-        {hint && <span className="block text-xs text-slate-400">{hint}</span>}
-      </span>
-      <span className={`h-6 w-11 rounded-full p-0.5 transition-colors ${on ? 'bg-emerald-500' : 'bg-white/20'}`}>
-        <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} />
-      </span>
-    </button>
-  );
   return (
     <Screen title="Profile & settings" onBack={onBack}>
-      <div className="scroll-area grow space-y-5 p-4">
+      <div className="scroll-area grow space-y-7 px-3 pt-1 pb-6 sm:px-5">
         <section>
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Account</h3>
-          <div className="rounded-2xl bg-black/30 p-4">
-            <p className="text-sm">
-              {account.status === 'signed-in' && <>✅ Signed in{account.email ? <> as <b>{account.email}</b></> : null}. Your progress is saved to the cloud.</>}
-              {account.status === 'guest' && <>👤 Playing as a <b>guest</b>. Sign in with Google to buy skins and keep everything on any device. Your guest progress comes with you.</>}
-              {account.status === 'connecting' && <>⏳ Connecting…</>}
-              {account.status === 'offline' && <>📴 Playing offline. Progress is saved on this device only.</>}
-              {account.status === 'error' && <>⚠️ Cloud save unavailable: {account.message}. Progress is saved on this device.</>}
+          <div className="tile p-4 sm:p-5">
+            <p className="text-base">
+              {account.status === 'signed-in' && <>Signed in{account.email ? <> as <b>{account.email}</b></> : null}. Your progress is saved online.</>}
+              {account.status === 'guest' && <>Playing as a guest. Sign in to buy skins and keep everything on any device. What you've earned so far comes with you.</>}
+              {account.status === 'connecting' && <>Connecting…</>}
+              {account.status === 'offline' && <>Playing offline. Progress is saved on this device only.</>}
+              {account.status === 'error' && <>Online saving isn't working: {account.message}. Progress is saved on this device.</>}
             </p>
             {online && (
               <form
-                className="mt-3 flex gap-2"
+                className="mt-4"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void rename(name.trim());
                 }}
               >
-                <label className="sr-only" htmlFor="pname">Display name</label>
-                <input id="pname" className="grow rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" />
-                <button className="btn btn-ghost px-3 text-sm" type="submit">Save name</button>
+                <label className="display text-base" htmlFor="pname">Name on the leaderboard</label>
+                <div className="mt-1.5 flex gap-2.5">
+                  <input id="pname" className="field min-w-0 grow text-base" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} aria-describedby="pname-hint" />
+                  <button className="btn px-5 text-base" type="submit">Save name</button>
+                </div>
+                <p id="pname-hint" className="mt-2 text-sm text-ink-3">3 to 16 letters, numbers, spaces, - or _</p>
               </form>
             )}
-            {online && <p className="mt-1 text-[11px] text-slate-500">Shown on the leaderboard. 3 to 16 letters, numbers, spaces, - or _.</p>}
             {account.status !== 'signed-in' && (
-              <div className="mt-4 space-y-2">
+              <div className="mt-5">
                 <GoogleButton />
-                <p className="text-center text-[11px] text-slate-500">Needed to buy skins and keep them on any device.</p>
-                {!showEmail && <button className="w-full text-xs text-slate-400 underline underline-offset-4" onClick={() => setShowEmail(true)}>Use email and password instead</button>}
-                {showEmail && <div className="flex gap-2 text-xs">
-                  <button className={`rounded-full px-3 py-1 ${mode === 'link' ? 'bg-white/20' : ''}`} onClick={() => setMode('link')}>Create with email</button>
-                  <button className={`rounded-full px-3 py-1 ${mode === 'signin' ? 'bg-white/20' : ''}`} onClick={() => setMode('signin')}>Sign in with email</button>
-                </div>}
-                {showEmail && <form
-                  className="space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void signInEmail(email.trim(), pw, mode === 'link');
-                  }}
-                >
-                  <label className="sr-only" htmlFor="email">Email</label>
-                  <input id="email" type="email" autoComplete="email" className="w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" required />
-                  <label className="sr-only" htmlFor="pw">Password</label>
-                  <input id="pw" type="password" autoComplete={mode === 'link' ? 'new-password' : 'current-password'} className="w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password (6+ characters)" minLength={6} required />
-                  <div className="flex gap-2">
-                    <button className="btn btn-primary grow py-2 text-sm" type="submit">{mode === 'link' ? 'Create account' : 'Sign in'}</button>
-                    {mode === 'signin' && <button type="button" className="btn btn-ghost px-3 text-xs" onClick={() => email && void resetPassword(email)}>Forgot?</button>}
-                  </div>
-                </form>}
+                {!showEmail && <button className="btn btn-plain mt-2 w-full text-base" onClick={() => setShowEmail(true)}>Use email instead</button>}
+                {showEmail && (
+                  <form
+                    className="mt-5 space-y-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void signInEmail(email.trim(), pw, mode === 'link');
+                    }}
+                  >
+                    <Tabs<'link' | 'signin'> value={mode} onChange={setMode} tabs={[{ id: 'link', label: 'New account' }, { id: 'signin', label: 'I have one' }]} />
+                    <div>
+                      <label className="display text-base" htmlFor="email">Email</label>
+                      <input id="email" type="email" autoComplete="email" className="field mt-1.5 w-full text-base" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    </div>
+                    <div>
+                      <label className="display text-base" htmlFor="pw">Password</label>
+                      <input id="pw" type="password" autoComplete={mode === 'link' ? 'new-password' : 'current-password'} className="field mt-1.5 w-full text-base" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="6 characters or more" minLength={6} required />
+                    </div>
+                    <button className="btn btn-primary w-full text-lg" type="submit">{mode === 'link' ? 'Create account' : 'Sign in'}</button>
+                    {mode === 'signin' && <button type="button" className="btn btn-plain w-full text-base" onClick={() => email && void resetPassword(email)}>Email me a new password</button>}
+                  </form>
+                )}
               </div>
             )}
-            {account.status === 'signed-in' && (
-              <button className="btn btn-ghost mt-3 w-full py-2 text-sm" onClick={() => void signOut()}>Sign out</button>
-            )}
+            {account.status === 'signed-in' && <button className="btn mt-5 w-full text-base" onClick={() => void signOut()}>Sign out</button>}
           </div>
         </section>
         <section>
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Settings</h3>
-          <div className="space-y-2">
-            {toggle('Sound effects', settings.sfx, () => updateSettings({ sfx: !settings.sfx }))}
-            {toggle('Music', settings.music, () => updateSettings({ music: !settings.music }))}
-            {toggle('High quality graphics', settings.quality === 'high', () => updateSettings({ quality: settings.quality === 'high' ? 'low' : 'high' }), 'Shadows and more effects. Turn off for smoother play on older phones.')}
-            {toggle('Reduced motion', settings.reducedMotion, () => updateSettings({ reducedMotion: !settings.reducedMotion }), 'No screen shake, fewer particles.')}
-            {toggle('On-screen arrows', settings.dpad, () => updateSettings({ dpad: !settings.dpad }), 'Swipe anywhere works too.')}
+          <h3 className="text-xl">Settings</h3>
+          <div className="mt-1 divide-y-2 divide-line">
+            <Toggle label="Sound effects" on={settings.sfx} onChange={() => updateSettings({ sfx: !settings.sfx })} />
+            <Toggle label="Music" on={settings.music} onChange={() => updateSettings({ music: !settings.music })} />
+            <Toggle label="High quality graphics" hint="Turn off for smoother play on older phones." on={settings.quality === 'high'} onChange={() => updateSettings({ quality: settings.quality === 'high' ? 'low' : 'high' })} />
+            <Toggle label="Reduced motion" hint="No screen shake and fewer particles." on={settings.reducedMotion} onChange={() => updateSettings({ reducedMotion: !settings.reducedMotion })} />
+            <Toggle label="On-screen arrows" hint="Swiping works too." on={settings.dpad} onChange={() => updateSettings({ dpad: !settings.dpad })} />
           </div>
         </section>
-        <section className="text-xs text-slate-400">
-          <h3 className="mb-2 font-bold uppercase tracking-wider">Controls</h3>
-          <p>Arrows or W/S to steer, A/D to turn left/right, Q/E to rotate the camera, Esc to pause. On touch screens, swipe.</p>
-          <p className="mt-2">Hunter Snake is free. No ads, no trackers, no real-money purchases.</p>
+        <section>
+          <h3 className="text-xl">Controls</h3>
+          <dl className="mt-1 divide-y-2 divide-line text-base">
+            {[['Steer', 'Arrow keys, W and S, or swipe'], ['Turn left or right', 'A and D'], ['Rotate the camera', 'Q and E'], ['Pause', 'Esc']].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-6 py-2.5"><dt className="font-bold">{k}</dt><dd className="text-right text-ink-2">{v}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-4 text-[15px] text-ink-3">Hunter Snake is free. No ads, no trackers, no real-money purchases.</p>
         </section>
       </div>
     </Screen>
@@ -300,7 +291,7 @@ export function GoogleButton({ label = 'Continue with Google', onDone }: { label
   const [busy, setBusy] = useState(false);
   return (
     <button
-      className="btn w-full bg-white py-3 text-slate-900 hover:bg-slate-100"
+      className="btn min-h-[54px] w-full text-lg"
       disabled={busy}
       onClick={async () => {
         setBusy(true);
@@ -326,19 +317,16 @@ export function SignInPrompt() {
   if (!signInPrompt) return null;
   const close = () => askSignIn(null);
   return (
-    <div className="pointer-events-auto absolute inset-0 z-50 grid place-items-center bg-[#05070f]/75 p-4" onClick={close}>
-      <div className="panel float-in w-full max-w-sm rounded-3xl p-6 text-center" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sign in">
-        <div className="flex justify-center"><span className="grid h-16 w-16 place-items-center rounded-full bg-white text-slate-900"><Globe size={28} strokeWidth={2} /></span></div>
-        <h3 className="mt-3 text-lg font-extrabold">{signInPrompt}</h3>
-        <p className="mt-2 text-sm text-slate-300">
-          Your skins, coins, stars and trophies are saved to your Google account, so they follow you to any device.
-          {account.status === 'guest' ? ' Everything you earned as a guest comes with you.' : ''}
+    <div className="scrim pointer-events-auto absolute inset-0 z-50 grid place-items-center p-4" onClick={close}>
+      <div className="panel float-in w-full max-w-[420px] p-6 text-center sm:p-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sign in">
+        <h2 className="text-[26px] leading-tight text-balance">{signInPrompt}</h2>
+        <p className="mt-3 text-base text-ink-2">
+          Skins, coins, stars and trophies follow your Google account to any device.
+          {account.status === 'guest' ? " What you've earned as a guest comes with you." : ''}
         </p>
-        <div className="mt-5">
-          <GoogleButton onDone={close} />
-        </div>
-        {account.status === 'error' && <p className="mt-3 text-xs text-amber-300">{account.message}</p>}
-        <button className="btn mt-2 w-full py-2 text-sm text-slate-400" onClick={close}>Not now</button>
+        <div className="mt-6"><GoogleButton onDone={close} /></div>
+        {account.status === 'error' && <p className="mt-3 text-[15px] font-bold text-brick">{account.message}</p>}
+        <button className="btn btn-plain mt-2 w-full text-base" onClick={close}>Not now</button>
       </div>
     </div>
   );

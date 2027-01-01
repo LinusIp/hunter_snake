@@ -174,7 +174,7 @@ export function SnakeTrail({ trail, source, always }: { trail: TrailItem; source
       d.life[i] = 1;
       if (trail.effect === 'rainbow' || trail.effect === 'confetti') c.setHSL(Math.random(), 0.9, 0.6);
       else if (trail.effect === 'fire') c.setHSL(0.02 + Math.random() * 0.1, 1, 0.55);
-      else if (['hearts', 'notes', 'leaves', 'petals', 'ghosts', 'coins', 'stars', 'snow'].includes(trail.effect)) c.set('#ffffff').lerp(new THREE.Color(trail.color), 0.15);
+      else if (['hearts', 'notes', 'leaves', 'petals', 'ghosts', 'coins', 'stars', 'snow'].includes(trail.effect)) c.set(trail.color).offsetHSL(0, 0, (Math.random() - 0.5) * 0.12);
       else c.set(trail.color);
       d.col[i * 3] = c.r;
       d.col[i * 3 + 1] = c.g;

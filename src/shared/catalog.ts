@@ -46,12 +46,12 @@ export type Item = SkinItem | HatItem | TrailItem;
 export type ItemKind = Item['kind'];
 
 export const RARITY: Record<Rarity, { label: string; color: string; price: number; order: number }> = {
-  common: { label: 'Common', color: '#94a3b8', price: 150, order: 0 },
-  rare: { label: 'Rare', color: '#38bdf8', price: 450, order: 1 },
-  epic: { label: 'Epic', color: '#c084fc', price: 1200, order: 2 },
-  legendary: { label: 'Legendary', color: '#fbbf24', price: 3000, order: 3 },
-  mythic: { label: 'Mythic', color: '#f43f5e', price: 7500, order: 4 },
-  exotic: { label: 'Exotic · Animated', color: '#2dd4bf', price: 6000, order: 5 },
+  common: { label: 'Common', color: '#d6bd8c', price: 150, order: 0 },
+  rare: { label: 'Rare', color: '#4aa8e8', price: 450, order: 1 },
+  epic: { label: 'Epic', color: '#e0609f', price: 1200, order: 2 },
+  legendary: { label: 'Legendary', color: '#f7ad2b', price: 3000, order: 3 },
+  mythic: { label: 'Mythic', color: '#e44d33', price: 7500, order: 4 },
+  exotic: { label: 'Exotic', color: '#18a98f', price: 6000, order: 5 },
 };
 
 type SkinRow = [id: string, name: string, rarity: Rarity, pattern: Pattern, head: string, body: string, accent: string, eye: string, desc: string];

@@ -1,35 +1,51 @@
 import type { ReactNode } from 'react';
-import { RARITY, type HatItem, type Item, type Pattern, type SkinItem, type TrailItem } from '../shared/catalog.ts';
+import { RARITY, type Item, type Pattern, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import { play } from '../audio/sfx.ts';
-import { ChevronLeft } from 'lucide-react';
+import { ArrowLeft, Coins, Crown, Droplets, Flame, Flower2, Ghost, Grid2x2, Heart, Leaf, Music, PartyPopper, Rainbow, Snowflake, Sparkles, Star, Wind, Zap } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
+/** Coins read as a honey-coloured token; the number stays in ink. */
 export function Coin({ n, className = '' }: { n: number; className?: string }) {
   return (
-    <span className={`num inline-flex items-center gap-1 font-semibold text-amber-300 ${className}`}>
-      <span aria-hidden className="relative inline-block h-[1em] w-[1em] rounded-full bg-gradient-to-b from-amber-200 to-amber-500 shadow-[inset_0_-2px_0_rgba(146,64,14,0.55),0_0_0_1.5px_rgba(180,83,9,0.9)]">
-        <span className="absolute inset-[28%] rounded-full border border-amber-700/50" />
+    <span className={`num inline-flex items-center gap-1.5 ${className}`}>
+      <span aria-hidden className="relative inline-block h-[1.05em] w-[1.05em] rounded-full bg-honey shadow-[inset_0_-0.14em_0_#e59c17,0_0_0_0.1em_#a8660a]">
+        <span className="absolute inset-[30%] rounded-[2px] bg-[#a8660a]" />
       </span>
       <span>{n.toLocaleString()}</span>
     </span>
   );
 }
 
-export function Stars({ n, size = 'text-base', of = 3 }: { n: number; size?: string; of?: number }) {
+export function StarIcon({ on = true, size = 18 }: { on?: boolean; size?: number }) {
+  return <Star aria-hidden size={size} strokeWidth={2.25} color={on ? '#a8660a' : '#cfb488'} fill={on ? '#ffc43d' : '#eddcb8'} className="inline-block shrink-0" />;
+}
+
+export function Stars({ n, size = 18, of = 3 }: { n: number; size?: number; of?: number }) {
   return (
-    <span className={`${size} tracking-tight`} aria-label={`${n} of ${of} stars`}>
-      {Array.from({ length: of }, (_, i) => (
-        <span key={i} className={i < n ? 'text-yellow-300' : 'text-white/20'}>★</span>
-      ))}
+    <span className="inline-flex gap-0.5" role="img" aria-label={`${n} of ${of} stars`}>
+      {Array.from({ length: of }, (_, i) => <StarIcon key={i} on={i < n} size={size} />)}
     </span>
   );
 }
 
+/** Ink or cream, whichever reads on this colour. */
+export function inkOn(hex: string): string {
+  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0]! + 0.7152 * v[1]! + 0.0722 * v[2]! > 0.23 ? '#3b2415' : '#fff6e1';
+}
+
 export function RarityTag({ rarity }: { rarity: Item['rarity'] }) {
   const r = RARITY[rarity];
+  return <span className="display shrink-0 rounded-full px-3 py-1 text-[13px]" style={{ background: r.color, color: inkOn(r.color) }}>{r.label}</span>;
+}
+
+/** The title, as extruded voxel letters. */
+export function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className="display rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: r.color, background: r.color + '1f', border: `1px solid ${r.color}55` }}>
-      {r.label}
-    </span>
+    <h1 className={`logo ${className}`} aria-label="Hunter Snake">
+      <span aria-hidden className="text-leaf" style={{ ['--x' as string]: '#2f7d2c' }}>HUNTER</span>
+      <span aria-hidden className="text-paper" style={{ ['--x' as string]: '#c9a873' }}>SNAKE</span>
+    </h1>
   );
 }
 
@@ -91,66 +107,50 @@ export function SkinSwatch({ skin, size = 44 }: { skin: SkinItem; size?: number 
   );
 }
 
-const HAT_EMOJI: Record<HatItem['model'], string> = {
-  crown: '👑', horns: '😈', tophat: '🎩', wizard: '🧙', halo: '😇', party: '🥳', viking: '⚔️', pirate: '🏴‍☠️', cowboy: '🤠',
-  antenna: '👽', bow: '🎀', flower: '🌼', chef: '👨‍🍳', beanie: '🧢', headphones: '🎧', shades: '🕶️', mohawk: '🦔', unicorn: '🦄',
-  wings: '🪽', tiara: '💎', astronaut: '🧑‍🚀', pumpkin: '🎃',
-};
-const TRAIL_EMOJI: Record<TrailItem['effect'], string> = {
-  sparkle: '✨', fire: '🔥', bubbles: '🫧', hearts: '💕', stars: '🌟', snow: '❄️', leaves: '🍃', pixels: '👾', smoke: '💨', rainbow: '🌈',
-  lightning: '⚡', notes: '🎶', coins: '🪙', petals: '🌸', ghosts: '👻', confetti: '🎊',
+const TRAIL_ICON: Record<TrailItem['effect'], LucideIcon> = {
+  sparkle: Sparkles, fire: Flame, bubbles: Droplets, hearts: Heart, stars: Star, snow: Snowflake, leaves: Leaf, pixels: Grid2x2, smoke: Wind, rainbow: Rainbow,
+  lightning: Zap, notes: Music, coins: Coins, petals: Flower2, ghosts: Ghost, confetti: PartyPopper,
 };
 
-const SHAPE_EMOJI: Record<string, string> = {
-  dragon: '🐉', phoenix: '🔥', mech: '🤖', crystal: '💎', skeleton: '💀', kraken: '🐙', eel: '⚡', galaxy: '🌌', ninja: '🥷',
-  train: '🚂', plush: '🧸', gummy: '🍬', bee: '🐝', tiger: '🐯', ghost: '👻', cactus: '🌵', golem: '🌋', unicorn: '🦄',
-};
-
+/** Flat stand-in for an item: trails are three marks fading away; skins and hats use it until their 3D picture is ready. */
 export function ItemSwatch({ item, size = 44 }: { item: Item; size?: number }) {
-  if (item.kind === 'skin' && item.shape)
-    return (
-      <div className="relative">
-        <SkinSwatch skin={item} size={size} />
-        <span className="absolute -top-2 -left-2 drop-shadow" style={{ fontSize: size * 0.5 }} aria-hidden>{SHAPE_EMOJI[item.shape]}</span>
-      </div>
-    );
   if (item.kind === 'skin') return <SkinSwatch skin={item} size={size} />;
-  const emoji = item.kind === 'hat' ? HAT_EMOJI[item.model] : TRAIL_EMOJI[item.effect];
-  const color = item.kind === 'hat' ? item.color : item.color;
+  const Icon = item.kind === 'hat' ? Crown : TRAIL_ICON[item.effect];
+  if (item.kind === 'hat') return <Icon size={size * 0.8} strokeWidth={2} color="#fff6e1" aria-hidden />;
   return (
-    <div className="grid place-items-center rounded-xl" style={{ width: size * 1.3, height: size, background: `radial-gradient(circle, ${color}55, transparent 70%)` }} aria-hidden>
-      <span style={{ fontSize: size * 0.62, lineHeight: 1 }}>{emoji}</span>
-    </div>
+    <span className="inline-flex items-center" style={{ gap: size * 0.08 }} aria-hidden>
+      {[0.42, 0.62, 0.92].map((k) => <Icon key={k} size={size * k} strokeWidth={2.25} color="#fff6e1" opacity={0.25 + k * 0.8} />)}
+    </span>
   );
 }
 
 export function Screen({ title, onBack, children, right, wide }: { title: string; onBack: () => void; children: ReactNode; right?: ReactNode; wide?: boolean }) {
   return (
-    <div className="pointer-events-auto absolute inset-0 flex items-stretch justify-center p-2 sm:items-center sm:p-4">
-      <div className={`panel float-in flex max-h-full w-full flex-col overflow-hidden rounded-3xl ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
-        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+    <div className="pointer-events-auto absolute inset-0 flex items-stretch justify-center p-2 pb-4 sm:items-center sm:p-6" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
+      <section className={`panel float-in flex max-h-full w-full flex-col overflow-hidden ${wide ? 'max-w-6xl sm:h-[min(100%,820px)]' : 'max-w-3xl'}`} aria-label={title}>
+        <header className="flex shrink-0 items-center gap-3 px-3 py-3 sm:px-5 sm:py-4">
           <button
-            className="btn btn-ghost h-11 w-11 shrink-0 rounded-full"
+            className="btn h-12 w-12 shrink-0"
             onClick={() => {
               play('click');
               onBack();
             }}
             aria-label="Back"
           >
-            <ChevronLeft size={22} strokeWidth={2} />
+            <ArrowLeft size={22} strokeWidth={2.5} />
           </button>
-          <h2 className="grow truncate text-xl font-semibold tracking-wide text-white sm:text-2xl">{title}</h2>
+          <h2 className="grow truncate text-2xl sm:text-[28px]">{title}</h2>
           {right}
-        </div>
+        </header>
         {children}
-      </div>
+      </section>
     </div>
   );
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (t: T) => void }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-black/35 p-1">
+    <div role="tablist" className="well no-bar flex max-w-full gap-1 overflow-x-auto rounded-2xl p-1">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -160,11 +160,26 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
             play('click');
             onChange(t.id);
           }}
-          className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === t.id ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:bg-white/10'}`}
+          className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[15px] whitespace-nowrap ${value === t.id ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-line/60'}`}
         >
           {t.label}
         </button>
       ))}
     </div>
+  );
+}
+
+/** An on/off row. */
+export function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: () => void }) {
+  return (
+    <button className="flex min-h-12 w-full items-center justify-between gap-4 py-2 text-left" onClick={onChange} role="switch" aria-checked={on}>
+      <span>
+        <span className="block text-base font-bold">{label}</span>
+        {hint && <span className="block text-sm text-ink-3">{hint}</span>}
+      </span>
+      <span aria-hidden className={`h-8 w-14 shrink-0 rounded-full p-1 transition-colors duration-150 ${on ? 'bg-leaf' : 'bg-line'}`}>
+        <span className={`block h-6 w-6 rounded-full bg-card shadow-[0_2px_0_rgba(59,36,21,0.3)] transition-transform duration-150 ${on ? 'translate-x-6' : ''}`} />
+      </span>
+    </button>
   );
 }

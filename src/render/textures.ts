@@ -239,22 +239,30 @@ export function shade(hex: string, amt: number): string {
   return '#' + c.getHexString();
 }
 
-/** A round soft sprite, or an emoji drawn onto a sprite. */
+/** White silhouettes on a 64 × 64 field, tinted by the particle colour. */
+const SHAPES: Record<string, string> = {
+  leaves: 'M10 54C8 24 26 8 56 8C56 38 40 56 18 50L10 58Z',
+  petals: 'M32 6C50 18 50 44 32 58C14 44 14 18 32 6Z',
+  hearts: 'M32 56L10 34C0 20 18 4 32 20C46 4 64 20 54 34Z',
+  ghosts: 'M10 56V28C10 2 54 2 54 28V56L43 47L32 56L21 47ZM20 24H28V34H20ZM36 24H44V34H36Z',
+  coins: 'M32 6A26 26 0 1 0 32.01 6ZM24 24V40H40V24Z',
+  fire: 'M32 4C36 18 52 24 52 42C52 54 42 60 32 60C22 60 12 54 12 42C12 32 20 30 20 20C28 24 30 14 32 4Z',
+  stars: 'M32 4L40 24L61 25L45 38L50 59L32 47L14 59L19 38L3 25L24 24Z',
+  notes: 'M24 8L52 4V44A9 8 0 1 1 44 36V16L32 18V50A9 8 0 1 1 24 42Z',
+  snow: 'M29 4H35V24L50 13L54 18L40 29L60 29V35L40 35L54 46L50 51L35 40V60H29V40L14 51L10 46L24 35L4 35V29L24 29L10 18L14 13L29 24Z',
+};
+
+/** A drawn shape, or a round soft dot. */
 export function spriteTexture(kind: string): THREE.Texture {
   const key = 's:' + kind;
   const hit = cache.get(key);
   if (hit) return hit;
   const S = 64;
   const [c, g] = canvas(S);
-  const emoji: Record<string, string> = {
-    hearts: '❤', stars: '★', notes: '♪', snow: '❄', leaves: '🍃', petals: '🌸', ghosts: '👻', coins: '🪙', fire: '🔥',
-  };
-  if (emoji[kind]) {
-    g.font = '48px serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
+  const shape = SHAPES[kind];
+  if (shape) {
     g.fillStyle = '#ffffff';
-    g.fillText(emoji[kind] as string, S / 2, S / 2 + 3);
+    g.fill(new Path2D(shape), 'evenodd');
   } else if (kind === 'pixels' || kind === 'confetti') {
     g.fillStyle = '#ffffff';
     g.fillRect(16, 16, 32, 32);

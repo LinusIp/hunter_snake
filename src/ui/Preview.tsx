@@ -1,5 +1,5 @@
-import { useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { SoftEnvironment } from '../render/GameScene.tsx';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
@@ -14,7 +14,18 @@ const PATH: Vec[] = [
 ];
 
 function Env() {
-  return <SoftEnvironment top="#c7d2fe" horizon="#e2e8f0" ground="#334155" intensity={0.55} />;
+  return <SoftEnvironment top="#fff8e8" horizon="#ffe9c4" ground="#b98a52" intensity={0.6} />;
+}
+
+/** Keeps the whole stand in view, whatever the shape of the frame. */
+function FitCamera() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const k = Math.max(1, 0.96 / (size.width / size.height));
+    camera.position.set(0, 6.3 * k, 8.4 * k);
+    camera.lookAt(0, -0.25, 0);
+  }, [camera, size]);
+  return null;
 }
 
 function Stage({ look, spin }: { look: Look; spin: boolean }) {
@@ -42,23 +53,28 @@ function Stage({ look, spin }: { look: Look; spin: boolean }) {
       <group position={[0, 0, 0]}>
         <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail />
       </group>
-      <mesh position={[0, -0.55, 0]} receiveShadow>
-        <cylinderGeometry args={[3.6, 3.8, 0.2, 48]} />
-        <meshStandardMaterial color="#1e293b" />
+      {/* a turned wooden stand with a painted top */}
+      <mesh position={[0, -0.57, 0]} receiveShadow>
+        <cylinderGeometry args={[3.5, 3.5, 0.16, 64]} />
+        <meshStandardMaterial color="#fff1d2" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, -0.82, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[3.75, 3.6, 0.4, 64]} />
+        <meshStandardMaterial color="#96602f" roughness={0.75} />
       </mesh>
     </group>
   );
 }
 
-export function Preview({ look, className = '', spin = true }: { look: Look; className?: string; spin?: boolean }) {
+export function Preview({ look, paint, className = '', spin = true }: { look: Look; paint: string; className?: string; spin?: boolean }) {
   return (
     <div className={className}>
-      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true }} onCreated={({ camera }) => camera.lookAt(0, -0.3, 0)}>
-        <color attach="background" args={['#0b1222']} />
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}>
+        <color attach="background" args={[paint]} />
+        <FitCamera />
         <Env />
         <ambientLight intensity={0.6} />
         <directionalLight position={[4, 8, 5]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
-        <pointLight position={[-4, 3, -3]} intensity={1.2} color="#818cf8" />
         <Stage look={look} spin={spin} />
       </Canvas>
     </div>
