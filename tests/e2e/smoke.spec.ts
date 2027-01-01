@@ -90,3 +90,27 @@ test('daily challenge: plays as its own level, without powers, and today has thr
   expect(saved).toContain('quests');
   expect(errors).toEqual([]);
 });
+
+test('the nest: a clutch that is home can be warmed, and hatches', async ({ page }) => {
+  await page.addInitScript(() => {
+    const levels = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(i + 1), { stars: 3, best: 1000, bestTimeMs: 60_000, clears: 1 }]));
+    if (!localStorage.getItem('hs_progress_v2')) localStorage.setItem('hs_progress_v2', JSON.stringify({ levels, story: { seen: ['intro'] } }));
+  });
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: /dragon eggs rescued/ }).click();
+  await page.getByRole('button', { name: 'Put in the nest' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Warmth' })).toBeVisible();
+  // four hours later
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('hs_progress_v2')!);
+    p.habit.nest.warming.since -= 4 * 3_600_000;
+    localStorage.setItem('hs_progress_v2', JSON.stringify(p));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /dragon eggs rescued/ }).click();
+  await page.getByRole('button', { name: 'Hatch Pip' }).click();
+  await expect(page.getByRole('dialog', { name: 'Pip hatched!' })).toBeVisible();
+  await page.getByRole('button', { name: /Skip/ }).click();
+  await expect(page.getByRole('button', { name: 'Pip is with you' })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});

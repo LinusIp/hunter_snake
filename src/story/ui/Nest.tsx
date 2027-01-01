@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clapperboard } from 'lucide-react';
 import { Screen } from '../../ui/common.tsx';
 import { WORLDS, levelById } from '../../game/levels.ts';
 import type { Progress } from '../../shared/progress.ts';
 import { ABILITIES, HATCHLINGS, INTRO, STAGES } from '../data.ts';
-import { EGG_TOTAL, eggCount, eggFound, eggsOfWorld, endingFor, hatched, seen, stageOf } from '../logic.ts';
+import { EGG_TOTAL, clutchHome, eggCount, eggFound, eggsOfWorld, endingFor, hatchCutscene, hatched, seen, stageOf } from '../logic.ts';
+import { nest, useApp } from '../../state/store.ts';
+import { readyToHatch, warmTimeLeft, warmth } from '../../shared/nest.ts';
+import type { Hatchling } from '../data.ts';
 import { Portrait } from './Portrait.tsx';
 import type { StoryStep } from './StoryPlayer.tsx';
 
@@ -44,7 +47,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-ink-3">World {h.world} · {world?.name}</span>
-                      <span className="display block text-lg leading-tight">{done ? `${h.name} hatched!` : 'Still an egg…'}</span>
+                      <span className="display block text-lg leading-tight">{done ? `${h.name} hatched!` : clutchHome(progress, h.world) ? 'All three are home' : 'Still an egg…'}</span>
                       {done && <span className="block text-sm text-ink-2">{h.look}</span>}
                     </span>
                   </div>
@@ -62,6 +65,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
                       );
                     })}
                   </ul>
+                  <NestStatus h={h} progress={progress} onHatched={() => onReplay([{ kind: 'scene', cutscene: hatchCutscene(h) }])} />
                 </li>
               );
             })}
@@ -95,5 +99,36 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
         )}
       </div>
     </Screen>
+  );
+}
+
+const timeLeft = (ms: number): string => (ms > 3_600_000 ? `${Math.ceil(ms / 3_600_000)} hours` : `${Math.max(1, Math.ceil(ms / 60_000))} minutes`);
+
+/** What can be done with this world's clutch: warm it, wait, hatch it, or take the hatchling along. */
+function NestStatus({ h, progress, onHatched }: { h: Hatchling; progress: Progress; onHatched: () => void }) {
+  const { busy } = useApp();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 20_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const { warming, companion } = progress.habit.nest;
+  if (hatched(progress, h.world)) {
+    const along = companion === h.world;
+    return <button className="btn text-base" disabled={busy} aria-pressed={along} onClick={() => void nest({ do: 'companion', world: along ? 0 : h.world })}>{along ? `${h.name} is with you` : `Take ${h.name} along`}</button>;
+  }
+  if (!clutchHome(progress, h.world)) return null;
+  if (warming?.world !== h.world) {
+    return <button className="btn text-base" disabled={busy || !!warming} onClick={() => void nest({ do: 'warm', world: h.world })}>{warming ? 'The nest is in use' : 'Put in the nest'}</button>;
+  }
+  if (readyToHatch(progress, now)) {
+    return <button className="btn btn-primary text-base" disabled={busy} onClick={() => void nest({ do: 'hatch' }).then((ok) => { if (ok) onHatched(); })}>Hatch {h.name}</button>;
+  }
+  const w = warmth(progress, now);
+  return (
+    <div>
+      <div className="well h-3 overflow-hidden rounded-full" role="progressbar" aria-label="Warmth" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(w * 100)}><div className="h-full rounded-full bg-honey" style={{ width: `${Math.max(4, w * 100)}%` }} /></div>
+      <p className="mt-1.5 text-sm font-bold text-ink-2">Ready in about {timeLeft(warmTimeLeft(progress, now))}, or sooner: every level you clear warms it by a third.</p>
+    </div>
   );
 }

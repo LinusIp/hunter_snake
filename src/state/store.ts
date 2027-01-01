@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../game/levels.ts';
 import { challengeDay, findLevel, isChallenge } from '../game/challenge.ts';
+import { NEST_ERRORS, nestAction, type NestAction } from '../shared/nest.ts';
 import { rerollQuest, rollDay, setTimeZone, type HabitOutcome } from '../shared/habits.ts';
 import {
   applyChallenge, applyResult, buyBundle, buyItem, claimDaily, equip, markSeen, newProgress, sanitize,
@@ -304,6 +305,14 @@ export function refreshDay(): void {
 /** Swap an unfinished quest for another, once a day. */
 export function swapQuest(index: number): Promise<boolean> {
   return mutate((p) => ({ ok: rerollQuest(p, index, Date.now()), error: "You've already swapped a quest today." }), () => api.reroll(index));
+}
+
+/** Warm a clutch, hatch it, pick a companion, or trade egg shards. */
+export function nest(action: NestAction): Promise<boolean> {
+  return mutate((p) => {
+    const r = nestAction(p, action, Date.now());
+    return r.ok ? r : { ok: false, error: NEST_ERRORS[r.error] };
+  }, () => api.nest(action));
 }
 
 // ------------------------------------------------------------------ story
