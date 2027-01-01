@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { SkinItem } from '../../shared/catalog.ts';
 
-export type FaceKind = 'cute' | 'dragon' | 'phoenix' | 'mech' | 'keep';
+export type FaceKind = 'cute' | 'dragon' | 'phoenix' | 'mech';
 export type TailTip = 'spike' | 'flame' | 'mech' | 'round' | 'none';
 
 export interface Look {
@@ -88,8 +88,6 @@ export const MECH_LOOK: Look = {
   tail: 'mech', tailColor: '#2f6c6b', block: [0.86, 0.78, 0.78], thin: 0.5,
 };
 
-const FACE_KEEP = new Set(['crystal', 'skeleton', 'train', 'golem', 'ghost']);
-
 /** The look for any skin: the four concept skins are fixed, the rest derive from the catalog colours. */
 export function lookFor(skin: SkinItem): Look {
   if (skin.shape === 'dragon') return DRAGON_VARIANTS[skin.id] ?? DRAGON_LOOK;
@@ -105,9 +103,9 @@ export function lookFor(skin: SkinItem): Look {
     alt: mix(body, skin.body, 0.35),
     band,
     head: skin.head,
-    face: skin.shape && FACE_KEEP.has(skin.shape) ? 'keep' : skin.shape === 'kraken' || skin.shape === 'tiger' || skin.shape === 'ninja' ? 'keep' : 'cute',
+    face: 'cute',
     iris: skin.eye,
-    tail: skin.shape === 'train' || skin.shape === 'golem' || skin.shape === 'crystal' ? 'none' : skin.shape === 'unicorn' || skin.shape === 'cactus' || skin.shape === 'kraken' || skin.shape === 'tiger' ? 'spike' : 'round',
+    tail: 'round',
     tailColor: skin.accent,
     blush: light > 0.25 ? '#f58a8a' : undefined,
     block: [0.9, 0.9, 0.9],

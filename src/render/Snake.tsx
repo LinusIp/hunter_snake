@@ -6,6 +6,7 @@ import type { Dir, Vec } from '../game/types.ts';
 import { patternTexture, spriteTexture } from './textures.ts';
 import { ShapedSnake, type ShapedProps } from './Shapes.tsx';
 import { SculptDragon, useDragonParts } from './models/SculptDragon.tsx';
+import { BLOCK_SHAPES, BlockSnake } from './models/BlockSnake.tsx';
 import { DRAGONS } from './models/dragons.ts';
 import { HatModel } from './Hats.tsx';
 
@@ -31,8 +32,6 @@ export interface SnakeFrame {
   low?: boolean;
   /** 0..1: how far the jaw should open (food just ahead). */
   mouth?: number;
-  /** A posed snake off the grid (the shop's upright coil): a 3D point per block, head first. */
-  pose3?: { x: number; y: number; z: number }[];
 }
 
 
@@ -140,7 +139,10 @@ export function SnakeBody(props: ShapedProps) {
       </SculptDragon>
     );
   }
-  return <ShapedSnake {...props} />;
+  // the mech, the dragons while they load, and the evolution stages; every other skin is the plain block snake
+  const { shape } = props.skin;
+  if (props.stage !== undefined || props.look || (shape && !BLOCK_SHAPES[shape])) return <ShapedSnake {...props} />;
+  return <BlockSnake frame={props.frame} skin={props.skin} hat={props.hat} trail={props.trail} alwaysTrail={props.alwaysTrail} />;
 }
 
 const TRAIL_N = 70;

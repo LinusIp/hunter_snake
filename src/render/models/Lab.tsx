@@ -1,7 +1,7 @@
 /**
  * Model lab (dev only, not part of the build): renders one model on a plain studio background so it can be
  * compared with its concept art. Open /src/render/models/lab.html?m=dragon&view=side in `npm run dev`.
- *   m     dragon | lime | phoenix | mech | <any skin id> | people | apple | evo
+ *   m     dragon | lime | phoenix | mech | <any skin id> | people | apple | evo | plain (every block skin; from, count)
  *   view  side | front | three | top
  *   pose  line | curl
  *   n     number of blocks
@@ -70,6 +70,9 @@ function Cam() {
     } else if (m === 'apple') {
       c.position.set(0, 0.9, 2.4);
       c.lookAt(0, -0.1, 0);
+    } else if (m === 'plain') {
+      c.position.set(0, 17, 23);
+      c.lookAt(0, -0.5, 0.6);
     } else if (m === 'evo') {
       c.position.set(0, 9, 19);
       c.lookAt(0, -0.3, 0.5);
@@ -107,6 +110,20 @@ function Snake() {
   }, [segs, dir]);
   const stage = q.has('stage') ? num('stage', 3) : undefined;
   return <SnakeBody frame={frame} skin={skin} alwaysTrail={flag('calm')} stage={stage} />;
+}
+
+/** Every skin without a sculpted model, in rows (`from` and `count` page through them). */
+function PlainGrid() {
+  const skins = useMemo(() => [...ITEM_BY_ID.values()].filter((i): i is SkinItem => i.kind === 'skin' && !['dragon', 'phoenix', 'mech'].includes(i.shape ?? '')).slice(num('from', 0), num('from', 0) + num('count', 24)), []);
+  return (
+    <group>
+      {skins.map((s, i) => {
+        const segs = [[0, 1], [0, 0], [1, 0], [2, 0], [2, -1], [3, -1]].map(([x, z]) => ({ x: x as number, z: z as number }));
+        const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'DOWN', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: flag('hit') ? 0.1 : 99, powerAge: 99, fast: false, still: flag('still'), low: flag('low'), mouth: num('open', 0) };
+        return <group key={s.id} position={[(i % 6) * 5 - 14, 0, Math.floor(i / 6) * 4 - 6]}><SnakeBody frame={() => f} skin={s} /></group>;
+      })}
+    </group>
+  );
 }
 
 const PEOPLE: Role[] = ['knight', 'farmer', 'guard', 'woman', 'traveller', 'beret'];
@@ -157,16 +174,27 @@ function TestPart({ part }: { part: string }) {
 function Scene() {
   return (
     <>
-      <SoftEnvironment top="#fffaf2" horizon="#f1e9de" ground="#b9ab98" intensity={0.55} />
-      <hemisphereLight args={['#fff6ea', '#b8a894', 0.75]} />
-      <directionalLight position={[-5, 9, 7]} intensity={2.1} color="#fff3e2" castShadow shadow-mapSize={m === 'fit' ? [1024, 1024] : [2048, 2048]} shadow-radius={8} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} />
-      <directionalLight position={[4, 4, -8]} intensity={0.7} color="#e8eeff" />
+      {m === 'fit' ? (
+        <>
+          {/* the concept sheets' studio: a big soft key from the upper left, lots of fill, a faint rim */}
+          <SoftEnvironment top="#fff8f0" horizon="#efe6dd" ground="#b5a79c" intensity={0.6} />
+          <hemisphereLight args={['#fff4ea', '#b09a8e', 0.8]} />
+          <directionalLight position={view === 'sheet-side' || view === 'side' || view === 'row' ? [-7, 9, -2] : [3.5, 9, -7]} intensity={1.15} color="#fff2e4" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={9} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
+        </>
+      ) : (
+        <>
+        <SoftEnvironment top="#fffaf2" horizon="#f1e9de" ground="#b9ab98" intensity={0.55} />
+          <hemisphereLight args={['#fff6ea', '#b8a894', 0.75]} />
+          <directionalLight position={[-5, 9, 7]} intensity={2.1} color="#fff3e2" castShadow shadow-mapSize={[2048, 2048]} shadow-radius={8} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} />
+          <directionalLight position={[4, 4, -8]} intensity={0.7} color="#e8eeff" />
+        </>
+      )}
       <Cam />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow>
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'fit' ? <><FitCam view={view} />{view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
     </>
   );
@@ -174,7 +202,7 @@ function Scene() {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <Canvas shadows="percentage" dpr={1} camera={{ fov: 32, near: 0.1, far: 200 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, preserveDrawingBuffer: true }}>
-    <color attach="background" args={['#e8e3dc']} />
+    <color attach="background" args={[m === 'fit' ? '#d3cbc5' : '#e8e3dc']} />
     <Scene />
   </Canvas>,
 );
