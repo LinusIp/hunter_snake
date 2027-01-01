@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { THEMES } from '../game/themes.ts';
 import { powerActive, isInvincible } from '../game/engine.ts';
 import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
@@ -10,7 +9,7 @@ import { Board, FogOfWar } from './Board.tsx';
 import { EnemyView, PickupView } from './Actors.tsx';
 import { Scenery } from './Scenery.tsx';
 import { SnakeBody, type SnakeFrame } from './Snake.tsx';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, Vignette } from '@react-three/postprocessing';
 import { Effects } from './Effects.tsx';
 
 export interface Look { skin: string; hat: string | null; trail: string | null }
@@ -28,20 +27,36 @@ export interface SceneProps {
   onFrame?: (dtMs: number) => void;
 }
 
-function Environment() {
+/**
+ * A soft image-based light from the world's own sky and ground colours (no hard light panels, which showed up
+ * as sharp reflections on the flat faces of the blocky snake).
+ */
+export function SoftEnvironment({ top, horizon, ground, intensity = 0.35 }: { top: string; horizon: string; ground: string; intensity?: number }) {
   const { gl, scene } = useThree();
   useEffect(() => {
-    (window as unknown as { __gl?: unknown }).__gl = gl;
+    (window as unknown as { __gl?: unknown; __scene?: unknown }).__gl = gl;
+    (window as unknown as { __scene?: unknown }).__scene = scene;
     const pmrem = new THREE.PMREMGenerator(gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envScene = new THREE.Scene();
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: { uTop: { value: new THREE.Color(top) }, uHorizon: { value: new THREE.Color(horizon) }, uGround: { value: new THREE.Color(ground) } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround; varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(uHorizon, uTop, pow(vP.y, 0.6)) * 1.4 : mix(uHorizon, uGround, pow(-vP.y, 0.5)) * 0.8; gl_FragColor = vec4(c, 1.0); }',
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), mat);
+    envScene.add(dome);
+    const env = pmrem.fromScene(envScene, 0.02).texture;
     scene.environment = env;
-    scene.environmentIntensity = 0.2;
+    scene.environmentIntensity = intensity;
     return () => {
       scene.environment = null;
       env.dispose();
       pmrem.dispose();
+      mat.dispose();
+      dome.geometry.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, top, horizon, ground, intensity]);
   return null;
 }
 
@@ -78,7 +93,7 @@ function CameraRig({ session, view, showcase, reducedMotion }: { session: Sessio
     const tx = follow ? Math.max(-4, Math.min(4, head.x)) : 0;
     const tz = follow ? Math.max(-4, Math.min(4, head.z)) : 0;
     target.current.lerp(new THREE.Vector3(tx, 0, tz), Math.min(1, delta * 3));
-    const dist = showcase ? 21 : portrait ? 21 : 18.5 * Math.max(1, 1.5 / (size.width / size.height));
+    const dist = showcase ? 21 : portrait ? 20 : 16.2 * Math.max(1, 1.5 / (size.width / size.height));
     const pitch = portrait ? 1.0 : showcase ? 0.62 : 0.8;
     const sh = session.shake * (reducedMotion ? 0 : 0.35);
     cam.position.set(
@@ -163,7 +178,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
 
   return (
     <>
-      <Environment />
+      <SoftEnvironment top={theme.art.skyTop} horizon={theme.art.skyHorizon} ground={theme.ground} intensity={0.45} />
       <hemisphereLight args={[theme.art.fillSky, theme.art.fillGround, theme.art.fillIntensity]} />
       <directionalLight
         position={[-9, 16, 8]}
@@ -191,7 +206,8 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       <Exposure value={theme.art.exposure} />
       {quality === 'high' && (
         <EffectComposer multisampling={0} enableNormalPass={false}>
-          <Bloom mipmapBlur luminanceThreshold={0.95} luminanceSmoothing={0.2} intensity={0.55} />
+          <N8AO aoRadius={0.9} intensity={1.6} distanceFalloff={0.5} color={theme.art.fillGround} />
+          <Bloom mipmapBlur luminanceThreshold={1.0} luminanceSmoothing={0.1} intensity={0.6} />
           <Vignette offset={0.32} darkness={0.42} />
         </EffectComposer>
       )}

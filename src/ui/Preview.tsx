@@ -1,9 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { SoftEnvironment } from '../render/GameScene.tsx';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { useThree } from '@react-three/fiber';
-import { useEffect } from 'react';
 import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import { SnakeBody, type SnakeFrame } from '../render/Snake.tsx';
 import type { Look } from '../render/GameScene.tsx';
@@ -16,18 +14,7 @@ const PATH: Vec[] = [
 ];
 
 function Env() {
-  const { gl, scene } = useThree();
-  useEffect(() => {
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = env;
-    scene.environmentIntensity = 0.5;
-    return () => {
-      env.dispose();
-      pmrem.dispose();
-    };
-  }, [gl, scene]);
-  return null;
+  return <SoftEnvironment top="#c7d2fe" horizon="#e2e8f0" ground="#334155" intensity={0.55} />;
 }
 
 function Stage({ look, spin }: { look: Look; spin: boolean }) {

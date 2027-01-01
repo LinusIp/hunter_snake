@@ -23,6 +23,7 @@ for (const s of steps) {
   else if (cmd === 'wait') await page.waitForTimeout(Number(arg));
   else if (cmd === 'snap') await snap(arg);
   else if (cmd === 'eval') await page.evaluate(arg);
+  else if (cmd === 'until') await page.waitForFunction(arg, null, { timeout: 90_000 });
 }
 console.log(logs.filter((l) => !l.includes('GPU stall')).slice(0, 30).join('\n'));
 await browser.close();

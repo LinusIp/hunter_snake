@@ -71,17 +71,28 @@ export function patternTexture(pattern: Pattern, base: string, accent: string): 
       break;
     }
     case 'scales': {
-      g.strokeStyle = accent;
-      g.lineWidth = 3;
-      g.globalAlpha = 0.7;
-      for (let y = 0; y < S + 16; y += 16) {
-        for (let x = (y / 16) % 2 ? 8 : 0; x < S + 16; x += 16) {
+      // clean, overlapping scales in two tones of the base colour (no high-frequency noise)
+      const dark = shade(base, -14);
+      const light = shade(base, 8);
+      const w = 32;
+      for (let row = -1; row < S / 16 + 1; row++) {
+        for (let col = -1; col < S / w + 1; col++) {
+          const x = col * w + (row % 2 ? w / 2 : 0);
+          const y = row * 16;
+          g.fillStyle = dark;
           g.beginPath();
-          g.arc(x, y, 9, 0, Math.PI);
-          g.stroke();
+          g.arc(x + w / 2, y, w / 2, 0, Math.PI);
+          g.fill();
+          g.fillStyle = base;
+          g.beginPath();
+          g.arc(x + w / 2, y, w / 2 - 3, 0, Math.PI);
+          g.fill();
+          g.fillStyle = light;
+          g.beginPath();
+          g.arc(x + w / 2, y + 2, w / 2 - 9, 0, Math.PI);
+          g.fill();
         }
       }
-      g.globalAlpha = 1;
       break;
     }
     case 'diamond': {

@@ -118,27 +118,80 @@ function ArrowTile({ pos, tile, theme }: { pos: Vec; tile: Tile; theme: Theme })
 }
 
 function PortalTile({ pos, color }: { pos: Vec; color: string }) {
-  const ref = useRef<THREE.Group>(null);
+  const swirl = useRef<THREE.Mesh>(null);
+  const motes = useRef<THREE.Group>(null);
+  const tex = useMemo(() => spiralTexture(color), [color]);
+  useEffect(() => () => tex.dispose(), [tex]);
   useFrame((s) => {
-    if (ref.current) ref.current.rotation.y = s.clock.elapsedTime * 2.5;
+    const t = s.clock.elapsedTime;
+    if (swirl.current) swirl.current.rotation.z = -t * 2.2;
+    if (motes.current)
+      motes.current.children.forEach((m, i) => {
+        const k = ((t * 0.6 + i / 6) % 1);
+        const a = t * 3 + i * 1.05;
+        const r = 0.4 * (1 - k);
+        m.position.set(Math.cos(a) * r, 0.05 + k * 0.5, Math.sin(a) * r);
+        m.scale.setScalar(1 - k);
+      });
   });
   return (
-    <group position={[pos.x, -0.4, pos.z]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.46, 32]} />
-        <meshBasicMaterial color={color} transparent opacity={0.45} />
+    <group position={[pos.x, -0.5, pos.z]}>
+      {/* a sunken whirlpool: bevelled stone rim, a spinning spiral, motes drawn into it */}
+      <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.38, 0.08, 12, 32]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.55} />
       </mesh>
-      <group ref={ref}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, (i * Math.PI * 2) / 3]} position={[0, 0.02 + i * 0.01, 0]}>
-            <torusGeometry args={[0.32 - i * 0.08, 0.035, 6, 24, Math.PI * 1.3]} />
-            <meshBasicMaterial color={i % 2 ? '#ffffff' : color} />
+      <mesh position={[0, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.38, 0.03, 8, 32]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} />
+      </mesh>
+      <mesh ref={swirl} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.34, 32]} />
+        <meshBasicMaterial map={tex} transparent />
+      </mesh>
+      <group ref={motes}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <mesh key={i}>
+            <sphereGeometry args={[0.035, 8, 6]} />
+            <meshBasicMaterial color="#ffffff" />
           </mesh>
         ))}
       </group>
       <pointLight position={[0, 0.5, 0]} intensity={0.6} color={color} distance={2.5} />
     </group>
   );
+}
+
+function spiralTexture(color: string): THREE.CanvasTexture {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const grd = g.createRadialGradient(S / 2, S / 2, 2, S / 2, S / 2, S / 2);
+  grd.addColorStop(0, '#0b1020');
+  grd.addColorStop(1, color);
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.75)';
+  g.lineCap = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    g.lineWidth = 5;
+    g.beginPath();
+    for (let k = 0; k < 60; k++) {
+      const a = arm * ((Math.PI * 2) / 3) + k * 0.12;
+      const r = k * 1.0;
+      const x = S / 2 + Math.cos(a) * r;
+      const y = S / 2 + Math.sin(a) * r;
+      if (k === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 function GateTile({ pos, state, color }: { pos: Vec; state: () => GameState; color: string }) {

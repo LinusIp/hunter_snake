@@ -8,6 +8,7 @@ import { equipItem, purchase, purchaseBundle, useApp } from '../state/store.ts';
 import { play } from '../audio/sfx.ts';
 import { Coin, ItemSwatch, RarityTag, Screen, Tabs } from './common.tsx';
 import { Preview } from './Preview.tsx';
+import { ThumbFactory, useThumb } from './Thumbs.tsx';
 import type { Look } from '../render/GameScene.tsx';
 
 type Tab = 'deals' | 'skin' | 'hat' | 'trail' | 'bundles';
@@ -26,6 +27,11 @@ function unlockText(item: Item): string | null {
   if (item.unlock.type === 'level') return `Clear level ${item.unlock.level} to earn`;
   const a = ACHIEVEMENTS.find((x) => x.id === (item.unlock as { id: string }).id);
   return a ? `Achievement: ${a.name} (${a.desc})` : 'Earned by an achievement';
+}
+
+function CardPicture({ item }: { item: Item }) {
+  const url = useThumb(item.id);
+  return url ? <img src={url} alt="" className="h-16 w-[86px] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)]" draggable={false} /> : <ItemSwatch item={item} size={40} />;
 }
 
 export function Market({ onBack }: { onBack: () => void }) {
@@ -80,8 +86,8 @@ export function Market({ onBack }: { onBack: () => void }) {
         aria-label={`${i.name}, ${RARITY[i.rarity].label}${mine ? ', owned' : ''}`}
       >
         {(i.rarity === 'legendary' || i.rarity === 'mythic' || i.rarity === 'exotic') && <span className="shiny pointer-events-none absolute inset-0 rounded-xl" />}
-        <div className="flex h-14 items-center">
-          <ItemSwatch item={i} size={40} />
+        <div className="flex h-16 items-center">
+          <CardPicture item={i} />
         </div>
         <p className="display w-full truncate text-sm font-semibold">{i.name}</p>
         <div className="text-[10px]">
@@ -98,7 +104,8 @@ export function Market({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <Screen title="MARKET" onBack={onBack} wide right={<Coin n={progress.coins} className="text-lg" />}>
+    <Screen title="Market" onBack={onBack} wide right={<Coin n={progress.coins} className="text-lg" />}>
+      <ThumbFactory ids={tab === 'deals' ? deals : list.map((x) => x.id)} />
       <div className="flex min-h-0 grow flex-col md:flex-row">
         {/* preview / details */}
         <div className="flex shrink-0 flex-col border-b border-white/10 md:w-80 md:border-r md:border-b-0">

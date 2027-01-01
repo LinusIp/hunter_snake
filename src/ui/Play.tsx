@@ -187,8 +187,8 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
       </div>
 
       {session.countdown > 0 && (
-        <div className="absolute inset-0 grid place-items-center">
-          <div key={count} className="count-anim pixel-font text-7xl text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.6)]">{count}</div>
+        <div className="pointer-events-none absolute inset-x-0 top-[22%] flex justify-center">
+          <div key={count} className="count-anim num text-8xl font-bold text-white drop-shadow-[0_5px_0_rgba(0,0,0,0.45)]">{count}</div>
         </div>
       )}
 

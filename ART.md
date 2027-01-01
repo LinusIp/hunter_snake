@@ -15,7 +15,7 @@ When a model, skin or screen doesn't fit, it gets fixed or cut.
 - **Clay** is the default: roughness 0.55–0.7, metalness 0, with a slight sheen. Colour comes from the palette below, never default grey.
 - **Gloss** (eyes, candy, gems): roughness 0.1–0.2, with a clearcoat.
 - **Metal** only for things that are metal: crowns, swords, the mech and the train.
-- **Emissive** only for things that give light (lanterns, lasers, magic, lava, neon). It is the only thing bloom picks up.
+- **Emissive** only for things that give light (lanterns, lasers, magic, lava, neon).
 - **Particles** use soft round sprites, never squares.
 
 ## Light (per world)
@@ -24,10 +24,10 @@ When a model, skin or screen doesn't fit, it gets fixed or cut.
 - **Rim:** a cool directional light from behind, so silhouettes separate from the ground.
 - **Post-processing (high quality only):**
   - ACES filmic tone mapping.
-  - Bloom with a high threshold, so only emissive surfaces glow.
   - A gentle vignette.
-- **No screen-space AO:** N8AO left ghosting on the snake's head, so soft shadows do that job.
-- **Low quality:** the same rig, without bloom and vignette, and with smaller shadows.
+  - N8AO ambient occlusion, subtle.
+  - Bloom with a high threshold, so only emissive surfaces glow.
+- **Low quality:** the same rig, without AO, bloom and the vignette, and with smaller shadows.
 
 ## Palette per world (ground · board A/B · accent · sky top → horizon)
 

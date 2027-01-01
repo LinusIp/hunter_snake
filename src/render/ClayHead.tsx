@@ -36,6 +36,8 @@ const GEO = {
   tongue: new THREE.CapsuleGeometry(0.03, 0.32, 4, 8).rotateX(Math.PI / 2),
   horn: new THREE.ConeGeometry(0.085, 0.5, 14),
   ear: new THREE.ConeGeometry(0.15, 0.3, 4),
+  hornBase: new THREE.CylinderGeometry(0.085, 0.12, 0.34, 12),
+  ridge: new RoundedBoxGeometry(0.34, 0.1, 0.22, 3, 0.04),
   // the original voxel look: a bevelled cube head
   bHead: new RoundedBoxGeometry(1.0, 0.8, 0.92, 4, 0.16),
   bSnout: new RoundedBoxGeometry(0.84, 0.36, 0.42, 4, 0.12),
@@ -43,7 +45,7 @@ const GEO = {
   bMouth: new RoundedBoxGeometry(0.66, 0.08, 0.4, 2, 0.03),
 };
 
-export function ClayHead({ skin, material, frame, variant, blocky = false }: { skin: SkinItem; material: THREE.Material; frame: () => SnakeFrame | null; variant: HeadVariant; blocky?: boolean }) {
+export function ClayHead({ skin, material, frame, variant, blocky = false, outline }: { skin: SkinItem; material: THREE.Material; frame: () => SnakeFrame | null; variant: HeadVariant; blocky?: boolean; outline?: THREE.Material }) {
   const jaw = useRef<THREE.Group>(null);
   const lids = useRef<THREE.Group[]>([]);
   const brows = useRef<THREE.Mesh[]>([]);
@@ -73,7 +75,7 @@ export function ClayHead({ skin, material, frame, variant, blocky = false }: { s
       if (!b) return;
       const side = i === 0 ? 1 : -1;
       b.rotation.z += (side * mood - b.rotation.z) * Math.min(1, delta * 10);
-      b.position.y = 0.47 + (f.eatAge < 0.6 ? 0.04 : 0) - (f.raging ? 0.03 : 0);
+      b.position.y = 0.2 + (f.eatAge < 0.6 ? 0.04 : 0) - (f.raging ? 0.03 : 0);
     });
     if (tongue.current) {
       const flick = still ? 0 : t % 2.6 < 0.3 ? Math.sin(((t % 2.6) / 0.3) * Math.PI) : 0;
@@ -87,9 +89,11 @@ export function ClayHead({ skin, material, frame, variant, blocky = false }: { s
       {blocky ? (
         <>
           <mesh geometry={GEO.bHead} material={material} position={[0, 0.05, 0.02]} castShadow />
-          <mesh geometry={GEO.bSnout} material={material} position={[0, 0.02, -0.5]} castShadow />
+          <mesh geometry={GEO.bSnout} material={material} position={[0, 0.02, -0.5]} scale={variant === 'dragon' ? [0.9, 1.05, 1.7] : 1} castShadow />
+          {outline && <mesh geometry={GEO.bHead} material={outline} position={[0, 0.05, 0.02]} scale={1.06} />}
+          {outline && <mesh geometry={GEO.bSnout} material={outline} position={[0, 0.02, -0.5]} scale={variant === 'dragon' ? [0.96, 1.15, 1.76] : [1.07, 1.12, 1.1]} />}
           <group ref={jaw} position={[0, -0.16, -0.18]}>
-            <mesh geometry={GEO.bJaw} material={material} position={[0, -0.03, -0.3]} castShadow />
+            <mesh geometry={GEO.bJaw} material={material} position={[0, -0.03, variant === 'dragon' ? -0.42 : -0.3]} scale={variant === 'dragon' ? [0.9, 1, 1.55] : 1} castShadow />
             <mesh geometry={GEO.bMouth} material={mouthMat} position={[0, 0.06, -0.3]} />
             <mesh ref={tongue} geometry={GEO.tongue} material={tongueMat} position={[0, 0.06, -0.6]} />
           </group>
@@ -108,7 +112,7 @@ export function ClayHead({ skin, material, frame, variant, blocky = false }: { s
         </>
       )}
       {[0.14, -0.14].map((x) => (
-        <mesh key={x} geometry={GEO.fang} material={fangMat} position={[x, blocky ? -0.2 : -0.1, blocky ? -0.62 : -0.66]} />
+        <mesh key={x} geometry={GEO.fang} material={fangMat} position={[x, blocky ? -0.2 : -0.1, blocky ? (variant === 'dragon' ? -0.82 : -0.62) : -0.66]} />
       ))}
       {[0.11, -0.11].map((x) => (
         <mesh key={x} geometry={GEO.nostril} material={nostrilMat} position={[x, blocky ? 0.12 : 0.15, blocky ? -0.72 : -0.76]} scale={[1.3, 0.6, 1]} />
@@ -130,10 +134,18 @@ export function ClayHead({ skin, material, frame, variant, blocky = false }: { s
       {variant === 'dragon' && (
         <>
           {[1, -1].map((s) => (
-            <mesh key={s} geometry={GEO.horn} material={accent} position={[0.24 * s, 0.42, 0.34]} rotation={[1.05, 0, -0.3 * s]} castShadow />
+            <group key={s} position={[0.3 * s, 0.38, 0.28]} rotation={[-0.35, 0, -0.35 * s]}>
+              {/* a horn swept back in two bevelled pieces */}
+              <mesh geometry={GEO.hornBase} material={accent} position={[0, 0.08, 0.08]} rotation={[-0.9, 0, 0]} castShadow />
+              <mesh geometry={GEO.horn} material={accent} position={[0, 0.22, 0.4]} rotation={[-1.95, 0, 0]} scale={1.05} castShadow />
+            </group>
           ))}
-          {[0, 1, 2].map((k) => (
-            <mesh key={k} geometry={GEO.horn} material={accent} position={[0, 0.36 - k * 0.02, 0.1 + k * 0.2]} rotation={[0.7, 0, 0]} scale={0.45 - k * 0.08} />
+          {/* heavy brow ridge over the eyes */}
+          {[1, -1].map((s) => (
+            <mesh key={'b' + s} geometry={GEO.ridge} material={material} position={[0.26 * s, 0.52, -0.3]} rotation={[0.15, 0, -0.18 * s]} castShadow />
+          ))}
+          {[1, -1].map((s) => (
+            <mesh key={'n' + s} geometry={GEO.nostril} material={nostrilMat} position={[0.13 * s, 0.14, -0.86]} scale={[1.4, 0.7, 1]} />
           ))}
         </>
       )}

@@ -21,7 +21,9 @@ function boardTexture(a: string, b: string): THREE.CanvasTexture {
     for (let k = 0; k < SIZE; k++) {
       const x = k * cell;
       const y = r * cell;
-      g.fillStyle = (r + k) % 2 ? b : a;
+      // checker, with a little per-tile variation so it doesn't look printed
+      const jitter = (((r * 7919 + k * 104729) % 97) / 97 - 0.5) * 0.06;
+      g.fillStyle = new THREE.Color((r + k) % 2 ? b : a).offsetHSL(0, 0, jitter).getStyle();
       g.fillRect(x, y, cell, cell);
       // inset bevel: light top-left, dark bottom-right
       g.fillStyle = 'rgba(255,255,255,0.10)';
@@ -39,6 +41,62 @@ function boardTexture(a: string, b: string): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
+}
+
+function causticTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const img = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = (x / S) * Math.PI * 2;
+      const v = (y / S) * Math.PI * 2;
+      // interfering waves make a net of bright lines, tileable
+      const w = Math.sin(u * 3 + Math.sin(v * 2) * 1.5) + Math.sin(v * 3 + Math.sin(u * 2) * 1.5) + Math.sin((u + v) * 2);
+      const line = Math.pow(Math.max(0, 1 - Math.abs(w) / 0.6), 3);
+      const o = (y * S + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
+      img.data[o + 3] = Math.round(line * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  return t;
+}
+
+/** Light from the water surface dancing on the floor. */
+function Caustics({ color, strength }: { color: string; strength: number }) {
+  const [a, b] = useMemo(() => {
+    const t1 = causticTexture();
+    const t2 = t1.clone();
+    t2.repeat.set(2.2, 2.2);
+    t2.needsUpdate = true;
+    return [t1, t2];
+  }, []);
+  useEffect(() => () => {
+    a.dispose();
+    b.dispose();
+  }, [a, b]);
+  useFrame((_, d) => {
+    a.offset.x += d * 0.02;
+    a.offset.y += d * 0.013;
+    b.offset.x -= d * 0.015;
+    b.offset.y += d * 0.018;
+  });
+  return (
+    <group>
+      {[a, b].map((t, k) => (
+        <mesh key={k} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.495 + k * 0.001, 0]} renderOrder={2}>
+          <planeGeometry args={[SIZE, SIZE]} />
+          <meshBasicMaterial map={t} color={color} transparent opacity={strength} blending={THREE.AdditiveBlending} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 function SkyDome({ top, horizon }: { top: string; horizon: string }) {
@@ -66,12 +124,12 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
   const props = useMemo(() => {
     const rng = new Rng(theme.id.length * 131 + theme.sky.charCodeAt(2));
     const items: { x: number; z: number; s: number; r: number; k: number }[] = [];
-    const n = quality === 'high' ? 36 : 22;
+    const n = quality === 'high' ? 26 : 16;
     const safe = GRID + 3;
     for (let i = 0; i < n; i++) {
       const r = safe + rng.next() * (32 - safe);
       const th = rng.next() * Math.PI * 2;
-      items.push({ x: r * Math.cos(th), z: r * Math.sin(th), s: 0.8 + rng.next() * 0.6, r: rng.next() * Math.PI * 2, k: i });
+      items.push({ x: r * Math.cos(th), z: r * Math.sin(th), s: 1.1 + rng.next() * 0.6, r: rng.next() * Math.PI * 2, k: i });
     }
     return items;
   }, [theme, quality]);
@@ -106,6 +164,7 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial map={boardTex} roughness={0.9} />
       </mesh>
+      {(theme.id === 'REEF' || theme.id === 'FROZEN' || theme.id === 'CRYSTAL') && <Caustics color={theme.id === 'REEF' ? '#e0fbff' : '#f5f3ff'} strength={theme.id === 'REEF' ? 0.35 : 0.15} />}
       {hills.map((h, i) => (
         <mesh key={i} position={[h.x, -1, h.z]} scale={h.s}>
           <sphereGeometry args={[1, 14, 10]} />
@@ -285,167 +344,233 @@ function Tower({ color, accent }: { color: string; accent: string }) {
   );
 }
 
+// Hero props (ART.md): chunky, bevelled, silhouette first. A few designs per world, varied by `i`.
+const PG = {
+  trunk: new THREE.CylinderGeometry(0.16, 0.24, 1, 10),
+  tier: new THREE.ConeGeometry(0.9, 1.1, 14),
+  puff: new THREE.SphereGeometry(0.6, 18, 14),
+  cap: new THREE.CapsuleGeometry(0.16, 0.6, 6, 12),
+  capThin: new THREE.CapsuleGeometry(0.07, 0.5, 4, 10),
+  leaf: new THREE.CapsuleGeometry(0.12, 0.9, 4, 10),
+  rock: new THREE.DodecahedronGeometry(0.6, 1),
+  prism: new THREE.CylinderGeometry(0.22, 0.26, 1, 6),
+  prismTip: new THREE.ConeGeometry(0.22, 0.35, 6),
+  fan: new THREE.CircleGeometry(0.7, 20, 0, Math.PI),
+  ring: new THREE.TorusGeometry(0.5, 0.05, 8, 24, Math.PI),
+  block: new RoundedBoxGeometry(1.3, 1, 1.3, 3, 0.12),
+  stone: new RoundedBoxGeometry(0.6, 0.8, 0.2, 3, 0.08),
+  disc: new THREE.CylinderGeometry(0.55, 0.55, 0.16, 24),
+};
+const std = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => <meshStandardMaterial color={color} roughness={0.7} {...extra} />;
+
+function Sway({ children, speed = 1.2, amount = 0.12, phase = 0 }: { children: React.ReactNode; speed?: number; amount?: number; phase?: number }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((st) => {
+    if (ref.current) {
+      ref.current.rotation.z = Math.sin(st.clock.elapsedTime * speed + phase) * amount;
+      ref.current.rotation.x = Math.cos(st.clock.elapsedTime * speed * 0.8 + phase) * amount * 0.5;
+    }
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
 function Prop({ kind, color, i }: { kind: PropKind; color: string; i: number }) {
+  const v = i % 4;
   switch (kind) {
     case 'tree':
     case 'pine':
+      if (kind === 'tree' && v % 2 === 1)
+        return (
+          <group>
+            <mesh geometry={PG.trunk} position={[0, 0.5, 0]} castShadow>{std('#6b4a2b')}</mesh>
+            {[[0, 1.45, 0, 1], [0.35, 1.2, 0.15, 0.7], [-0.3, 1.25, -0.1, 0.75]].map(([x, y, z, sc], k) => (
+              <mesh key={k} geometry={PG.puff} position={[x!, y!, z!]} scale={sc} castShadow>{std(k ? new THREE.Color(color).offsetHSL(0, 0, 0.06).getStyle() : color)}</mesh>
+            ))}
+          </group>
+        );
       return (
         <group>
-          <mesh position={[0, 0.5, 0]} castShadow>
-            <cylinderGeometry args={[0.2, 0.3, 1, 5]} />
-            <meshStandardMaterial color="#3f2e18" />
-          </mesh>
-          <mesh position={[0, 1.5, 0]} castShadow>
-            <coneGeometry args={[0.8, 1.5, kind === 'pine' ? 7 : 5]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[0, 2.2, 0]} castShadow>
-            <coneGeometry args={[0.6, 1.2, kind === 'pine' ? 7 : 5]} />
-            <meshStandardMaterial color={kind === 'pine' && i % 2 ? '#f0f9ff' : color} />
-          </mesh>
+          <mesh geometry={PG.trunk} position={[0, 0.4, 0]} scale={[1, 0.8, 1]} castShadow>{std('#5b3d22')}</mesh>
+          {[0, 1, 2].map((k) => (
+            <mesh key={k} geometry={PG.tier} position={[0, 1.0 + k * 0.6, 0]} scale={1 - k * 0.25} castShadow>
+              {std(kind === 'pine' && k === 2 ? '#f0f9ff' : new THREE.Color(color).offsetHSL(0, 0, k * 0.04).getStyle())}
+            </mesh>
+          ))}
         </group>
       );
     case 'cactus':
       return (
         <group>
-          <mesh position={[0, 0.75, 0]} castShadow>
-            <boxGeometry args={[0.3, 1.5, 0.3]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[0.3, 1, 0]} castShadow>
-            <boxGeometry args={[0.5, 0.3, 0.25]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[0.55, 1.2, 0]} castShadow>
-            <boxGeometry args={[0.2, 0.5, 0.25]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[-0.3, 0.6, 0]} castShadow>
-            <boxGeometry args={[0.5, 0.3, 0.25]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <mesh position={[-0.55, 0.8, 0]} castShadow>
-            <boxGeometry args={[0.2, 0.5, 0.25]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
+          <mesh geometry={PG.cap} position={[0, 0.55, 0]} scale={[1.3, 1.4, 1.3]} castShadow>{std(color)}</mesh>
+          {[1, -1].map((sd) => (
+            <group key={sd} position={[0.28 * sd, 0.6 + (sd > 0 ? 0.15 : 0), 0]}>
+              <mesh geometry={PG.capThin} position={[0.12 * sd, 0, 0]} rotation={[0, 0, (Math.PI / 2) * sd]} scale={[1.4, 0.5, 1.4]}>{std(color)}</mesh>
+              <mesh geometry={PG.capThin} position={[0.28 * sd, 0.22, 0]} scale={[1.4, 0.9, 1.4]} castShadow>{std(color)}</mesh>
+            </group>
+          ))}
+          <mesh position={[0, 1.22, 0]}><sphereGeometry args={[0.12, 12, 10]} />{std('#f472b6')}</mesh>
         </group>
       );
     case 'palm':
       return (
         <group>
-          <mesh position={[0.15, 1.2, 0]} rotation={[0, 0, -0.12]} castShadow>
-            <cylinderGeometry args={[0.14, 0.22, 2.4, 6]} />
-            <meshStandardMaterial color="#92400e" />
-          </mesh>
           {[0, 1, 2, 3, 4].map((k) => (
-            <mesh key={k} position={[0.3, 2.4, 0]} rotation={[0, (k / 5) * Math.PI * 2, 0.9]} castShadow>
-              <boxGeometry args={[0.18, 1.5, 0.05]} />
-              <meshStandardMaterial color={color} />
-            </mesh>
+            <mesh key={k} geometry={PG.trunk} position={[k * 0.08, 0.3 + k * 0.45, 0]} rotation={[0, 0, -0.12]} scale={[1 - k * 0.08, 0.48, 1 - k * 0.08]} castShadow>{std(k % 2 ? '#8a5a2b' : '#7a4a22')}</mesh>
           ))}
+          <Sway amount={0.06} phase={i}>
+            <group position={[0.38, 2.5, 0]}>
+              {[0, 1, 2, 3, 4, 5].map((k) => (
+                <mesh key={k} geometry={PG.leaf} rotation={[0, (k / 6) * Math.PI * 2, 1.15]} position={[Math.cos((k / 6) * Math.PI * 2) * 0.35, -0.12, -Math.sin((k / 6) * Math.PI * 2) * 0.35]} scale={[1.2, 1, 0.35]} castShadow>{std(color)}</mesh>
+              ))}
+              {[0, 1, 2].map((k) => (
+                <mesh key={'c' + k} position={[Math.cos(k * 2.1) * 0.12, -0.2, Math.sin(k * 2.1) * 0.12]}><sphereGeometry args={[0.1, 10, 8]} />{std('#6b4423')}</mesh>
+              ))}
+            </group>
+          </Sway>
         </group>
       );
-    case 'coral':
+    case 'coral': {
+      const pal = ['#fb7185', '#fb923c', '#a78bfa', '#f472b6', '#2dd4bf'];
+      const c = pal[i % pal.length] as string;
+      if (v === 0)
+        // branching coral: rounded capsules that fork twice
+        return (
+          <group>
+            <mesh geometry={PG.rock} position={[0, 0.1, 0]} scale={[0.7, 0.35, 0.7]}>{std('#d6c8a6')}</mesh>
+            {[-0.5, 0.1, 0.6].map((r, k) => (
+              <group key={k} rotation={[0, k * 2.1, r]} position={[0, 0.25, 0]}>
+                <mesh geometry={PG.cap} position={[0, 0.45, 0]} castShadow>{std(c)}</mesh>
+                {[0.6, -0.5].map((r2, j) => (
+                  <group key={j} position={[0, 0.75, 0]} rotation={[0, 0, r2]}>
+                    <mesh geometry={PG.capThin} position={[0, 0.3, 0]} scale={[1.5, 1, 1.5]} castShadow>{std(c)}</mesh>
+                    <mesh position={[0, 0.6, 0]}><sphereGeometry args={[0.11, 10, 8]} />{std(new THREE.Color(c).offsetHSL(0, 0, 0.12).getStyle())}</mesh>
+                  </group>
+                ))}
+              </group>
+            ))}
+          </group>
+        );
+      if (v === 1)
+        // fan coral on a rock
+        return (
+          <group>
+            <mesh geometry={PG.rock} position={[0, 0.2, 0]} scale={[0.8, 0.45, 0.8]} castShadow>{std('#8b9bb0')}</mesh>
+            <Sway amount={0.05} speed={0.9} phase={i}>
+              <group position={[0, 0.45, 0]} scale={1.4}>
+                <mesh geometry={PG.fan} rotation={[0, 0, 0]}>{std(c, { side: THREE.DoubleSide, roughness: 0.8 })}</mesh>
+                <mesh geometry={PG.ring} position={[0, 0, 0.01]}>{std(new THREE.Color(c).offsetHSL(0, 0, -0.12).getStyle())}</mesh>
+                <mesh geometry={PG.ring} scale={0.6} position={[0, 0, 0.01]}>{std(new THREE.Color(c).offsetHSL(0, 0, -0.12).getStyle())}</mesh>
+              </group>
+            </Sway>
+          </group>
+        );
+      if (v === 2)
+        // anemone: a soft dome with swaying tentacles
+        return (
+          <group>
+            <mesh position={[0, 0.2, 0]} scale={[1, 0.6, 1]} castShadow><sphereGeometry args={[0.45, 20, 14]} />{std('#fde68a')}</mesh>
+            {Array.from({ length: 10 }, (_, k) => (
+              <group key={k} position={[Math.cos(k * 0.63) * 0.28, 0.4, Math.sin(k * 0.63) * 0.28]}>
+                <Sway amount={0.35} speed={1.6} phase={k}>
+                  <mesh geometry={PG.capThin} position={[0, 0.25, 0]}>{std(c)}</mesh>
+                </Sway>
+              </group>
+            ))}
+          </group>
+        );
+      // kelp and a shell rock
       return (
         <group>
           {[0, 1, 2].map((k) => (
-            <mesh key={k} position={[Math.cos(k * 2) * 0.3, 0.5 + k * 0.2, Math.sin(k * 2) * 0.3]} rotation={[0.3 * k, k, 0.2]} castShadow>
-              <cylinderGeometry args={[0.08, 0.15, 1 + k * 0.4, 6]} />
-              <meshStandardMaterial color={['#f472b6', '#fb923c', '#a78bfa'][(k + i) % 3]} />
-            </mesh>
+            <group key={k} position={[k * 0.35 - 0.35, 0, (k % 2) * 0.2]}>
+              <Sway amount={0.12} speed={0.8} phase={k + i}>
+                {[0, 1, 2, 3, 4].map((j) => (
+                  <mesh key={j} geometry={PG.leaf} position={[Math.sin(j) * 0.05, 0.45 + j * 0.75, 0]} scale={[0.9, 0.85, 0.3]} castShadow>{std(j % 2 ? '#15803d' : '#16a34a')}</mesh>
+                ))}
+              </Sway>
+            </group>
           ))}
-          <mesh position={[0, 0.2, 0]}>
-            <sphereGeometry args={[0.35, 8, 6]} />
-            <meshStandardMaterial color="#fde68a" />
-          </mesh>
+          <mesh geometry={PG.rock} position={[0.5, 0.15, 0.4]} scale={0.45}>{std('#8b9bb0')}</mesh>
         </group>
       );
+    }
     case 'crystal':
       return (
         <group>
-          {[0, 1, 2].map((k) => (
-            <mesh key={k} position={[Math.cos(k * 2.1) * 0.35, 0.7, Math.sin(k * 2.1) * 0.35]} rotation={[0.25 * Math.cos(k), 0, 0.25 * Math.sin(k)]}>
-              <octahedronGeometry args={[0.45 + k * 0.1, 0]} />
-              <meshStandardMaterial color={(k + i) % 2 ? color : '#f0abfc'} emissive={(k + i) % 2 ? color : '#c026d3'} emissiveIntensity={0.5} flatShading roughness={0.1} />
-            </mesh>
+          {[[0, 0, 0, 1.3, 0], [0.35, 0, 0.1, 0.9, 0.3], [-0.3, 0, -0.1, 0.8, -0.35], [0.05, 0, 0.35, 0.6, 0.2]].map(([x, , z, h, t], k) => (
+            <group key={k} position={[x!, 0, z!]} rotation={[t! * 0.5, 0, t!]}>
+              <mesh geometry={PG.prism} position={[0, h! / 2, 0]} scale={[1, h!, 1]} castShadow>{std(k % 2 ? '#f0abfc' : color, { emissive: k % 2 ? '#c026d3' : color, emissiveIntensity: 0.35, roughness: 0.15, flatShading: true })}</mesh>
+              <mesh geometry={PG.prismTip} position={[0, h! + 0.17, 0]}>{std(k % 2 ? '#f0abfc' : color, { emissive: k % 2 ? '#c026d3' : color, emissiveIntensity: 0.35, roughness: 0.15, flatShading: true })}</mesh>
+            </group>
           ))}
         </group>
       );
     case 'building': {
-      const h = 2 + ((i * 37) % 5);
+      const h = 2 + ((i * 37) % 4);
+      const tone = ['#7c8aa5', '#64748b', '#9aa6bd'][i % 3] as string;
       return (
         <group>
-          <mesh position={[0, h / 2, 0]} castShadow>
-            <boxGeometry args={[1.4, h, 1.4]} />
-            <meshStandardMaterial color={['#64748b', '#475569', '#94a3b8'][i % 3]} />
-          </mesh>
+          <mesh geometry={PG.block} position={[0, h / 2, 0]} scale={[1, h, 1]} castShadow>{std(tone)}</mesh>
+          <mesh geometry={PG.block} position={[0, h + 0.08, 0]} scale={[1.08, 0.16, 1.08]}>{std('#334155')}</mesh>
           {Array.from({ length: Math.floor(h) }, (_, k) => (
-            <mesh key={k} position={[0, 0.6 + k, 0.71]}>
-              <planeGeometry args={[1, 0.35]} />
-              <meshStandardMaterial color="#fef3c7" emissive="#fde68a" emissiveIntensity={(k + i) % 3 ? 0.6 : 0} />
-            </mesh>
+            <group key={k}>
+              {[-0.3, 0.3].map((x) => (
+                <mesh key={x} position={[x, 0.55 + k, 0.66]}>
+                  <planeGeometry args={[0.36, 0.42]} />
+                  <meshStandardMaterial color="#fef3c7" emissive="#fde68a" emissiveIntensity={(k + i + (x > 0 ? 1 : 0)) % 3 ? 0.55 : 0} />
+                </mesh>
+              ))}
+            </group>
           ))}
         </group>
       );
     }
     case 'candy':
-      return (
+      return v % 2 ? (
         <group>
-          <mesh position={[0, 0.8, 0]}>
-            <cylinderGeometry args={[0.06, 0.06, 1.6, 6]} />
-            <meshStandardMaterial color="#ffffff" />
-          </mesh>
-          <mesh position={[0, 1.7, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.55, 0.55, 0.15, 20]} />
-            <meshStandardMaterial color={['#f472b6', '#a78bfa', '#facc15', '#34d399'][i % 4]} />
-          </mesh>
-          <mesh position={[0, 1.7, 0.08]}>
-            <torusGeometry args={[0.3, 0.06, 6, 20]} />
-            <meshStandardMaterial color="#ffffff" />
-          </mesh>
+          {[0, 1, 2].map((k) => (
+            <mesh key={k} position={[Math.cos(k * 2.1) * 0.35, 0.25, Math.sin(k * 2.1) * 0.35]} scale={[1, 0.9, 1]} castShadow>
+              <sphereGeometry args={[0.32, 18, 12, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
+              {std(['#f472b6', '#a3e635', '#fbbf24'][k] as string, { roughness: 0.25 })}
+            </mesh>
+          ))}
+        </group>
+      ) : (
+        <group>
+          <mesh position={[0, 0.8, 0]}><cylinderGeometry args={[0.06, 0.06, 1.6, 8]} />{std('#ffffff')}</mesh>
+          <mesh geometry={PG.disc} position={[0, 1.7, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>{std(['#f472b6', '#a78bfa', '#facc15', '#34d399'][i % 4] as string, { roughness: 0.25 })}</mesh>
+          <mesh position={[0, 1.7, 0.09]}><torusGeometry args={[0.32, 0.06, 8, 24]} />{std('#ffffff', { roughness: 0.25 })}</mesh>
         </group>
       );
     case 'tomb':
-      return (
+      return v % 2 ? (
         <group>
-          <mesh position={[0, 0.5, 0]} castShadow>
-            <boxGeometry args={[0.7, 1, 0.2]} />
-            <meshStandardMaterial color="#57534e" />
-          </mesh>
-          <mesh position={[0, 1, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.35, 0.35, 0.2, 12, 1, false, 0, Math.PI]} />
-            <meshStandardMaterial color="#57534e" />
-          </mesh>
-          {i % 3 === 0 && (
-            <mesh position={[0.8, 1.5, 0]}>
-              <cylinderGeometry args={[0.06, 0.12, 3, 5]} />
-              <meshStandardMaterial color="#27272a" />
-            </mesh>
-          )}
+          <mesh geometry={PG.stone} position={[0, 0.4, 0]} rotation={[0, 0, (i % 3) * 0.06 - 0.06]} castShadow>{std('#6b6761')}</mesh>
+          <mesh position={[0, 0.82, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.3, 0.3, 0.2, 16, 1, false, 0, Math.PI]} />{std('#6b6761')}</mesh>
+        </group>
+      ) : (
+        <group>
+          <mesh geometry={PG.capThin} position={[0, 0.7, 0]} scale={[2, 2.6, 2]} castShadow>{std('#2a2421')}</mesh>
+          {[0.7, -0.6, 0.4].map((r, k) => (
+            <mesh key={k} geometry={PG.capThin} position={[Math.sign(r) * 0.25, 1.2 + k * 0.25, 0]} rotation={[0, k, r]} scale={[1.2, 1.2, 1.2]}>{std('#2a2421')}</mesh>
+          ))}
         </group>
       );
     case 'cloud':
       return (
         <group position={[0, 1 + (i % 3), 0]}>
-          {[0, 1, 2, 3].map((k) => (
-            <mesh key={k} position={[k * 0.6 - 0.9, Math.sin(k) * 0.2, 0]}>
-              <sphereGeometry args={[0.6 + (k % 2) * 0.2, 10, 8]} />
-              <meshStandardMaterial color="#ffffff" />
-            </mesh>
+          {[[-0.7, 0, 0, 0.8], [0, 0.25, 0, 1.1], [0.75, 0, 0.1, 0.85], [0.2, -0.1, 0.4, 0.7]].map(([x, y, z, sc], k) => (
+            <mesh key={k} geometry={PG.puff} position={[x!, y!, z!]} scale={sc}>{std('#ffffff', { roughness: 0.9 })}</mesh>
           ))}
         </group>
       );
     case 'neon':
       return (
         <group>
-          <mesh position={[0, 1.5, 0]}>
-            <boxGeometry args={[0.3, 3, 0.3]} />
-            <meshStandardMaterial color="#0f172a" />
-          </mesh>
-          <mesh position={[0, 1.5, 0]}>
-            <boxGeometry args={[0.34, 3.02, 0.05]} />
-            <meshStandardMaterial color={i % 2 ? '#22d3ee' : '#f472b6'} emissive={i % 2 ? '#22d3ee' : '#f472b6'} emissiveIntensity={1.5} />
-          </mesh>
+          <mesh geometry={PG.block} position={[0, 1.5, 0]} scale={[0.3, 3, 0.3]}>{std('#0f172a')}</mesh>
+          {[0.6, 1.5, 2.4].map((y) => (
+            <mesh key={y} position={[0, y, 0]}><torusGeometry args={[0.32, 0.04, 8, 24]} /><meshStandardMaterial color={i % 2 ? '#22d3ee' : '#f472b6'} emissive={i % 2 ? '#22d3ee' : '#f472b6'} emissiveIntensity={2.2} /></mesh>
+          ))}
         </group>
       );
     case 'gear':
@@ -456,10 +581,10 @@ function Prop({ kind, color, i }: { kind: PropKind; color: string; i: number }) 
       );
     case 'rock':
       return (
-        <mesh position={[0, 0.3, 0]} castShadow>
-          <dodecahedronGeometry args={[0.6 + (i % 3) * 0.2, 0]} />
-          <meshStandardMaterial color={color} flatShading />
-        </mesh>
+        <group>
+          <mesh geometry={PG.rock} position={[0, 0.35, 0]} scale={[1, 0.75, 1]} castShadow>{std(color, { flatShading: true })}</mesh>
+          <mesh geometry={PG.rock} position={[0.6, 0.18, 0.2]} scale={0.45} castShadow>{std(color, { flatShading: true })}</mesh>
+        </group>
       );
   }
 }
