@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from '../game/levels.ts';
 import { challengeDay, findLevel, isChallenge } from '../game/challenge.ts';
+import type { EventOutcome } from '../shared/events.ts';
 import { NEST_ERRORS, nestAction, type NestAction } from '../shared/nest.ts';
 import { rerollQuest, rollDay, setTimeZone, type HabitOutcome } from '../shared/habits.ts';
 import {
@@ -182,7 +183,7 @@ export function adoptServerProgress(r: ApiProgressResponse): void {
   setProgress(p);
 }
 
-export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; feat: boolean; rejected?: string }
+export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; feat: boolean; event: EventOutcome | null; rejected?: string }
 
 export async function finishLevel(r: RunResult): Promise<FinishOutcome> {
   const boss = !!findLevel(r.levelId)?.boss_level;

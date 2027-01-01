@@ -7,6 +7,7 @@ import {
   BUNDLES, FREE_ITEMS, ITEM_BY_ID, bundlePrice, dailyReward, levelReward, priceToday, type ItemKind,
 } from './catalog.ts';
 import { CUTSCENE_IDS } from '../story/data.ts';
+import { eventProgress, type EventOutcome } from './events.ts';
 import { featDone } from '../game/feats.ts';
 import { challengeResult, localDay, newHabit, nextStreak, questProgress, sanitizeHabit, type Habit, type HabitOutcome } from './habits.ts';
 
@@ -143,7 +144,7 @@ export function checkAchievements(p: Progress): Achievement[] {
 
 // ------------------------------------------------------------------ level results
 
-export interface ResultOutcome { coins: number; newBest: boolean; prevStars: number; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; /** the level's hidden challenge, done for the first time */ feat: boolean }
+export interface ResultOutcome { coins: number; newBest: boolean; prevStars: number; achievements: Achievement[]; unlocked: string[]; habits: HabitOutcome; /** the level's hidden challenge, done for the first time */ feat: boolean; /** this week's event, when the level was cleared */ event: EventOutcome | null }
 
 export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: number): ResultOutcome {
   const key = String(r.levelId);
@@ -176,13 +177,15 @@ export function applyResult(p: Progress, r: RunResult, bossLevel: boolean, now: 
       unlocked.push(item);
     }
   }
+  const event = r.won ? eventProgress(p, Math.ceil(r.levelId / 10), coins, now) : null;
+  if (event) for (const e of event.rewards) if (e.item) unlocked.push(e.item);
   const habits = questProgress(p, r, { fresh: prevStars === 0, challenge: false }, now);
   const achievements = checkAchievements(p);
   for (const a of achievements) {
     const u = UNLOCK_BY_ACHIEVEMENT.get(a.id);
     if (u) unlocked.push(u);
   }
-  return { coins, newBest, prevStars, achievements, unlocked, habits, feat };
+  return { coins, newBest, prevStars, achievements, unlocked, habits, feat, event };
 }
 
 function countRun(p: Progress, r: RunResult): void {
@@ -204,10 +207,11 @@ export function applyChallenge(p: Progress, r: RunResult, day: string, now: numb
     p.stats.bestScore = Math.max(p.stats.bestScore, r.score);
   }
   const c = challengeResult(p, day, r);
+  const event = r.won ? eventProgress(p, 0, 0, now) : null;
   const habits = questProgress(p, r, { fresh: false, challenge: true }, now);
   const achievements = checkAchievements(p);
-  const unlocked = achievements.flatMap((a) => UNLOCK_BY_ACHIEVEMENT.get(a.id) ?? []);
-  return { coins: c.coins, newBest: c.newBest, prevStars, achievements, unlocked, habits, feat: false };
+  const unlocked = [...(event?.rewards.flatMap((e) => e.item ?? []) ?? []), ...achievements.flatMap((a) => UNLOCK_BY_ACHIEVEMENT.get(a.id) ?? [])];
+  return { coins: c.coins, newBest: c.newBest, prevStars, achievements, unlocked, habits, feat: false, event };
 }
 
 // ------------------------------------------------------------------ market

@@ -21,7 +21,7 @@ export type ShapeId =
   | 'dragon' | 'phoenix' | 'mech' | 'crystal' | 'skeleton' | 'kraken' | 'eel' | 'galaxy' | 'ninja' | 'train'
   | 'plush' | 'gummy' | 'bee' | 'tiger' | 'ghost' | 'cactus' | 'golem' | 'unicorn';
 
-export type Unlock = { type: 'achievement'; id: string } | { type: 'level'; level: number };
+export type Unlock = { type: 'achievement'; id: string } | { type: 'level'; level: number } | { type: 'event'; id: string };
 
 interface Base {
   id: string;
@@ -147,6 +147,13 @@ const SKIN_ROWS: SkinRow[] = [
   ['comboist', 'Combo Master', 'epic', 'rainbow', '#f472b6', '#22d3ee', '#fde047', '#111827', 'Hit a x5 combo'],
   ['gourmet', 'Gourmet', 'rare', 'stripes', '#fde68a', '#b91c1c', '#ffffff', '#000000', 'Ate 500 castles'],
   ['daily', 'Loyal Serpent', 'rare', 'bands', '#86efac', '#1d4ed8', '#fde047', '#ffffff', 'A 7-day streak'],
+  // weekly events: earned by playing, never sold (shared/events.ts)
+  ['ev_frost', 'Snowdrift', 'epic', 'ice', '#ffffff', '#8fd3f5', '#e0f7ff', '#0b5c8a', 'Fresh from the crystal caves'],
+  ['ev_bloom', 'Wildflower', 'epic', 'spots', '#5fbf3f', '#2f7d32', '#ff8fb8', '#1a2e05', 'Blossoms on every block'],
+  ['ev_sugar', 'Sugar Cube', 'epic', 'candy', '#ffb3d1', '#fff0f6', '#7fe0d0', '#5b1a3a', 'Rolled in sprinkles'],
+  ['ev_tide', 'Tidepool', 'epic', 'gradient', '#35d6c5', '#1465a8', '#ffb37a', '#062a45', 'Carries the sea along'],
+  ['ev_lantern', 'Lantern', 'epic', 'glow', '#ffb347', '#3a2344', '#ffe08a', '#2a1030', 'A warm light in the dark'],
+  ['ev_brass', 'Bandmaster', 'epic', 'metal', '#e0a63a', '#6b3f1d', '#c0392b', '#1c120a', 'Polished for the parade'],
 ];
 
 type ShapedRow = [id: string, name: string, shape: ShapeId, pattern: Pattern, head: string, body: string, accent: string, eye: string, price: number, desc: string];
@@ -185,6 +192,12 @@ const EARNED: Record<string, Unlock> = {
   comboist: { type: 'achievement', id: 'combo5' },
   gourmet: { type: 'achievement', id: 'castles500' },
   daily: { type: 'achievement', id: 'streak7' },
+  ev_frost: { type: 'event', id: 'frost' },
+  ev_bloom: { type: 'event', id: 'bloom' },
+  ev_sugar: { type: 'event', id: 'sugar' },
+  ev_tide: { type: 'event', id: 'tide' },
+  ev_lantern: { type: 'event', id: 'lantern' },
+  ev_brass: { type: 'event', id: 'brass' },
 };
 
 function priceFor(rarity: Rarity, i: number): number {
