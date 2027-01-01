@@ -56,10 +56,11 @@ const D = {
     }),
 };
 const hornMat = () => shared('d-horn-mat', () => clay({ vertexColors: true, roughness: 0.5, sheen: 0.3 }));
+const goldHornMat = () => shared('d-horn-gold', () => clay({ color: '#f0c25a', roughness: 0.3, metalness: 0.7, sheen: 0 }));
 const mouthMat = () => matte('#4a0f12', 0.8);
 const nostrilMat = () => matte('#3a0c0c', 0.9);
 
-export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1, breath = true }: HeadProps & { horns?: number; fierce?: number; breath?: boolean }) {
+export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1, breath = true, goldHorns = false, smoke = false }: HeadProps & { horns?: number; fierce?: number; breath?: boolean; goldHorns?: boolean; smoke?: boolean }) {
   const R = useReaction(frame, calm);
   const jaw = useRef<THREE.Group>(null);
   const brows = useRef<THREE.Group[]>([]);
@@ -111,12 +112,13 @@ export function DragonHead({ frame, look, mat, calm, low, horns = 1, fierce = 1,
           <group ref={(g) => { if (g) brows.current[i] = g; }} position={[0.24, 0.48, -0.31]} rotation={[0, 0, 0.32]}>
             <mesh geometry={D.brow()} material={mat} rotation={[0.2, 0.2, 0]} castShadow />
           </group>
-          {horns > 0 && <mesh geometry={D.horn()} material={hornMat()} position={[0.3, 0.6, 0.12]} rotation={[0, 0.1, -0.06]} scale={horns} castShadow />}
+          {horns > 0 && <mesh geometry={D.horn()} material={goldHorns ? goldHornMat() : hornMat()} position={[0.3, 0.6, 0.12]} rotation={[0, 0.1, -0.06]} scale={horns} castShadow />}
         </group>
       ))}
       {/* the chin and throat take the underside colour */}
       <mesh geometry={D.cheek()} material={chin} position={[0, -0.28, 0.12]} scale={[1.6, 0.45, 1.6]} />
       {breath && <Burst frame={frame} at={[0, 0.0, -1.15]} dir={[0, 0.12, -1]} />}
+      {smoke && [1, -1].map((s) => <Burst key={s} frame={frame} at={[0.13 * s, 0.34, -1.1]} dir={[0.25 * s, 1, -0.2]} colors={['#ffc56a', '#f3ece6', '#e6e0da', '#f4f1ee']} count={12} span={0} idle={4} size={0.2} speed={1.1} spread={0.25} />)}
     </group>
   );
 }

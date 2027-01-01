@@ -62,7 +62,7 @@ export function clay(o: ClayOptions = {}): THREE.MeshStandardMaterial {
 
 /** Adds the underside band to a standard material (see `clay`). */
 export function withBand(m: THREE.MeshStandardMaterial, mul: THREE.Color, at: number, soft: number): void {
-  const uniforms = { uBandMul: { value: mul }, uBandAt: { value: at }, uBandSoft: { value: soft } };
+  const uniforms = { uBandMul: { value: mul }, uBandAt: { value: at }, uBandSoft: { value: soft }, uBandGlow: { value: new THREE.Color(0, 0, 0) } };
   m.userData.band = uniforms;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -70,7 +70,8 @@ export function withBand(m: THREE.MeshStandardMaterial, mul: THREE.Color, at: nu
       .replace('#include <common>', '#include <common>\nvarying float vBandY;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBandY = position.y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vBandY;\nuniform vec3 uBandMul;\nuniform float uBandAt;\nuniform float uBandSoft;')
+      .replace('#include <common>', '#include <common>\nvarying float vBandY;\nuniform vec3 uBandMul;\nuniform float uBandAt;\nuniform float uBandSoft;\nuniform vec3 uBandGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uBandGlow * bandK;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>

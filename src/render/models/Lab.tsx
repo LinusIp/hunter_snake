@@ -49,8 +49,8 @@ function Cam() {
       c.position.set(0, 0.9, 2.4);
       c.lookAt(0, -0.1, 0);
     } else if (m === 'evo') {
-      c.position.set(0, 6.5, 15);
-      c.lookAt(0, -0.3, -2.4);
+      c.position.set(0, 9, 19);
+      c.lookAt(0, -0.3, 0.5);
     } else if (view === 'side') {
       const cx = (n - 2) / 2;
       c.position.set(cx, 1.4, Math.max(7, n * 1.75));

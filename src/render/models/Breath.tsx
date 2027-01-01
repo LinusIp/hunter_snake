@@ -20,9 +20,11 @@ export interface BurstProps {
   size?: number;
   speed?: number;
   spread?: number;
+  /** particles a second all the time (a smouldering snout) */
+  idle?: number;
 }
 
-export function Burst({ frame, at, dir = [0, 0.15, -1], colors = ['#fff6b8', '#ffc233', '#ff7a1a', '#d8361a', '#6b2a1a'], count = 64, span = 0.6, size = 0.34, speed = 2.8, spread = 0.38 }: BurstProps) {
+export function Burst({ frame, at, dir = [0, 0.15, -1], colors = ['#fff6b8', '#ffc233', '#ff7a1a', '#d8361a', '#6b2a1a'], count = 64, span = 0.6, size = 0.34, speed = 2.8, spread = 0.38, idle = 0 }: BurstProps) {
   const data = useMemo(() => {
     const pos = new Float32Array(count * 3).fill(-99);
     const col = new Float32Array(count * 3);
@@ -53,7 +55,7 @@ export function Burst({ frame, at, dir = [0, 0.15, -1], colors = ['#fff6b8', '#f
     if (off) return;
     mat.uniforms.uScale!.value = state.size.height * 0.9;
     const D = data;
-    if (f.eatAge < span) D.acc += dt * (count / span);
+    D.acc += dt * (f.eatAge < span ? count / span : idle);
     while (D.acc >= 1) {
       D.acc -= 1;
       const i = D.next;

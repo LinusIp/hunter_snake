@@ -15,12 +15,14 @@ import { gulp, makeSkinMaterials, SnakeTrail, type SnakeFrame } from './Snake.ts
 import { ClayHead, type HeadVariant } from './ClayHead.tsx';
 import { patternTexture } from './textures.ts';
 import { HatModel } from './Hats.tsx';
-import { bandMul, clay, geo, glow as glowMat, matte as matteMat, merge, pillow, wedge, withBand } from './models/clay.ts';
+import { bandMul, clay, geo, gloss, glow as glowMat, matte as matteMat, merge, pillow, wedge, withBand } from './models/clay.ts';
 import { lookFor, type Look } from './models/looks.ts';
 import { CuteHead, DragonHead, MechHead, PhoenixHead } from './models/Heads.tsx';
 import { BatWings, FeatherWings } from './models/Wings.tsx';
 import { blockScrews, chamferBox } from './models/mech.ts';
 import { featherGeo } from './models/feathers.ts';
+import { MAX_STAGE, stageParts } from './models/stages.ts';
+import { Crown, EGG_TOOTH, Frill, LEGS_GEO, Mane } from './models/EvoParts.tsx';
 import { emberFlake } from './models/sprites.ts';
 
 type Seg = 'tube' | 'box' | 'sphere' | 'octa' | 'rock' | 'wagon' | 'vertebra' | 'capsule';
@@ -259,7 +261,7 @@ export interface ShapedProps {
   hat?: HatItem | null;
   trail?: TrailItem | null;
   alwaysTrail?: boolean;
-  /** Evolution stage 0..3 (hatchling, horned snake, winged drake, dragon). Leave out for the skin as sold. */
+  /** Evolution stage 0..6 (see models/stages.ts: hatchling snake .. oasis guardian). Leave out for the skin as sold. */
   stage?: number;
   /** Override the skin's look (the evolution palette). */
   look?: Look;
@@ -270,9 +272,9 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
   const def = skin.shape ? SHAPES[skin.shape] : skin.id === 'classic' ? PLAIN_SHAPE : CLASSIC_SHAPE;
   const look = useMemo(() => lookProp ?? lookFor(skin), [lookProp, skin]);
   const concept = isConcept(skin) || !!lookProp;
-  const evo = stage !== undefined ? Math.max(0, Math.min(3, stage)) : null;
-  const st = evo ?? 3;
-  const face = evo !== null && evo < 1.5 ? 'cute' : look.face;
+  const evo = stage !== undefined ? Math.max(0, Math.min(MAX_STAGE, stage)) : null;
+  const EP = useMemo(() => (evo === null ? null : stageParts(evo)), [evo]);
+  const face = EP ? EP.face : look.face;
   const low = frame().low ?? false;
   const calm = !!alwaysTrail;
   const [bw, bh, bl] = look.block;
@@ -341,7 +343,10 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color(), top: new THREE.Color(look.top), alt: new THREE.Color(look.alt), red: new THREE.Color('#ff3b2f') }), [look]);
   const tail = useRef(new THREE.Vector3());
   const mech = look.face === 'mech' && concept;
-  const plates = def.attach === 'armour' && st >= 0.9;
+  const plates = def.attach === 'armour' && (!EP || EP.plates > 0);
+  const crest = !!EP?.crest;
+  const legs = useRef<THREE.InstancedMesh>(null);
+  const legAt = (i: number, n: number) => !!EP?.legs && n > 4 && (i === 1 || i === 3);
 
   useFrame((state, delta) => {
     const f = frame();
@@ -350,6 +355,8 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
     const t = state.clock.elapsedTime;
     P.t = t;
     mats.animate(t);
+    const bandU = (mats.body.userData.band as { uBandGlow?: { value: THREE.Color } } | undefined)?.uBandGlow;
+    if (bandU) bandU.value.setRGB(1, 0.42, 0.08).multiplyScalar(EP?.bellyGlow ? 0.55 + (f.still ? 0 : Math.sin(t * 3) * 0.15) : 0);
     const still = !!f.still;
     const anim = !still && !f.low;
     const n = Math.min(f.segments.length, MAX);
@@ -422,6 +429,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       tmp.s.z = tmp.s.z + (1 - Math.min(1, tmp.s.z)) * 0.55;
       tmp.m.compose(tmp.p, tmp.q, tmp.s);
       mesh.setMatrixAt(i - 1, tmp.m);
+      if (legs.current && legAt(i, n)) legs.current.setMatrixAt(i === 1 ? 0 : 1, tmp.m);
       const c = concept
         ? tmp.c.copy(i % 2 ? tmp.alt : tmp.top)
         : skin.shape === 'train' || skin.shape === 'crystal' || skin.shape === 'golem' || skin.shape === 'skeleton'
@@ -453,11 +461,15 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         blobs.current.setMatrixAt(i - 1, BLOB_M);
       }
       if (am && def.attach && (i < n - 1 || def.attach === 'armour')) {
-        if (def.attach === 'armour') {
+        if (def.attach === 'armour' && crest) {
+          // the horned snake's scaly crest: a small spine on every other block
+          if (i % 2 === 0 || i === n - 1) continue;
+          tmp.m.multiply(SHRINK.makeScale(0.7, 0.7 * (1 - (i / Math.max(2, n)) * 0.35), 0.7));
+        } else if (def.attach === 'armour') {
           if (!plates) continue;
           // one flat gold plate on each block, shrinking towards the tail
           const u = i / Math.max(2, n - 1);
-          const ps = Math.min(1, 0.5 + (st - 0.9) * 0.3) * (1 - u * 0.2);
+          const ps = (EP ? EP.plates : 1) * (1 - u * 0.2);
           tmp.m.multiply(OFFSET.compose(tmp.p.set(0, bh / 2 - 0.01, -0.02), tmp.q.identity(), tmp.s.set(ps, 1, ps)));
         }
         if (def.attach === 'spines') tmp.m.multiply(SHRINK.makeScale(1, 1 - (i / Math.max(2, n)) * 0.35, 1 - (i / Math.max(2, n)) * 0.2));
@@ -475,10 +487,17 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         const yaw = P.yaw[j] as number;
         tt.position.set((P.x[j] as number) + Math.sin(yaw) * (bl / 2) * s, P.y[j] as number, (P.z[j] as number) + Math.cos(yaw) * (bl / 2) * s);
         tt.rotation.set(0, yaw + (anim ? Math.sin(t * (calm ? 3 : 8)) * 0.25 : 0), 0);
-        tt.scale.setScalar(s * (evo !== null ? Math.min(1, 0.4 + st * 0.3) : 1));
+        tt.scale.setScalar(s * (EP && look.tail === 'spike' ? EP.tail : 1));
         tail.current.set(tt.position.x, tt.position.y + 0.1, tt.position.z);
       }
     } else if (n > 1) tail.current.set(P.x[n - 1] as number, 0.1, P.z[n - 1] as number);
+    if (legs.current) {
+      legs.current.count = n > 4 ? 2 : 0;
+      legs.current.instanceMatrix.needsUpdate = true;
+      for (let k = 0; k < 2; k++) legs.current.setColorAt(k, tmp.c.copy(tmp.top));
+      if (legs.current.instanceColor) legs.current.instanceColor.needsUpdate = true;
+      legs.current.visible = visible;
+    }
     const count = Math.max(0, n - 1);
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
@@ -523,7 +542,7 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
 
   const getFrame = () => pose.current.f;
   const clayHead = CLAY_HEADS[(skin.shape ?? 'classic') as ShapeId | 'classic'];
-  const wingSize = evo === null ? 1 : Math.max(0, Math.min(1, (st - 1.5) / 1.5)) * 0.45 + (st >= 2 ? 0.55 : 0);
+  const wingSize = EP ? EP.wings : 1;
   const headTopY = face === 'dragon' ? 0.62 : face === 'phoenix' ? 0.72 : face === 'mech' ? 0.58 : face === 'cute' ? 0.5 : 0.36 + headTop(skin.shape as ShapeId);
   const segGeo = blockGeo(look, def.seg);
   return (
@@ -533,7 +552,8 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
       {mech && <instancedMesh ref={rings} args={[RING_GEO(), glowMat(look.iris, 2.2), MAX]} frustumCulled={false} />}
       {mech && <instancedMesh ref={screws} args={[geo(`mech-screws-${bw}`, () => blockScrews(bw, bh, bl)), matteMat('#24272a', 0.35, 0.8), MAX]} frustumCulled={false} />}
       <instancedMesh ref={blobs} args={[BLOB_GEO, getBlobMat(), MAX]} frustumCulled={false} renderOrder={1} />
-      {def.attach && !mech && <instancedMesh ref={att} args={[def.attach === 'armour' ? PLATE_GEO() : getAttach(def.attach), accentMat, MAX]} castShadow frustumCulled={false} />}
+      {def.attach && !mech && <instancedMesh key={crest ? 'crest' : 'att'} ref={att} args={[crest ? getAttach('spines') : def.attach === 'armour' ? PLATE_GEO() : getAttach(def.attach), accentMat, MAX]} castShadow frustumCulled={false} />}
+      {!!EP?.legs && <instancedMesh ref={legs} args={[LEGS_GEO(), mats.body, 4]} castShadow frustumCulled={false} />}
       {look.tail !== 'none' && (
         <group ref={tailTip}>
           {look.tail === 'spike' && tailMat && <mesh geometry={SPIKE_GEO()} material={tailMat} castShadow />}
@@ -548,8 +568,12 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         </group>
       )}
       <group ref={head}>
-        {face === 'dragon' && <DragonHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} horns={evo === null ? 1 : st >= 2.5 ? 1 : 0.6} fierce={evo === null ? 1 : Math.min(1, st - 1)} />}
-        {face === 'cute' && <CuteHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} nubs={evo !== null && st >= 0.6 ? Math.min(1, st) : 0} brows={evo !== null && st >= 0.9} />}
+        {face === 'dragon' && <DragonHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} horns={EP ? EP.horns : 1} fierce={EP ? EP.fierce : 1} goldHorns={EP?.goldHorns} smoke={EP?.smoke} />}
+        {face === 'cute' && <CuteHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} nubs={EP ? EP.nubs : 0} brows={!!EP?.brows} />}
+        {EP?.eggTooth && <mesh geometry={EGG_TOOTH()} material={gloss('#fffaf0')} position={[0, 0.2, -0.5]} />}
+        {!!EP?.frill && <Frill color={look.band} rib={look.plate ?? '#c39a45'} frame={getFrame} />}
+        {EP?.crown && <Crown />}
+        {!!EP?.mane && <Mane frame={getFrame} />}
         {face === 'phoenix' && <PhoenixHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
         {face === 'mech' && <MechHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
         {face === 'keep' && (clayHead ? <ClayHead skin={skin} material={mats.head} frame={getFrame} variant={clayHead} blocky /> : <ShapedHead skin={skin} mats={mats} accent={accentMat} pose={pose} />)}
