@@ -5,7 +5,7 @@ import type { SkinItem } from '../shared/catalog.ts';
 import type { LevelDef } from '../game/types.ts';
 import { Counter, Logo, SkinSwatch } from './common.tsx';
 import { GameIcon, type IconName } from './icons.tsx';
-import { EggCounter } from '../story/ui/Hud.tsx';
+import { EGG_TOTAL } from '../story/logic.ts';
 import { Play, Settings, UserRound } from 'lucide-react';
 
 /** The title card: the logo over the living world, and one thing to do. */
@@ -54,8 +54,8 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
           <Settings size={20} strokeWidth={2.5} className="hidden shrink-0 text-ink-3 sm:block" />
         </button>
         <div className="flex items-center gap-2 pl-2 sm:gap-3 sm:pl-3">
-          <span className="chip flex h-10 items-center rounded-full px-3"><EggCounter n={eggs} onClick={() => onGo('nest')} className="on-scene" /></span>
-          <Counter icon="star" value={totalStars(progress)} label={`${totalStars(progress)} stars`} />
+          <Counter icon="egg" value={<>{eggs}<span className="text-ink-3">/{EGG_TOTAL}</span></>} label={`${eggs} of ${EGG_TOTAL} dragon eggs rescued. Open the Nest`} onClick={() => onGo('nest')} />
+          <span className="hidden sm:block"><Counter icon="star" value={totalStars(progress)} label={`${totalStars(progress)} stars`} /></span>
           <Counter icon="coin" value={progress.coins.toLocaleString()} label={`${progress.coins} coins`} />
         </div>
       </div>

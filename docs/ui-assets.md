@@ -14,12 +14,12 @@ When an image arrives it replaces the drawn version, and the drawn version stays
 > Soft clay toy render, chunky rounded shapes, matte clay with a soft glossy highlight on top, warm sunny light from the upper left, gentle ambient occlusion, saturated but friendly colours, cute and premium mobile game icon, three-quarter front view, single object centred, plain white background, no text, no ground shadow.
 
 This is the look of `docs/concepts/02-overall-style.webp`: cube snake, grass and sand tiles, warm sun.
-The shop (`08-shop-screen.webp`) adds a glowing pedestal and coloured rarity light; the shop prompts say so.
+The shop follows `09-shop-screen-v2.webp` (it replaced 08): a fire-lit stone room, a gold title chip, a stone pedestal with a gold ring, rarity-tinted cards. Rarity colours: common gray, rare blue, epic purple, legendary gold, mythic pink, exotic teal.
 
 ## Priority 1: icons (shown everywhere)
 | File | Size in game | Prompt (after the style line) |
 |---|---|---|
-| `icon-coin` | 24 to 64 px | A thick gold coin with a rounded rim and a small raised snake-head emblem in the centre, honey yellow `#ffc43d` with darker amber edges, slightly tilted. |
+| `icon-coin` | 24 to 64 px | A thick gold coin with a rounded rim and a small raised crown emblem in the centre, honey yellow `#ffc43d` with darker amber edges, facing front. |
 | `icon-star` | 18 to 120 px | A plump five-pointed star with rounded tips, glossy honey yellow `#ffc43d`, thick amber outline edge, tiny white shine on one arm. |
 | `icon-star-empty` | 18 to 120 px | The same plump five-pointed star with rounded tips, but empty and dull: light brown clay `#b98a52`, matte, no shine, slightly sunken centre. |
 | `icon-heart` | 20 to 40 px | A plump rounded heart, glossy tomato red `#e44d33`, darker red edge, small white shine at the top left. |
@@ -54,17 +54,19 @@ Make these **flat front view**, not three-quarter. I slice them so they stretch 
 | `btn-gold` | The same wide rounded rectangle clay button in honey yellow `#ffc43d` with an amber `#c07a0c` lower lip, white shine strip along the top, front view, empty, no text. |
 | `btn-cream` | The same wide rounded rectangle clay button in cream `#fffdf7` with a tan `#c9a873` lower lip, front view, empty, no text. |
 | `panel-wood` | A large rounded rectangle board: cream paper `#fff6e1` centre inside a thick carved wooden frame `#96602f` with a deeper brown lower edge, front view, empty centre, no text. |
-| `card-common` | A rounded vertical trading card frame, soft sand clay `#d6bd8c`, thick bevelled edge, empty centre, front view. |
-| `card-rare` | The same rounded vertical card frame in sky blue `#4aa8e8` with a soft blue glow around the edge. |
-| `card-epic` | The same card frame in pink `#e0609f` with a soft pink glow. |
-| `card-legendary` | The same card frame in gold `#f7ad2b` with a warm gold glow and tiny sparkles at the corners. |
-| `card-mythic` | The same card frame in red `#e44d33` with a soft red glow and tiny ember sparks. |
-| `card-exotic` | The same card frame in teal `#18a98f` with a soft teal glow and tiny swirling wisps. |
+| `card-common` | A rounded vertical game card, glossy frame in cool gray `#a3acb8`, the inside a dark gray tinted panel, empty, front view, no text. |
+| `card-rare` | The same rounded vertical card in blue `#3d9bf5`: blue frame, dark blue tinted inside, soft blue glow around the edge. |
+| `card-epic` | The same card in purple `#a466f5`: purple frame, dark purple inside, soft purple glow. |
+| `card-legendary` | The same card in gold `#ffc43d`: gold frame, dark amber inside, warm gold glow and tiny sparkles at the corners. |
+| `card-mythic` | The same card in pink `#f45fa8`: pink frame, dark magenta inside, soft pink glow. |
+| `card-exotic` | The same card in teal `#1fc4a6`: teal frame, dark teal inside, soft teal glow. |
+| `title-chip` | A wide empty rounded dark-brown plaque, glossy, thick bevel, front view, for a gold title to sit on, no text. |
 
 ## Priority 3: shop stage, worlds and rewards
 | File | Prompt |
 |---|---|
-| `shop-pedestal` | A round stone and wood display pedestal, two stacked rounded tiers, glowing soft gold ring light around the top edge, three-quarter view from slightly above, empty top. |
+| `shop-pedestal` | A round grey-brown stone pedestal, two stacked rounded tiers, a glowing gold ring of light set into the top, a hexagonal stone badge with a gold crown on the front, seen slightly from above, empty top. |
+| `shop-room` | Landscape 16:9, 1920 × 1080, no objects in front: a warm medieval stone hall at night lit by wall torches on both sides, a red banner with a gold crown hanging in the centre, soft bokeh, out of focus, cosy clay style. (No background cut: used as the shop's backdrop.) |
 | `world-1` … `world-11` | A round clay medallion badge with a raised picture, one per world: 1 a little castle on green grass, 2 jungle ruins with vines, 3 a seashell and coral on blue water, 4 a pink and cyan crystal cluster, 5 small city towers, 6 a lollipop and candy, 7 a cute ghost and a lantern, 8 a floating island with clouds, 9 a neon lightning grid, 10 a brass clockwork gear, 11 a moon with a small flag. Each with a thick rim in the world's colour. |
 | `badge-3stars` | A round gold rosette badge with three small stars. |
 | `trophy-bronze` / `trophy-silver` / `trophy-gold` | The chunky trophy cup, in bronze `#e39a5c`, silver `#c9d2d6` and gold `#ffc43d`. |

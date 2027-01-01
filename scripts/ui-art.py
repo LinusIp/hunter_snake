@@ -33,6 +33,8 @@ RULES = [
     (r'^logo$', 1200, True, False),
     (r'^splash-portrait$', 1080, False, False),
     (r'^splash$', 1920, False, False),
+    (r'^shop-room$', 1920, False, False),
+    (r'^title-chip$', 768, True, False),
 ]
 
 

@@ -18,13 +18,15 @@ function Env() {
 }
 
 /** Keeps the whole stand in view, whatever the shape of the frame. */
-function FitCamera() {
+function FitCamera({ low }: { low?: boolean }) {
   const { camera, size } = useThree();
   useEffect(() => {
     const k = Math.max(1, 0.96 / (size.width / size.height));
-    camera.position.set(0, 6.3 * k, 8.4 * k);
-    camera.lookAt(0, -0.25, 0);
-  }, [camera, size]);
+    // the shop's stage is seen from lower down, like a figure on a plinth
+    if (low) camera.position.set(0, 4.4 * k, 9.2 * k);
+    else camera.position.set(0, 6.3 * k, 8.4 * k);
+    camera.lookAt(0, low ? -0.6 : -0.25, 0);
+  }, [camera, size, low]);
   return null;
 }
 
@@ -62,15 +64,15 @@ function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow?: string 
           {/* the shop's stage: a two-tier stone pedestal with a ring of light in the item's rarity colour */}
           <mesh position={[0, -0.6, 0]} receiveShadow>
             <cylinderGeometry args={[3.45, 3.55, 0.2, 64]} />
-            <meshStandardMaterial color="#3a3f5c" roughness={0.85} />
+            <meshStandardMaterial color="#6b5a52" roughness={0.9} />
           </mesh>
           <mesh position={[0, -0.5, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[3.5, 0.07, 12, 96]} />
-            <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={1.15} />
+            <torusGeometry args={[3.2, 0.09, 12, 96]} />
+            <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={1.6} />
           </mesh>
           <mesh position={[0, -0.92, 0]} receiveShadow castShadow>
             <cylinderGeometry args={[3.9, 4.1, 0.46, 64]} />
-            <meshStandardMaterial color="#262a40" roughness={0.9} />
+            <meshStandardMaterial color="#4a3c36" roughness={0.95} />
           </mesh>
           <pointLight position={[0, 0.4, 0]} color={glow} intensity={6} distance={7} />
         </>
@@ -97,7 +99,7 @@ export function Preview({ look, paint, className = '', spin = true, glow }: { lo
     <div className={className}>
       <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true, alpha: !paint, toneMapping: THREE.NeutralToneMapping }}>
         {paint && <color attach="background" args={[paint]} />}
-        <FitCamera />
+        <FitCamera low={!!glow} />
         <Env />
         <ambientLight intensity={glow ? 0.45 : 0.6} />
         <directionalLight position={[4, 8, 5]} intensity={glow ? 1.9 : 1.6} castShadow shadow-mapSize={[1024, 1024]} />
