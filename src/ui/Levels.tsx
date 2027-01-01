@@ -4,6 +4,7 @@ import { objectiveText } from '../game/engine.ts';
 import { THEMES } from '../game/themes.ts';
 import { FEAT_COINS, isUnlocked, totalStars, worldBadge } from '../shared/progress.ts';
 import { featOf } from '../game/feats.ts';
+import { eventAt } from '../shared/events.ts';
 import { useApp } from '../state/store.ts';
 import { play } from '../audio/sfx.ts';
 import type { LevelDef } from '../game/types.ts';
@@ -225,9 +226,10 @@ export function PreLevel({ level, onPlay }: { level: LevelDef; onPlay: (id: numb
   );
 }
 
-export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (id: number) => void }) {
+export function LevelSelect({ onBack, onPlay, initialWorld }: { onBack: () => void; onPlay: (id: number) => void; initialWorld?: number | null }) {
   const { progress } = useApp();
-  const [world, setWorld] = useState(() => currentWorld(progress.levels));
+  const [world, setWorld] = useState(() => initialWorld ?? currentWorld(progress.levels));
+  const spotlight = eventAt(Date.now()).world;
   const levels = useMemo(() => levelsOfWorld(world), [world]);
   // the next level to clear is picked from the start
   const suggested = levels.find((l) => isUnlocked(progress, l.id) && !(progress.levels[String(l.id)]?.stars)) ?? (isUnlocked(progress, levels[0]!.id) ? levels[0]! : null);
@@ -268,13 +270,14 @@ export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (i
                 setWorld(x.id);
               }}
               className={`lift relative grid min-h-14 min-w-14 shrink-0 place-items-center rounded-2xl pb-1 ${on ? 'bg-card shadow-[0_0_0_3px_#3b2415,0_4px_0_3px_#3b2415]' : ''}`}
-              aria-label={`World ${x.id}: ${x.name}${open ? '' : ', locked'}${badge ? `, ${badge} badge` : ''}`}
+              aria-label={`World ${x.id}: ${x.name}${open ? '' : ', locked'}${badge ? `, ${badge} badge` : ''}${x.id === spotlight ? ', double coins this week' : ''}`}
               aria-pressed={on}
               title={x.name}
             >
               <WorldEmblem world={x.id} size={44} locked={!open} />
               <span className="num absolute -bottom-1 rounded-full bg-[#2b190d] px-1.5 text-xs leading-[18px] text-paper">{x.id}</span>
-              {badge && <span className="absolute -top-1 -right-1"><BadgeMedal badge={badge} /></span>}
+              {badge && <span className="absolute -top-1 -left-1"><BadgeMedal badge={badge} /></span>}
+              {x.id === spotlight && <span className="num absolute -top-1.5 -right-1.5 rounded-full bg-honey px-1 text-[11px] leading-[16px] text-[#43260a] shadow-[0_2px_0_#c07a0c]" aria-hidden>2x</span>}
             </button>
           );
         })}
@@ -290,7 +293,7 @@ export function LevelSelect({ onBack, onPlay }: { onBack: () => void; onPlay: (i
               <h3 className="truncate text-[24px] leading-tight sm:text-[34px]">{w.name}</h3>
               <p className="truncate text-[15px] font-bold sm:text-base">{w.mechanic}</p>
             </div>
-            <span className="flex shrink-0 items-center gap-2">{worldBadge(progress, world) && <span title={`${worldBadge(progress, world)} badge`}><BadgeMedal badge={worldBadge(progress, world)!} size={30} /></span>}<span className="chip num flex h-9 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-base"><StarIcon size={22} />{worldStars}/30</span></span>
+            <span className="flex shrink-0 items-center gap-2">{world === spotlight && <span className="display rounded-full bg-honey px-2.5 py-1 text-sm text-[#43260a] shadow-[0_2px_0_#c07a0c]" title={`${eventAt(Date.now()).name}: double coins here this week`}>Double coins</span>}{worldBadge(progress, world) && <span title={`${worldBadge(progress, world)} badge`}><BadgeMedal badge={worldBadge(progress, world)!} size={30} /></span>}<span className="chip num flex h-9 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-base"><StarIcon size={22} />{worldStars}/30</span></span>
           </div>
           <WorldMap world={world} picked={shown?.id ?? null} onPick={(l) => { setPicked(l); if (narrow) setSheet(true); }} />
         </div>

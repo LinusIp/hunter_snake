@@ -19,6 +19,8 @@ const progress = {
     tz: 0, day: new Date().toISOString().slice(0, 10), rerolled: false, fullDays: 2, shards: 2, shields: 1, challengeWins: 0,
     quests: [{ id: 'castles10', n: 6, done: false }, { id: 'combo3', n: 1, done: true }, { id: 'fresh1', n: 0, done: false }],
     challenge: { day: '', best: 0, stars: 0 },
+    nest: { warming: null, hatched: [], found: [], companion: 0 },
+    event: { week: Math.floor((Math.floor(Date.now() / 86_400_000) - 4) / 7), points: 6 },
   },
 };
 
@@ -117,6 +119,9 @@ async function run(kind) {
   await btn(/^Daily reward/).click();
   await page.waitForTimeout(900);
   await shot('16-today');
+  await page.getByRole('region', { name: /^This week/ }).scrollIntoViewIfNeeded().catch(() => undefined);
+  await page.waitForTimeout(500);
+  await shot('16b-today-event');
   await btn(/^Board$/).click();
   await page.waitForTimeout(1500);
   await shot('17-leaderboard-daily');

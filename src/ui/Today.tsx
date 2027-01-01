@@ -21,6 +21,12 @@ import { eggFound } from '../story/logic.ts';
 import { WORLDS } from '../game/levels.ts';
 import { nest } from '../state/store.ts';
 import type { IconName } from './icons.tsx';
+import { EVENT_GOAL, eventAt, eventPoints, type EventReward } from '../shared/events.ts';
+import { EVENT_LINES } from '../story/data.ts';
+import { Portrait } from '../story/ui/Portrait.tsx';
+import { ITEM_BY_ID } from '../shared/catalog.ts';
+import { ItemSwatch } from './common.tsx';
+import { isUnlocked } from '../shared/progress.ts';
 
 const SLOT = ['Easy', 'Medium', 'Hard'] as const;
 const SLOT_PAINT = ['#62c24a', '#4aa8e8', '#a466f5'] as const;
@@ -98,7 +104,7 @@ export function TodayCard({ onOpen, onChallenge, onGoal }: { onOpen: () => void;
 }
 
 /** The Today panel: the seven-day track, the quests with their swap, the challenge and the egg shards. */
-export function TodayPanel({ onClose, onChallenge, onDailyBoard }: { onClose: () => void; onChallenge: (id: number) => void; onDailyBoard: () => void }) {
+export function TodayPanel({ onClose, onChallenge, onDailyBoard, onEventWorld }: { onClose: () => void; onChallenge: (id: number) => void; onDailyBoard: () => void; onEventWorld: (world: number) => void }) {
   const { progress, busy } = useApp();
   const h = progress.habit;
   const now = Date.now();
@@ -204,6 +210,8 @@ export function TodayPanel({ onClose, onChallenge, onDailyBoard }: { onClose: ()
           <ShardTrade />
         </section>
 
+        <EventCard onWorld={onEventWorld} />
+
         {/* the daily challenge */}
         <section className="mt-5" aria-label="Daily challenge">
           <h3 className="text-lg">Daily challenge</h3>
@@ -307,5 +315,64 @@ export function ShardTrade() {
         </ul>
       )}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ the weekly event
+
+function RewardChip({ r, got }: { r: EventReward; got: boolean }) {
+  const item = r.item ? ITEM_BY_ID.get(r.item) : undefined;
+  const label = r.coins ? `${r.coins} coins` : r.shard ? 'an egg shard' : item ? `the ${item.name} skin` : '';
+  return (
+    <li className={`relative flex flex-col items-center gap-0.5 rounded-[14px] px-1 pt-1.5 pb-1 ${item ? 'bg-[#fff0c2] shadow-[inset_0_0_0_2px_#ffc43d]' : 'well'}`} aria-label={`${r.at} points: ${label}${got ? ', earned' : ''}`}>
+      <span className={`grid h-8 place-items-center ${got ? 'opacity-45' : ''}`}>
+        {r.coins ? <GameIcon name="coin" size={26} /> : r.shard ? <GameIcon name="shard" size={28} /> : item ? <ItemSwatch item={item} size={26} /> : null}
+      </span>
+      <span className="num text-[11px] leading-none text-ink-2">{r.coins ?? (r.shard ? '1' : 'Skin')}</span>
+      <span className="num text-[10px] leading-none text-ink-3">{r.at} pts</span>
+      {got && <span className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full bg-leaf text-[#0f2e0c] shadow-[0_0_0_2px_#fff6e1]"><Check size={12} strokeWidth={4} /></span>}
+    </li>
+  );
+}
+
+/** This week's event: who hosts it, the points so far and the row of rewards that ends in a skin. */
+export function EventCard({ onWorld }: { onWorld: (world: number) => void }) {
+  const { progress } = useApp();
+  const now = Date.now();
+  const e = eventAt(now);
+  const pts = eventPoints(progress, now);
+  const line = EVENT_LINES[e.id as keyof typeof EVENT_LINES];
+  const open = isUnlocked(progress, (e.world - 1) * 10 + 1);
+  const k = Math.min(1, pts / EVENT_GOAL);
+  return (
+    <section className="mt-5" aria-label={`This week: ${e.name}`}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-lg">This week</h3>
+        <span className="text-sm font-bold text-ink-3">until Sunday</span>
+      </div>
+      <div className="tile mt-2 overflow-hidden p-3">
+        <button className="lift flex w-full items-start gap-3 text-left disabled:cursor-default" disabled={!open} onClick={() => { play('click'); onWorld(e.world); }} aria-label={`${e.name}. ${open ? `Open ${WORLDS[e.world - 1]?.name}, double coins there` : 'Its world is not open yet'}`}>
+          {line ? <Portrait who={line.who} size={52} /> : <WorldEmblem world={e.world} size={52} />}
+          <span className="min-w-0 grow">
+            <span className="display block text-lg leading-tight">{e.name}</span>
+            {line && <span className="mt-0.5 block text-sm leading-snug text-ink-2">“{line.text}”</span>}
+            <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm font-bold">
+              <WorldEmblem world={e.world} size={22} />
+              <span>{WORLDS[e.world - 1]?.name}</span>
+              <span className="rounded-full bg-honey px-2 py-px text-[12px] text-[#43260a] shadow-[0_2px_0_#c07a0c]">Double coins</span>
+              {open && <ChevronRight size={16} strokeWidth={3} className="text-ink-3" />}
+            </span>
+          </span>
+        </button>
+        <div className="mt-3 flex items-center gap-2">
+          <div className="well h-3 grow overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={EVENT_GOAL} aria-valuenow={Math.min(pts, EVENT_GOAL)} aria-label="Event points">
+            <div className="h-full rounded-full" style={{ width: `${k * 100}%`, background: 'linear-gradient(#ffe07a, #ffc43d 60%)' }} />
+          </div>
+          <span className="num shrink-0 text-sm">{Math.min(pts, EVENT_GOAL)}/{EVENT_GOAL} pts</span>
+        </div>
+        <ol className="mt-2 grid grid-cols-5 gap-1.5">{e.rewards.map((r) => <RewardChip key={r.at} r={r} got={pts >= r.at} />)}</ol>
+        <p className="mt-2 text-sm text-ink-3">Every level you clear counts{open ? `, and twice in ${WORLDS[e.world - 1]?.name}` : ''}.</p>
+      </div>
+    </section>
   );
 }

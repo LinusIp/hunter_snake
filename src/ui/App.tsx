@@ -48,6 +48,7 @@ export function App() {
   const [daily, setDaily] = useState(false);
   const [board, setBoard] = useState<'stars' | 'daily'>('stars');
   const [shopItem, setShopItem] = useState<string | null>(null);
+  const [levelWorld, setLevelWorld] = useState<number | null>(null);
   // the title card shows once per visit; ?menu skips it (tests, screenshots)
   const [titleDone, setTitleDone] = useState(() => location.search.includes('menu') || sessionStorage.getItem('hs_title') === '1');
   useEffect(() => { if (titleDone) sessionStorage.setItem('hs_title', '1'); }, [titleDone]);
@@ -253,13 +254,13 @@ export function App() {
             }}
           />
         )}
-        {screen === 'levels' && <LevelSelect onBack={() => setScreen('menu')} onPlay={start} />}
+        {screen === 'levels' && <LevelSelect initialWorld={levelWorld} onBack={() => { setLevelWorld(null); setScreen('menu'); }} onPlay={start} />}
         {screen === 'market' && <Market initialItem={shopItem} onBack={() => { setShopItem(null); setScreen('menu'); }} />}
         {screen === 'board' && <Leaderboard initial={board} onBack={() => { setBoard('stars'); setScreen('menu'); }} />}
         {screen === 'trophies' && <Trophies onBack={() => setScreen('menu')} />}
         {screen === 'profile' && <Profile onBack={() => setScreen('menu')} />}
         {screen === 'nest' && <Nest progress={progress} onBack={() => setScreen('menu')} onReplay={(steps) => setStory({ steps })} />}
-        {daily && <TodayPanel onClose={() => setDaily(false)} onChallenge={(id) => { setDaily(false); start(id); }} onDailyBoard={() => { setDaily(false); setBoard('daily'); setScreen('board'); }} />}
+        {daily && <TodayPanel onClose={() => setDaily(false)} onChallenge={(id) => { setDaily(false); start(id); }} onDailyBoard={() => { setDaily(false); setBoard('daily'); setScreen('board'); }} onEventWorld={(w) => { setDaily(false); setLevelWorld(w); setScreen('levels'); }} />}
         <SignInPrompt />
       </div>
 

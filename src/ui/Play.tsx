@@ -4,6 +4,7 @@ import { DIRS } from '../game/board.ts';
 import { MAX_HEALTH, POWER_MS, objectiveProgress, objectiveText, powerActive } from '../game/engine.ts';
 import { findLevel, isChallenge } from '../game/challenge.ts';
 import { featOf } from '../game/feats.ts';
+import { EVENT_GOAL, eventAt } from '../shared/events.ts';
 import { FEAT_COINS } from '../shared/progress.ts';
 import type { Dir } from '../game/types.ts';
 import { play } from '../audio/sfx.ts';
@@ -323,6 +324,19 @@ export function ResultScreen({ result, cause, outcome, onNext, onRetry, onLevels
             {unlocked.length > 0 && <span className="pop display flex min-h-12 items-center gap-2 rounded-full bg-[#d5edbb] px-4 text-base text-leaf-deep" style={{ animationDelay: '1.1s' }}><GameIcon name="gift" size={28} />Unlocked {unlocked.join(', ')}</span>}
           </div>
         ) : null}
+        {outcome?.event && (outcome.event.bonus > 0 || outcome.event.rewards.length > 0) && (
+          <div className="pop mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[18px] bg-[#fff0c2] px-3 py-2 shadow-[inset_0_0_0_2px_#ffd867]" style={{ animationDelay: '1s' }}>
+            <GameIcon name="calendar" size={30} />
+            <span className="min-w-0 grow">
+              <span className="block text-xs font-bold text-[#8a5a06]">{eventAt(Date.now()).name} · {Math.min(outcome.event.points, EVENT_GOAL)}/{EVENT_GOAL} pts</span>
+              <span className="display block text-[15px] leading-tight">{outcome.event.bonus > 0 ? 'Double coins bonus' : 'Event reward'}{outcome.event.rewards.some((r) => r.item) ? ' and the event skin!' : ''}</span>
+            </span>
+            <span className="num flex shrink-0 items-center gap-1 text-base">
+              {outcome.event.bonus > 0 && <>+<GameIcon name="coin" size={22} />{outcome.event.bonus}</>}
+              {outcome.event.rewards.map((r) => r.coins ? <span key={r.at} className="flex items-center gap-0.5">+<GameIcon name="coin" size={20} />{r.coins}</span> : r.shard ? <GameIcon key={r.at} name="shard" size={24} label="an egg shard" /> : <GameIcon key={r.at} name="gift" size={24} label="the event skin" />)}
+            </span>
+          </div>
+        )}
         {outcome?.feat && (() => {
           const f = featOf(result.levelId);
           return (
