@@ -22,6 +22,7 @@ import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCard
 import { StoryPlayer, stepSeenId, type StoryStep } from '../story/ui/StoryPlayer.tsx';
 import { AbilityButton, EggCounter, LineToast } from '../story/ui/Hud.tsx';
 import { Nest } from '../story/ui/Nest.tsx';
+import { StoryArtFactory, requestArt } from '../story/render/StoryArt.tsx';
 
 type ScreenId = 'menu' | 'levels' | 'play' | 'market' | 'board' | 'trophies' | 'profile' | 'nest';
 
@@ -48,6 +49,10 @@ export function App() {
   const [story, setStory] = useState<{ steps: StoryStep[]; then?: () => void } | null>(null);
   const [lineToast, setLineToast] = useState<{ key: string; lines: Line[] } | null>(null);
   const stage = stageOf(progress);
+  useEffect(() => {
+    // draw the opening cutscene's pictures early, so it's ready on the first Play
+    if (!seen(getState().progress, 'intro')) requestArt(INTRO.shots.map((x) => x.scene));
+  }, []);
 
   const active = screen === 'play' && session ? session : demo;
 
@@ -264,6 +269,7 @@ export function App() {
         <SignInPrompt />
       </div>
 
+      <StoryArtFactory />
       {story && (
         <div className="absolute inset-0 z-40">
           <StoryPlayer
