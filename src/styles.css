@@ -258,13 +258,6 @@ h1, h2, h3, .display, .btn, [role='tab'] { font-family: var(--font-display); fon
 .dark .tab-off { color: #b9b4d6; }
 .dark .tab-off:hover { background: rgba(60, 66, 101, 0.6); }
 
-/* ---- story (src/story/ui) */
-@keyframes story-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 196, 61, 0)); transform: scale(1); } 50% { filter: drop-shadow(0 0 18px rgba(255, 196, 61, 0.95)); transform: scale(1.06); } }
-@keyframes story-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-.story-glow { animation: story-glow 1.6s ease-in-out infinite; }
-.story-bob { animation: story-bob 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .story-glow, .story-bob { animation: none !important; } }
-.reduced-motion .story-glow, .reduced-motion .story-bob { animation: none !important; }
 
 @layer components {
 /* ---- the gold title on a dark chip, on every screen (docs/concepts/09) */
@@ -331,3 +324,4 @@ h1, h2, h3, .display, .btn, [role='tab'] { font-family: var(--font-display); fon
 .fire-glow { animation: flicker 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .fire-glow { animation: none; } }
 .reduced-motion .fire-glow { animation: none; }
+

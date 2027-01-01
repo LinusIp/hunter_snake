@@ -20,10 +20,11 @@ import { Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
 import { getState, markStorySeen, refreshDay } from '../state/store.ts';
 import { setAbility } from '../game/engine.ts';
 import { INTRO, type Line } from '../story/data.ts';
-import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore } from '../story/logic.ts';
+import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore, worldRestored } from '../story/logic.ts';
 import { StoryPlayer, stepSeenId, type StoryStep } from '../story/ui/StoryPlayer.tsx';
 import { AbilityButton, LineToast } from '../story/ui/Hud.tsx';
 import { Nest } from '../story/ui/Nest.tsx';
+import { StoryArtFactory, requestArt } from '../story/render/StoryArt.tsx';
 
 type ScreenId = 'menu' | 'levels' | 'play' | 'market' | 'board' | 'trophies' | 'profile' | 'nest';
 
@@ -55,6 +56,10 @@ export function App() {
   const [story, setStory] = useState<{ steps: StoryStep[]; then?: () => void } | null>(null);
   const [lineToast, setLineToast] = useState<{ key: string; lines: Line[] } | null>(null);
   const stage = stageOf(progress);
+  useEffect(() => {
+    // draw the opening cutscene's pictures early, so it's ready on the first Play
+    if (!seen(getState().progress, 'intro')) requestArt(INTRO.shots.map((x) => x.scene));
+  }, []);
 
   const active = screen === 'play' && session ? session : demo;
 
@@ -121,6 +126,16 @@ export function App() {
     if (location.search.includes('debug')) (window as unknown as { __hs: unknown }).__hs = { session, demo, start };
   }, [session, demo, start]);
 
+  // the land heals as its levels are cleared, and blooms once its boss is beaten
+  const world = active.level.world;
+  const healed = isChallenge(active.level.id) || worldRestored(progress, world);
+  // set when a level starts, so the scenery isn't rebuilt at the moment it's won
+  const damage = useMemo(() => {
+    const p = getState().progress;
+    const done = LEVELS.filter((l) => l.world === world && (p.levels[String(l.id)]?.stars ?? 0) > 0).length;
+    return 0.8 * (1 - done / 10);
+  }, [active, world]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // a new day brings new quests, also when the tab was left open overnight
   useEffect(() => {
     refreshDay();
@@ -186,6 +201,8 @@ export function App() {
           popupLayer={popupLayer}
           showcase={active === demo}
           resting={resting}
+          damage={healed ? 0 : damage}
+          restored={healed}
           onFrame={active === demo ? undefined : onPlayFrame}
         />
       </div>
@@ -246,6 +263,7 @@ export function App() {
         <SignInPrompt />
       </div>
 
+      <StoryArtFactory />
       {story && (
         <div className="absolute inset-0 z-40">
           <StoryPlayer

@@ -45,7 +45,7 @@ describe('story data', () => {
     const scenes = [INTRO, ENDING, ...STAGES.slice(1).map((s) => evolutionCutscene(s.stage))];
     const lines: Line[] = scenes.flatMap((c) => c.shots.flatMap((s) => s.lines));
     for (const c of scenes) for (const s of c.shots) {
-      expect(s.art.length).toBeGreaterThan(0);
+      expect(s.scene.actors.length).toBeGreaterThan(0);
       expect(s.alt.length).toBeGreaterThan(10);
     }
     for (const w of WORLD_STORY) lines.push(...w.bossIntro, ...w.bossOutro);
@@ -245,5 +245,17 @@ describe('story abilities', () => {
     for (let i = 0; i < 20 && s.status === 'playing'; i++) stepOnce(s);
     expect(s.status).toBe('lost'); // 3s passed before reaching the wall
     expect(s.abilityCharges).toBe(1);
+  });
+});
+
+describe('story art', () => {
+  it('folds a snake of any length into joined, distinct cells', async () => {
+    const { coil } = await import('../../src/story/render/Diorama.tsx');
+    for (let n = 1; n <= 30; n++) {
+      const c = coil(n);
+      expect(c).toHaveLength(n);
+      expect(new Set(c.map((p) => `${p.x},${p.z}`)).size).toBe(n);
+      for (let i = 1; i < n; i++) expect(Math.abs(c[i]!.x - c[i - 1]!.x) + Math.abs(c[i]!.z - c[i - 1]!.z)).toBe(1);
+    }
   });
 });

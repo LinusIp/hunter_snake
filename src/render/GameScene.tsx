@@ -26,6 +26,9 @@ export interface SceneProps {
   showcase?: boolean;
   /** A panel covers the scene: hold the last picture instead of drawing 60 a second behind it. */
   resting?: boolean;
+  /** The story's state of this land (see worlds/mood.ts). */
+  damage?: number;
+  restored?: boolean;
   /** Called every frame; the menu uses it to run the demo bot. */
   onFrame?: (dtMs: number) => void;
 }
@@ -145,7 +148,7 @@ function Actors({ session }: { session: Session }) {
   );
 }
 
-function World({ session, look, quality, reducedMotion, view, popupLayer, showcase, onFrame }: SceneProps) {
+function World({ session, look, quality, reducedMotion, view, popupLayer, showcase, damage, restored, onFrame }: SceneProps) {
   const s = session.state;
   const theme = THEMES[s.level.theme];
   const skin = (ITEM_BY_ID.get(look.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem;
@@ -218,7 +221,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       />
       <directionalLight position={[6, 7, -14]} intensity={theme.art.rimIntensity} color={theme.art.rim} />
       {dark && theme.glow && <pointLight position={[-10, 5, -10]} intensity={0.8} color={theme.glow} />}
-      <Scenery theme={theme} quality={quality} weather={!reducedMotion || quality === 'high'} />
+      <Scenery theme={theme} quality={quality} weather={!reducedMotion || quality === 'high'} damage={damage} restored={restored} />
       <Board key={session.id} state={() => session.state} theme={theme} quality={quality} />
       <Actors session={session} />
       <SnakeBody frame={frame} skin={skin} hat={hat ?? null} trail={trail ?? null} />
