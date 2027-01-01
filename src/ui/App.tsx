@@ -19,7 +19,8 @@ import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Soc
 import { getState, markStorySeen, refreshDay } from '../state/store.ts';
 import { setAbility } from '../game/engine.ts';
 import { INTRO, type Line } from '../story/data.ts';
-import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore } from '../story/logic.ts';
+import { setWorldMood } from '../render/worlds/index.ts';
+import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore, worldRestored } from '../story/logic.ts';
 import { StoryPlayer, stepSeenId, type StoryStep } from '../story/ui/StoryPlayer.tsx';
 import { AbilityButton, LineToast } from '../story/ui/Hud.tsx';
 import { Nest } from '../story/ui/Nest.tsx';
@@ -122,6 +123,16 @@ export function App() {
   useEffect(() => {
     if (location.search.includes('debug')) (window as unknown as { __hs: unknown }).__hs = { session, demo, start };
   }, [session, demo, start]);
+
+  // the land heals as its levels are cleared, and blooms once its boss is beaten
+  const world = active.level.world;
+  const healed = isChallenge(active.level.id) || worldRestored(progress, world);
+  useEffect(() => {
+    if (/[?&](damage|restored)/.test(location.search)) return; // previews set it by hand
+    const p = getState().progress;
+    const done = LEVELS.filter((l) => l.world === world && (p.levels[String(l.id)]?.stars ?? 0) > 0).length;
+    setWorldMood({ restored: healed, damage: healed ? 0 : 0.8 * (1 - done / 10) });
+  }, [active, world, healed]);
 
   // a new day brings new quests, also when the tab was left open overnight
   useEffect(() => {
