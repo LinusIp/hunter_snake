@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, FastForward, Play as PlayIcon, Pause as PauseIcon } from 'lucide-react';
-import { SPEAKERS, WORLD_STORY, type Cutscene, type Line, type SpeakerId } from '../data.ts';
+import { SPEAKERS, WORLD_STORY, type Cutscene, type Line, type Shot, type SpeakerId } from '../data.ts';
+import { requestArt, useArt } from '../render/StoryArt.tsx';
+import { worldCardArt } from '../art.ts';
+import { THEMES } from '../../game/themes.ts';
 import { WORLDS } from '../../game/levels.ts';
 import { Portrait } from './Portrait.tsx';
 
@@ -112,7 +115,7 @@ function Dialogue({ lines, stage, reducedMotion, auto, onDone }: { lines: Line[]
         <span className={`block min-h-[3em] text-[17px] leading-snug sm:text-lg ${line.who === 'narrator' ? 'italic text-ink-2' : ''}`} aria-hidden>{shown}</span>
         <span className="sr-only" aria-live="polite">{sp.name ? `${sp.name}: ` : ''}{line.text}</span>
       </span>
-      <ChevronRight size={26} strokeWidth={2.5} className={`mt-auto shrink-0 text-ink-3 ${complete ? 'story-bob' : 'opacity-0'}`} aria-hidden />
+      <ChevronRight size={26} strokeWidth={2.5} className={`mt-auto shrink-0 text-ink-3 ${complete ? '' : 'opacity-0'}`} aria-hidden />
     </button>
   );
 }
@@ -144,6 +147,10 @@ function SceneView({ step, stage, reducedMotion, onDone }: { step: Extract<Story
   }, [onDone]);
 
   const scene = step.kind === 'scene' ? step.cutscene : null;
+  useEffect(() => {
+    // draw the pictures in order, the current one first
+    if (scene) requestArt(scene.shots.slice(shot).map((x) => x.scene), true);
+  }, [scene, shot]);
   const s = scene?.shots[shot];
   const lines = scene ? s?.lines ?? [] : step.kind === 'talk' ? step.lines : [];
   const nextShot = useCallback(() => {
@@ -153,11 +160,11 @@ function SceneView({ step, stage, reducedMotion, onDone }: { step: Extract<Story
 
   const controls = (
     <div className="flex justify-end gap-2">
-      <button className="chip lift on-scene flex h-11 items-center gap-1.5 rounded-full px-4 font-bold" onClick={toggleAuto} aria-pressed={auto} title="Advance the dialogue on its own">
-        {auto ? <PauseIcon size={17} strokeWidth={2.5} /> : <PlayIcon size={17} strokeWidth={2.5} />} Auto
+      <button className="chip lift on-scene flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 font-bold sm:px-4" onClick={toggleAuto} aria-pressed={auto} aria-label="Auto" title="Advance the dialogue on its own">
+        {auto ? <PauseIcon size={17} strokeWidth={2.5} /> : <PlayIcon size={17} strokeWidth={2.5} />}<span className="hidden sm:inline">Auto</span>
       </button>
-      <button className="chip lift on-scene flex h-11 items-center gap-1.5 rounded-full px-4 font-bold" onClick={onDone} title="Skip (Esc)">
-        <FastForward size={17} strokeWidth={2.5} /> Skip
+      <button className="chip lift on-scene flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 font-bold sm:px-4" onClick={onDone} aria-label="Skip" title="Skip (Esc)">
+        <FastForward size={17} strokeWidth={2.5} /><span className="hidden sm:inline">Skip</span>
       </button>
     </div>
   );
@@ -175,23 +182,33 @@ function SceneView({ step, stage, reducedMotion, onDone }: { step: Extract<Story
   }
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col" style={{ background: s?.bg ?? '#2b190d' }} role="dialog" aria-modal="true" aria-label={scene.title}>
+    <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col" style={{ background: s?.scene.sky ?? '#2b190d' }} role="dialog" aria-modal="true" aria-label={scene.title}>
       <div className="flex items-center justify-between gap-2 p-3 sm:p-5" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
-        <h2 className="display scene-text truncate text-2xl sm:text-3xl">{scene.title}</h2>
+        <h2 className="display scene-text min-w-0 text-[22px] leading-tight sm:text-3xl">{scene.title}</h2>
         {controls}
       </div>
-      <div className="grid grow place-items-center px-4">
+      <div className="flex min-h-0 grow items-center justify-center px-3 sm:px-6">
         {s && (
-          <figure key={shot} className="float-in flex flex-col items-center gap-3 text-center">
-            <div className={`select-none text-[clamp(56px,16vw,140px)] leading-none ${reducedMotion ? '' : 'story-bob'}`} aria-hidden>{s.art}</div>
+          <figure key={shot} className="float-in m-0 w-full max-w-3xl">
+            <ShotPicture shot={s} />
             <figcaption className="sr-only">{s.alt}</figcaption>
           </figure>
         )}
       </div>
       <div className="mx-auto w-full max-w-2xl p-3 sm:p-6" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <p className="mb-2 text-center text-sm font-bold text-paper/80" aria-hidden>{shot + 1} / {scene.shots.length}</p>
+        <p className="scene-text mb-2 text-center text-sm font-bold" aria-hidden>{shot + 1} of {scene.shots.length}</p>
         <Dialogue key={shot} lines={lines} stage={stage} reducedMotion={reducedMotion} auto={auto} onDone={nextShot} />
       </div>
+    </div>
+  );
+}
+
+/** The shot's picture in a wooden frame, at 16:9, fitting the space left by the title and the dialogue. */
+function ShotPicture({ shot }: { shot: Shot }) {
+  const url = useArt(shot.scene);
+  return (
+    <div className="panel mx-auto aspect-video max-h-[calc(100dvh-300px)] w-full overflow-hidden p-0" style={{ background: shot.scene.sky, borderRadius: 24 }}>
+      {url && <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />}
     </div>
   );
 }
@@ -207,8 +224,9 @@ function WorldCardView({ step, onDone }: { step: Extract<StoryStep, { kind: 'car
   return (
     <div className="scrim pointer-events-auto absolute inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`World ${step.world}: ${world?.name ?? ''}`}>
       <div className="panel pop flex w-full max-w-md flex-col items-center gap-3 p-6 text-center">
-        <p className="text-sm font-bold tracking-widest text-ink-3 uppercase">World {step.world}</p>
-        <h2 className="text-[32px] leading-tight">{world?.icon} {world?.name}</h2>
+        <WorldPicture world={step.world} villain={step.villain} />
+        <p className="text-base font-bold text-ink-3">World {step.world}</p>
+        <h2 className="-mt-2 text-[28px] leading-tight">{world?.name}</h2>
         <p className="text-lg leading-snug">{step.line}</p>
         {story && (
           <div className="well mt-1 flex items-center gap-3 rounded-2xl px-4 py-3 text-left">
@@ -221,6 +239,18 @@ function WorldCardView({ step, onDone }: { step: Extract<StoryStep, { kind: 'car
         )}
         <button ref={btn} className="btn btn-primary mt-2 w-full text-xl" onClick={onDone}>Let's go!</button>
       </div>
+    </div>
+  );
+}
+
+function WorldPicture({ world, villain }: { world: number; villain: SpeakerId }) {
+  const w = WORLDS[world - 1];
+  const t = w ? THEMES[w.theme] : null;
+  const d = worldCardArt(world, villain, t?.art.boardA ?? '#a6d85f', t?.art.skyTop ?? '#7fb0f0');
+  const url = useArt(d);
+  return (
+    <div className="aspect-video w-full overflow-hidden rounded-[20px]" style={{ background: d.sky }}>
+      {url && <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />}
     </div>
   );
 }

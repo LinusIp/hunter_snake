@@ -5,7 +5,7 @@ import type { SkinItem } from '../shared/catalog.ts';
 import type { LevelDef } from '../game/types.ts';
 import { Counter, Logo, SkinSwatch } from './common.tsx';
 import { GameIcon, type IconName } from './icons.tsx';
-import { EggCounter } from '../story/ui/Hud.tsx';
+import { EGG_TOTAL } from '../story/logic.ts';
 import { Play, Settings, UserRound } from 'lucide-react';
 
 /** The title card: the logo over the living world, and one thing to do. */
@@ -27,7 +27,7 @@ export function TitleScreen({ onStart }: { onStart: () => void }) {
     >
       <div className="float-in">
         <Logo className="text-[clamp(54px,17vw,112px)]" />
-        <p className="display mt-5 text-lg text-ink-2 sm:text-xl">Eat castles. Dodge knights. Beat 11 bosses.</p>
+        <p className="chip display mx-auto mt-6 w-fit rounded-full px-5 py-2 text-base text-ink-2 sm:text-lg">Eat castles. Dodge knights. Beat 11 bosses.</p>
       </div>
       <span className="bob display scene-text text-[clamp(26px,7vw,36px)]">Tap to play</span>
     </button>
@@ -54,8 +54,8 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
           <Settings size={20} strokeWidth={2.5} className="hidden shrink-0 text-ink-3 sm:block" />
         </button>
         <div className="flex items-center gap-2 pl-2 sm:gap-3 sm:pl-3">
-          <span className="chip flex h-10 items-center rounded-full px-3"><EggCounter n={eggs} onClick={() => onGo('nest')} className="on-scene" /></span>
-          <Counter icon="star" value={totalStars(progress)} label={`${totalStars(progress)} stars`} />
+          <Counter icon="egg" value={<>{eggs}<span className="text-ink-3">/{EGG_TOTAL}</span></>} label={`${eggs} of ${EGG_TOTAL} dragon eggs rescued. Open the Nest`} onClick={() => onGo('nest')} />
+          <span className="hidden sm:block"><Counter icon="star" value={totalStars(progress)} label={`${totalStars(progress)} stars`} /></span>
           <Counter icon="coin" value={progress.coins.toLocaleString()} label={`${progress.coins} coins`} />
         </div>
       </div>
@@ -68,7 +68,7 @@ export function MainMenu({ skin, continueLevel, dailyReady, eggs, onGo, onContin
             <span className="display">{skin.name}</span>
             <span className="text-sm font-bold text-ink-3">Change</span>
           </button>
-          <button className="btn btn-primary btn-hero on-scene min-h-[76px] flex-col gap-0 leading-none" autoFocus onClick={() => onGo('levels')}>
+          <button className="btn btn-primary btn-hero on-scene min-h-[76px] flex-col gap-0 leading-none" onClick={() => onGo('levels')}>
             <span className="text-stroke flex items-center gap-2.5 text-[32px]" style={{ ['--stroke' as string]: '#1d5a1b' }}><Play size={28} fill="#fff" stroke="#1d5a1b" strokeWidth={3} />Play</span>
           </button>
           {continueLevel && (

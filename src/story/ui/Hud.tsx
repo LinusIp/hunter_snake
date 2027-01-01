@@ -4,14 +4,17 @@ import { ABILITIES, SPEAKERS, type Line } from '../data.ts';
 import { EGG_TOTAL, eggFound, eggsOnLevel } from '../logic.ts';
 import type { Progress } from '../../shared/progress.ts';
 import type { AbilityKind } from '../../game/engine.ts';
-import { Portrait } from './Portrait.tsx';
+import { ArtImage, Portrait } from './Portrait.tsx';
+import { eggIcon } from '../art.ts';
+import { ABILITY_ICON } from './icons.ts';
+import { GameIcon } from '../../ui/icons.tsx';
 
-/** 🥚 12/33: the egg counter, as a chip. Clickable when given onClick (opens the Nest). */
+/** "12/33" with an egg: the egg counter, as a chip. Clickable when given onClick (opens the Nest). */
 export function EggCounter({ n, onClick, className = '' }: { n: number; onClick?: () => void; className?: string }) {
   const label = `${n} of ${EGG_TOTAL} dragon eggs rescued`;
   const body = (
     <>
-      <span aria-hidden className="text-[1.15em] leading-none">🥚</span>
+      <GameIcon name="egg" size={26} />
       <span className="num">{n}<span className="text-ink-3">/{EGG_TOTAL}</span></span>
     </>
   );
@@ -81,11 +84,12 @@ export function AbilityButton({ session, dpad }: { session: Session; dpad: boole
   }, [session, kind]);
   if (!kind) return null;
   const a = ABILITIES[kind];
+  const icon = ABILITY_ICON[kind];
   const armed = kind === 'hop' && s.time < s.hopUntil;
   const left = s.abilityCharges;
   return (
     <button
-      className={`pointer-events-auto absolute ${dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-16 min-w-16 cursor-pointer flex-col items-center justify-center rounded-[20px] px-2 ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'story-glow' : ''}`}
+      className={`pointer-events-auto absolute ${dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-[72px] w-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'outline-4 outline-offset-2 outline-ink' : ''}`}
       style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       onPointerDown={(e) => {
         e.preventDefault();
@@ -95,8 +99,9 @@ export function AbilityButton({ session, dpad }: { session: Session; dpad: boole
       aria-label={`${a.name}: ${a.desc} ${left > 0 ? (armed ? 'Armed.' : 'Ready.') : 'Used.'} Key: Space or F.`}
       title={`${a.name} (Space / F): ${a.desc}`}
     >
-      <span aria-hidden className="text-[26px] leading-none">{a.icon}</span>
-      <span className="text-[11px] leading-tight font-extrabold">{armed ? 'ARMED' : left > 0 ? a.name.split(' ')[0] : 'USED'}</span>
+      <GameIcon name={icon} size={30} />
+      <span className="text-[13px] leading-none font-extrabold">{armed ? 'Armed' : left > 0 ? a.name.split(' ')[0] : 'Used'}</span>
+      {left > 0 && <span className="badge-dot" aria-hidden>{left}</span>}
     </button>
   );
 }
@@ -111,7 +116,7 @@ export function LevelEggs({ levelId, progress }: { levelId: number; progress: Pr
         const got = eggFound(progress, e);
         return (
           <li key={e.id} className="flex items-center gap-1.5 text-[15px] font-bold">
-            <span aria-hidden className={got ? '' : 'opacity-50'}>{e.slot === 'golden' ? '🌟' : '🥚'}</span>
+            <ArtImage d={eggIcon(e.slot === 'golden')} size={28} className={got ? '' : 'opacity-50 grayscale'} />
             {got ? (e.slot === 'golden' ? 'Golden egg rescued' : 'Egg rescued') : e.slot === 'golden' ? 'A golden egg: win with 3 stars to rescue it' : 'A dragon egg: clear the level to rescue it'}
           </li>
         );

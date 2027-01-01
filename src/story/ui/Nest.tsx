@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clapperboard } from 'lucide-react';
 import { Screen } from '../../ui/common.tsx';
 import { WORLDS, levelById } from '../../game/levels.ts';
 import type { Progress } from '../../shared/progress.ts';
 import { ABILITIES, HATCHLINGS, INTRO, STAGES } from '../data.ts';
-import { EGG_TOTAL, eggCount, eggFound, eggsOfWorld, endingFor, hatched, seen, stageOf } from '../logic.ts';
-import { Portrait } from './Portrait.tsx';
+import { clutchHome, eggCount, eggFound, eggsOfWorld, endingFor, hatchCutscene, hatched, seen, stageOf } from '../logic.ts';
+import { nest, useApp } from '../../state/store.ts';
+import { readyToHatch, warmTimeLeft, warmth } from '../../shared/nest.ts';
+import { NEST_LINE, type Hatchling } from '../data.ts';
+import { ArtImage, Portrait } from './Portrait.tsx';
+import { EggCounter } from './Hud.tsx';
+import { eggIcon, hatchlingPortrait } from '../art.ts';
 import type { StoryStep } from './StoryPlayer.tsx';
 
 const SLOT_LABEL = { cart: 'Clear', golden: '3 stars on', boss: 'Beat' } as const;
@@ -20,7 +25,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
       title="The Nest"
       onBack={onBack}
       wide
-      right={<span className="chip num rounded-full px-3 py-1.5 text-lg" aria-label={`${n} of ${EGG_TOTAL} eggs`}>🥚 {n}/{EGG_TOTAL}</span>}
+      right={<EggCounter n={n} className="chip rounded-full px-3 py-1.5 text-lg" />}
     >
       <div className="flex shrink-0 gap-2 px-3 pb-2 sm:px-5" role="tablist">
         {(['eggs', 'ember'] as const).map((t) => (
@@ -39,12 +44,10 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
               return (
                 <li key={h.world} className="tile flex flex-col gap-2 p-3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-[30px]" style={{ background: done ? h.color : 'var(--color-well)' }} aria-hidden>
-                      {done ? h.emoji : '❔'}
-                    </span>
+                    <ArtImage d={done ? hatchlingPortrait(h.world) : eggIcon(false, '#f4e5c5')} size={60} ring={done ? h.color : undefined} className={done ? '' : 'opacity-60'} />
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-ink-3">World {h.world} · {world?.name}</span>
-                      <span className="display block text-lg leading-tight">{done ? `${h.name} hatched!` : 'Still an egg…'}</span>
+                      <span className="display block text-lg leading-tight">{done ? `${h.name} hatched!` : clutchHome(progress, h.world) ? 'All three are home' : 'Still an egg…'}</span>
                       {done && <span className="block text-sm text-ink-2">{h.look}</span>}
                     </span>
                   </div>
@@ -54,14 +57,15 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
                       const lvl = levelById(e.levelId);
                       const how = `${SLOT_LABEL[e.slot]} ${lvl ? `${lvl.world}-${lvl.index}` : e.levelId}`;
                       return (
-                        <li key={e.id} className={`flex grow flex-col items-center rounded-xl px-1 py-1.5 text-center ${got ? 'bg-honey/40' : 'well'}`} title={how}>
-                          <span aria-hidden className={`text-[26px] leading-none ${got ? '' : 'opacity-30 grayscale'}`}>{e.slot === 'golden' ? '🌟' : '🥚'}</span>
-                          <span className="text-[12px] leading-tight font-bold text-ink-2">{got ? 'Rescued' : how}</span>
+                        <li key={e.id} className={`flex grow flex-col items-center rounded-xl px-1 py-1.5 text-center ${got ? 'bg-[#ffe3a0]' : 'well'}`} title={how}>
+                          <ArtImage d={eggIcon(e.slot === 'golden', got ? '#ffe3a0' : '#f4e5c5')} size={34} round={false} className={got ? '' : 'opacity-40 grayscale'} />
+                          <span className="text-[13px] leading-tight font-bold text-ink-2">{got ? 'Rescued' : how}</span>
                           <span className="sr-only">{e.slot === 'golden' ? 'Golden egg' : 'Egg'}: {got ? 'rescued' : `not yet, ${how}`}</span>
                         </li>
                       );
                     })}
                   </ul>
+                  <NestStatus h={h} progress={progress} onHatched={() => onReplay([{ kind: 'scene', cutscene: hatchCutscene(h) }])} />
                 </li>
               );
             })}
@@ -78,7 +82,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
                     <span className={got ? '' : 'opacity-30 grayscale'}><Portrait who="ember" stage={st.stage} size={56} /></span>
                     <span className="display text-base leading-tight">{got ? st.name : '???'}</span>
                     <span className="text-[13px] leading-tight text-ink-3">
-                      {got ? (a ? `${a.icon} ${a.name}` : st.blurb) : lvl ? `Beat ${lvl.world}-${lvl.index}` : ''}
+                      {got ? (a ? a.name : st.blurb) : lvl ? `Beat ${lvl.world}-${lvl.index}` : ''}
                     </span>
                   </li>
                 );
@@ -95,5 +99,37 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
         )}
       </div>
     </Screen>
+  );
+}
+
+const timeLeft = (ms: number): string => (ms > 3_600_000 ? `${Math.ceil(ms / 3_600_000)} hours` : `${Math.max(1, Math.ceil(ms / 60_000))} minutes`);
+
+/** What can be done with this world's clutch: warm it, wait, hatch it, or take the hatchling along. */
+function NestStatus({ h, progress, onHatched }: { h: Hatchling; progress: Progress; onHatched: () => void }) {
+  const { busy } = useApp();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 20_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const { warming, companion } = progress.habit.nest;
+  if (hatched(progress, h.world)) {
+    const along = companion === h.world;
+    return <button className="btn text-base" disabled={busy} aria-pressed={along} onClick={() => void nest({ do: 'companion', world: along ? 0 : h.world })}>{along ? `${h.name} is with you` : `Take ${h.name} along`}</button>;
+  }
+  if (!clutchHome(progress, h.world)) return null;
+  if (warming?.world !== h.world) {
+    return <button className="btn text-base" disabled={busy || !!warming} onClick={() => void nest({ do: 'warm', world: h.world })}>{warming ? 'The nest is in use' : 'Put in the nest'}</button>;
+  }
+  if (readyToHatch(progress, now)) {
+    return <button className="btn btn-primary text-base" disabled={busy} onClick={() => void nest({ do: 'hatch' }).then((ok) => { if (ok) onHatched(); })}>Hatch {h.name}</button>;
+  }
+  const w = warmth(progress, now);
+  return (
+    <div>
+      <p className="mb-2 flex items-start gap-2 text-[15px] leading-snug font-bold text-ink-2"><Portrait who={NEST_LINE.who} size={32} /><span><span className="sr-only">Saffra: </span>{NEST_LINE.text}</span></p>
+      <div className="well h-3 overflow-hidden rounded-full" role="progressbar" aria-label="Warmth" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(w * 100)}><div className="h-full rounded-full bg-honey" style={{ width: `${Math.max(4, w * 100)}%` }} /></div>
+      <p className="mt-1.5 text-sm font-bold text-ink-2">Ready in about {timeLeft(warmTimeLeft(progress, now))}, or sooner: every level you clear warms it by a third.</p>
+    </div>
   );
 }

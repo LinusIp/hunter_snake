@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameScene } from '../render/GameScene.tsx';
 import { makeHero, Session } from '../state/session.ts';
 import type { LevelDef } from '../game/types.ts';
-import { LEVELS, levelById } from '../game/levels.ts';
+import { LEVELS } from '../game/levels.ts';
+import { findLevel, isChallenge } from '../game/challenge.ts';
 import { finishLevel, useApp, type FinishOutcome } from '../state/store.ts';
 import { canClaimDaily, isUnlocked } from '../shared/progress.ts';
 import { ITEM_BY_ID, type SkinItem } from '../shared/catalog.ts';
@@ -15,13 +16,14 @@ import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
 import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
-import { getState, markStorySeen } from '../state/store.ts';
+import { getState, markStorySeen, refreshDay } from '../state/store.ts';
 import { setAbility } from '../game/engine.ts';
 import { INTRO, type Line } from '../story/data.ts';
-import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore } from '../story/logic.ts';
+import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore, worldRestored } from '../story/logic.ts';
 import { StoryPlayer, stepSeenId, type StoryStep } from '../story/ui/StoryPlayer.tsx';
 import { AbilityButton, LineToast } from '../story/ui/Hud.tsx';
 import { Nest } from '../story/ui/Nest.tsx';
+import { StoryArtFactory, requestArt } from '../story/render/StoryArt.tsx';
 
 type ScreenId = 'menu' | 'levels' | 'play' | 'market' | 'board' | 'trophies' | 'profile' | 'nest';
 
@@ -51,6 +53,10 @@ export function App() {
   const [story, setStory] = useState<{ steps: StoryStep[]; then?: () => void } | null>(null);
   const [lineToast, setLineToast] = useState<{ key: string; lines: Line[] } | null>(null);
   const stage = stageOf(progress);
+  useEffect(() => {
+    // draw the opening cutscene's pictures early, so it's ready on the first Play
+    if (!seen(getState().progress, 'intro')) requestArt(INTRO.shots.map((x) => x.scene));
+  }, []);
 
   const active = screen === 'play' && session ? session : demo;
 
@@ -63,13 +69,13 @@ export function App() {
 
   // ---- play flow
   const launch = useCallback((levelId: number) => {
-    const level = levelById(levelId);
+    const level = findLevel(levelId);
     if (!level) return;
     play('click');
     const s = new Session(level);
     s.reducedMotion = settings.reducedMotion;
     const before = getState().progress;
-    const ability = abilityOf(before);
+    const ability = isChallenge(levelId) ? null : abilityOf(before); // the daily challenge is a level field
     setAbility(s.state, ability?.id ?? null);
     const lines = linesFor(levelId);
     const bossFirst = !!level.boss_level && !((before.levels[String(levelId)]?.stars ?? 0) > 0);
@@ -99,8 +105,9 @@ export function App() {
 
   /** Start a level, after any story that comes first: the intro, the world card, the boss's banter. */
   const start = useCallback((levelId: number) => {
-    const level = levelById(levelId);
+    const level = findLevel(levelId);
     if (!level) return;
+    if (isChallenge(levelId)) return launch(levelId);
     const p = getState().progress;
     const steps: StoryStep[] = [];
     if (!seen(p, 'intro')) steps.push({ kind: 'scene', cutscene: INTRO });
@@ -115,6 +122,24 @@ export function App() {
   useEffect(() => {
     if (location.search.includes('debug')) (window as unknown as { __hs: unknown }).__hs = { session, demo, start };
   }, [session, demo, start]);
+
+  // the land heals as its levels are cleared, and blooms once its boss is beaten
+  const world = active.level.world;
+  const healed = isChallenge(active.level.id) || worldRestored(progress, world);
+  // set when a level starts, so the scenery isn't rebuilt at the moment it's won
+  const damage = useMemo(() => {
+    const p = getState().progress;
+    const done = LEVELS.filter((l) => l.world === world && (p.levels[String(l.id)]?.stars ?? 0) > 0).length;
+    return 0.8 * (1 - done / 10);
+  }, [active, world]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a new day brings new quests, also when the tab was left open overnight
+  useEffect(() => {
+    refreshDay();
+    const onShow = () => { if (document.visibilityState === 'visible') refreshDay(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, []);
 
   // the scene rests behind full panels, once it has had a moment to draw the world it changed to
   const [resting, setResting] = useState(false);
@@ -169,6 +194,8 @@ export function App() {
           popupLayer={popupLayer}
           showcase={active === demo}
           resting={resting}
+          damage={healed ? 0 : damage}
+          restored={healed}
           onFrame={active === demo ? undefined : onPlayFrame}
         />
       </div>
@@ -221,6 +248,7 @@ export function App() {
         <SignInPrompt />
       </div>
 
+      <StoryArtFactory />
       {story && (
         <div className="absolute inset-0 z-40">
           <StoryPlayer
