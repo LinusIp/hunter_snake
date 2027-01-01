@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { SoftEnvironment } from '../render/GameScene.tsx';
 import { ITEM_BY_ID, type HatItem, type SkinItem } from '../shared/catalog.ts';
 import { SnakeBody, type SnakeFrame } from '../render/Snake.tsx';
+import { modelReady } from '../render/models/SculptDragon.tsx';
 import type { Vec } from '../game/types.ts';
 
 const cache = new Map<string, string>();
@@ -50,6 +51,8 @@ function Shot({ id, onDone }: { id: string; onDone: (url: string) => void }) {
     }
   }, [id, hat, camera]);
   useFrame(() => {
+    // sculpted skins load their parts first
+    if (item?.kind === 'skin' && frames.current < 300 && !modelReady(id)) return;
     frames.current++;
     if (frames.current === 4) onDone(gl.domElement.toDataURL('image/webp', 0.85));
   });

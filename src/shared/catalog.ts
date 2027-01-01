@@ -170,6 +170,11 @@ const SHAPED_ROWS: ShapedRow[] = [
   ['x_cactus', 'Cactus Serpent', 'cactus', 'stripes', '#65a30d', '#3f6212', '#bef264', '#111827', 5500, 'Prickly spines and a flower on top.'],
   ['x_golem', 'Magma Golem', 'golem', 'lava', '#f97316', '#292524', '#fde047', '#fde047', 8000, 'Stone chunks held together by glowing magma.'],
   ['x_unicorn', 'Unicorn Serpent', 'unicorn', 'rainbow', '#fdf4ff', '#f5d0fe', '#a5f3fc', '#7c3aed', 8500, 'A horn, a rainbow mane, and sparkles.'],
+  // baby-dragon variants of the dragon model (docs/concepts/09-shop-screen-v2.webp); their looks are in render/models/looks.ts
+  ['x_glacier', 'Glacier', 'dragon', 'solid', '#eef6fb', '#7fb6e0', '#a8d8f0', '#3aa0e8', 8000, 'Ice-crystal horns and frosted wings. Snow falls where it passes.'],
+  ['x_shadow', 'Shadow', 'dragon', 'solid', '#2b2733', '#6d3fb0', '#8a5cf0', '#b36cff', 8500, 'Curled horns and a violet glow. Wisps trail in the dark.'],
+  ['x_sakura', 'Sakura', 'dragon', 'solid', '#f6c6d6', '#fff3f6', '#f7a8c0', '#7a3b52', 9000, 'Cherry blossoms on its crest and petals on the wind.'],
+  ['x_jade', 'Jade', 'dragon', 'solid', '#2f9e6a', '#1f6b47', '#d8a63c', '#f0c040', 9500, 'Gold horns, gold trim and wings like leaves.'],
 ];
 
 const EARNED: Record<string, Unlock> = {

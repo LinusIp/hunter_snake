@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { HatItem, SkinItem, TrailItem } from '../shared/catalog.ts';
+import type { SkinItem, TrailItem } from '../shared/catalog.ts';
 import type { Dir, Vec } from '../game/types.ts';
 import { patternTexture, spriteTexture } from './textures.ts';
-import { ShapedSnake } from './Shapes.tsx';
+import { ShapedSnake, type ShapedProps } from './Shapes.tsx';
+import { SculptDragon, useDragonParts } from './models/SculptDragon.tsx';
+import { DRAGONS } from './models/dragons.ts';
+import { HatModel } from './Hats.tsx';
 
 export interface SnakeFrame {
   segments: Vec[];
@@ -28,6 +31,8 @@ export interface SnakeFrame {
   low?: boolean;
   /** 0..1: how far the jaw should open (food just ahead). */
   mouth?: number;
+  /** A posed snake off the grid (the shop's upright coil): a 3D point per block, head first. */
+  pose3?: { x: number; y: number; z: number }[];
 }
 
 
@@ -119,7 +124,22 @@ export function gulp(f: SnakeFrame, i: number): number {
   return Math.exp(-(d * d) / 2) * 0.28;
 }
 
-export function SnakeBody(props: { frame: () => SnakeFrame; skin: SkinItem; hat?: HatItem | null; trail?: TrailItem | null; alwaysTrail?: boolean }) {
+/**
+ * The player's snake. `stage` (0..3) shows an evolution stage instead of the finished skin: hatchling snake,
+ * horned snake, winged drake, full dragon (see models/Evolution.tsx).
+ */
+export function SnakeBody(props: ShapedProps) {
+  // the sculpted dragons (models/SculptDragon.tsx); anything else, and until their parts load, the block snakes
+  const spec = props.stage === undefined && !props.look ? DRAGONS[props.skin.id] : undefined;
+  const parts = useDragonParts(spec);
+  const low = !!props.frame().low;
+  if (spec && parts) {
+    return (
+      <SculptDragon spec={spec} parts={parts} frame={props.frame} calm={props.alwaysTrail} low={low} spine={props.spine} trail={props.trail}>
+        {props.hat && <group position={[0, 0.5, 0.02]}><HatModel hat={props.hat} /></group>}
+      </SculptDragon>
+    );
+  }
   return <ShapedSnake {...props} />;
 }
 
