@@ -13,7 +13,7 @@ import { Coin, SkinSwatch } from './common.tsx';
 import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play.tsx';
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
-import { DailyReward, Leaderboard, Profile, Trophies } from './Social.tsx';
+import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
 
 type ScreenId = 'menu' | 'levels' | 'play' | 'market' | 'board' | 'trophies' | 'profile';
 
@@ -226,6 +226,7 @@ export function App() {
         {screen === 'trophies' && <Trophies onBack={() => setScreen('menu')} />}
         {screen === 'profile' && <Profile onBack={() => setScreen('menu')} />}
         {daily && <DailyReward onClose={() => setDaily(false)} />}
+        <SignInPrompt />
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex flex-col items-center gap-2 px-3" aria-live="polite">

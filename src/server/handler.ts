@@ -232,6 +232,7 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
     }
 
     case 'POST buy': {
+      if (a.guest) return fail('Sign in with Google to buy and keep your skins.', 403);
       const r = typeof body.bundleId === 'string' ? buyBundle(progress, body.bundleId) : typeof body.itemId === 'string' ? buyItem(progress, body.itemId, now) : null;
       if (!r) return fail('Nothing to buy');
       if (!r.ok) return fail({ coins: 'Not enough coins', owned: 'You already own that', not_for_sale: 'That is not for sale', unknown: 'Unknown item' }[r.error], 409);

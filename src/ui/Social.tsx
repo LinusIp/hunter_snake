@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type BoardResponse } from '../state/api.ts';
-import { claimDailyReward, updateSettings, useApp } from '../state/store.ts';
+import { askSignIn, claimDailyReward, updateSettings, useApp } from '../state/store.ts';
 import { ACHIEVEMENTS, canClaimDaily, levelsCleared, totalStars } from '../shared/progress.ts';
 import { DAILY_REWARDS } from '../shared/catalog.ts';
 import { LEVELS } from '../game/levels.ts';
@@ -182,6 +182,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [mode, setMode] = useState<'link' | 'signin'>('link');
+  const [showEmail, setShowEmail] = useState(false);
   useEffect(() => setName(account.name ?? ''), [account.name]);
   const online = account.status === 'guest' || account.status === 'signed-in';
   const toggle = (label: string, on: boolean, fn: () => void, hint?: string) => (
@@ -203,7 +204,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
           <div className="rounded-2xl bg-black/30 p-4">
             <p className="text-sm">
               {account.status === 'signed-in' && <>✅ Signed in{account.email ? <> as <b>{account.email}</b></> : null}. Your progress is saved to the cloud.</>}
-              {account.status === 'guest' && <>👤 Playing as a <b>guest</b>. Progress is saved to the cloud on this device. Link an account to keep it on any device.</>}
+              {account.status === 'guest' && <>👤 Playing as a <b>guest</b>. Sign in with Google to buy skins and keep everything on any device. Your guest progress comes with you.</>}
               {account.status === 'connecting' && <>⏳ Connecting…</>}
               {account.status === 'offline' && <>📴 Playing offline. Progress is saved on this device only.</>}
               {account.status === 'error' && <>⚠️ Cloud save unavailable: {account.message}. Progress is saved on this device.</>}
@@ -224,14 +225,14 @@ export function Profile({ onBack }: { onBack: () => void }) {
             {online && <p className="mt-1 text-[11px] text-slate-500">Shown on the leaderboard. 3 to 16 letters, numbers, spaces, - or _.</p>}
             {account.status !== 'signed-in' && (
               <div className="mt-4 space-y-2">
-                <button className="btn w-full bg-white py-2.5 text-slate-900" onClick={() => void signInGoogle()}>
-                  <span className="text-lg">G</span> {account.status === 'guest' ? 'Link Google account' : 'Sign in with Google'}
-                </button>
-                <div className="flex gap-2 text-xs">
+                <GoogleButton />
+                <p className="text-center text-[11px] text-slate-500">Needed to buy skins and keep them on any device.</p>
+                {!showEmail && <button className="w-full text-xs text-slate-400 underline underline-offset-4" onClick={() => setShowEmail(true)}>Use email and password instead</button>}
+                {showEmail && <div className="flex gap-2 text-xs">
                   <button className={`rounded-full px-3 py-1 ${mode === 'link' ? 'bg-white/20' : ''}`} onClick={() => setMode('link')}>Create with email</button>
                   <button className={`rounded-full px-3 py-1 ${mode === 'signin' ? 'bg-white/20' : ''}`} onClick={() => setMode('signin')}>Sign in with email</button>
-                </div>
-                <form
+                </div>}
+                {showEmail && <form
                   className="space-y-2"
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -246,7 +247,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
                     <button className="btn btn-primary grow py-2 text-sm" type="submit">{mode === 'link' ? 'Create account' : 'Sign in'}</button>
                     {mode === 'signin' && <button type="button" className="btn btn-ghost px-3 text-xs" onClick={() => email && void resetPassword(email)}>Forgot?</button>}
                   </div>
-                </form>
+                </form>}
               </div>
             )}
             {account.status === 'signed-in' && (
@@ -271,5 +272,53 @@ export function Profile({ onBack }: { onBack: () => void }) {
         </section>
       </div>
     </Screen>
+  );
+}
+
+export function GoogleButton({ label = 'Continue with Google', onDone }: { label?: string; onDone?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="btn w-full bg-white py-3 text-slate-900 hover:bg-slate-100"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        const ok = await signInGoogle();
+        setBusy(false);
+        if (ok) onDone?.();
+      }}
+    >
+      <svg aria-hidden width="20" height="20" viewBox="0 0 48 48">
+        <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+        <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+        <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+      </svg>
+      {busy ? 'Opening Google…' : label}
+    </button>
+  );
+}
+
+/** Shown when a guest tries to buy: buying and keeping skins needs a Google account. */
+export function SignInPrompt() {
+  const { signInPrompt, account } = useApp();
+  if (!signInPrompt) return null;
+  const close = () => askSignIn(null);
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={close}>
+      <div className="panel float-in w-full max-w-sm rounded-3xl p-6 text-center" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sign in">
+        <div className="text-5xl">🐍🔐</div>
+        <h3 className="mt-3 text-lg font-extrabold">{signInPrompt}</h3>
+        <p className="mt-2 text-sm text-slate-300">
+          Your skins, coins, stars and trophies are saved to your Google account, so they follow you to any device.
+          {account.status === 'guest' ? ' Everything you earned as a guest comes with you.' : ''}
+        </p>
+        <div className="mt-5">
+          <GoogleButton onDone={close} />
+        </div>
+        {account.status === 'error' && <p className="mt-3 text-xs text-amber-300">{account.message}</p>}
+        <button className="btn mt-2 w-full py-2 text-sm text-slate-400" onClick={close}>Not now</button>
+      </div>
+    </div>
   );
 }

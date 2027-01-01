@@ -39,6 +39,8 @@ interface AppState {
   account: Account;
   toasts: Toast[];
   busy: boolean;
+  /** Why we're asking the player to sign in with Google (shows the sign-in prompt), or null. */
+  signInPrompt: string | null;
 }
 
 const PROGRESS_KEY = 'hs_progress_v2';
@@ -115,6 +117,7 @@ let state: AppState = {
   account: { status: 'offline' },
   toasts: [],
   busy: false,
+  signInPrompt: null,
 };
 setAudio({ sfx: state.settings.sfx, music: state.settings.music });
 
@@ -218,9 +221,23 @@ async function mutate(local: (p: Progress) => { ok: boolean; achievements?: Achi
   return true;
 }
 
+export const BUY_SIGN_IN = 'Sign in with Google to buy and keep your skins';
+
+export function askSignIn(reason: string | null): void {
+  set({ signInPrompt: reason });
+}
+
+/** Buying needs a Google account: purchases live on the server, so they follow you to any device. */
+function needsAccount(): boolean {
+  if (state.account.status === 'signed-in') return false;
+  askSignIn(BUY_SIGN_IN);
+  return true;
+}
+
 const BUY_ERRORS: Record<string, string> = { coins: 'Not enough coins', owned: 'You already own that', not_for_sale: 'That is not for sale', unknown: 'Unknown item' };
 
 export function purchase(id: string): Promise<boolean> {
+  if (needsAccount()) return Promise.resolve(false);
   return mutate(
     (p) => {
       const r = buyItem(p, id, Date.now());
@@ -231,6 +248,7 @@ export function purchase(id: string): Promise<boolean> {
 }
 
 export function purchaseBundle(id: string): Promise<boolean> {
+  if (needsAccount()) return Promise.resolve(false);
   return mutate(
     (p) => {
       const r = buyBundle(p, id);

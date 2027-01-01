@@ -33,13 +33,13 @@ const as = (uid: string, guest = true): Deps => ({
   verify: async (h) => (h === 'Bearer ok' ? { ok: true, account: { uid, email: '', name: 'x', guest } } : { ok: false, status: 401, message: 'Sign in' }),
   now: () => clock,
 });
-async function call(uid: string, method: string, path: string, body?: unknown) {
+async function call(uid: string, method: string, path: string, body?: unknown, guest = uid.startsWith('g')) {
   const req = new Request('https://hunter-snake.pages.dev/api/' + path, {
     method,
     headers: { authorization: 'Bearer ok', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const res = await handle(req, env, as(uid));
+  const res = await handle(req, env, as(uid, guest));
   return { status: res.status, body: (await res.json()) as any };
 }
 
@@ -117,6 +117,17 @@ describe('api', () => {
     expect(eq.body.progress.equipped.skin).toBe('moss');
     expect((await call('u1', 'POST', 'equip', { kind: 'skin', id: 'galaxy' })).status).toBe(403);
     expect((await call('u1', 'POST', 'buy', { itemId: 'hunterking' })).status).toBe(409);
+  });
+
+  it('guests must sign in with Google to buy', async () => {
+    await call('g1', 'GET', 'me', undefined, true);
+    const r = await call('g1', 'POST', 'buy', { itemId: 'moss' }, true);
+    expect(r.status).toBe(403);
+    expect(r.body.error).toMatch(/Google/);
+    // after linking (same uid, now a Google account) the purchase goes through and is kept
+    const ok = await call('g1', 'POST', 'buy', { itemId: 'moss' }, false);
+    expect(ok.status).toBe(200);
+    expect((await call('g1', 'GET', 'me', undefined, false)).body.progress.owned).toContain('moss');
   });
 
   it('pays the daily reward once a day and tracks the streak', async () => {

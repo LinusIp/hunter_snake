@@ -1,0 +1,71 @@
+import { expect, test } from '@playwright/test';
+import { handle, type Env } from '../../src/server/handler.ts';
+import { fakeD1 } from '../support/fakeD1.ts';
+
+// The real server code answers /api; sign-in is a fake Firebase that hands out "fake.<kind>.<uid>" tokens.
+test('a guest who taps Buy signs in with Google, keeps their progress and buys a skin', async ({ page }) => {
+  const env: Env = { DB: fakeD1() };
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const request = new Request(req.url(), { method: req.method(), headers: req.headers(), body: req.method() === 'POST' ? req.postData() ?? '' : undefined });
+    const res = await handle(request, env, {
+      verify: async (h) => {
+        const m = /^Bearer fake\.(anon|google)\.(\w+)$/.exec(h ?? '');
+        return m ? { ok: true, account: { uid: m[2]!, email: m[1] === 'google' ? 'ana@example.com' : '', name: 'Ana', guest: m[1] === 'anon' } } : { ok: false, status: 401, message: 'Sign in' };
+      },
+    });
+    await route.fulfill({ status: res.status, headers: { 'content-type': 'application/json' }, body: await res.text() });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('hs_settings', JSON.stringify({ quality: 'low', sfx: false }));
+    // a guest who already earned coins on this device
+    localStorage.setItem('hs_progress_v2', JSON.stringify({ v: 2, coins: 900, owned: ['classic'], levels: { '1': { stars: 2, best: 1500, bestTimeMs: 30000, clears: 1 } } }));
+    let user: { uid: string; isAnonymous: boolean; email: string | null } | null = null;
+    let cb: ((u: unknown) => void) | null = null;
+    const wrap = () => (user ? { ...user, getIdToken: async () => `fake.${user!.isAnonymous ? 'anon' : 'google'}.${user!.uid}` } : null);
+    (window as any).__hsFakeAuth = {
+      ready: async () => undefined,
+      current: wrap,
+      onChange: (f: (u: unknown) => void) => (cb = f),
+      guest: async () => {
+        user = { uid: 'guest42', isAnonymous: true, email: null };
+        cb?.(wrap());
+      },
+      // linking keeps the same user id, like Firebase's linkWithPopup
+      google: async () => {
+        user = { uid: user?.uid ?? 'g1', isAnonymous: false, email: 'ana@example.com' };
+        return 'done';
+      },
+      email: async () => undefined,
+      reset: async () => undefined,
+      signOut: async () => {
+        user = null;
+        cb?.(null);
+      },
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Profile and settings/ }).click();
+  await expect(page.getByText(/Playing as a guest/)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+  await page.getByRole('button', { name: /Market/ }).click();
+  await page.getByRole('tab', { name: /Skins/ }).click();
+  await page.getByRole('button', { name: /^Moss/ }).click();
+  await page.getByRole('button', { name: /Sign in to buy/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toContainText('Sign in with Google to buy and keep your skins');
+  await page.getByRole('button', { name: /Continue with Google/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeHidden();
+
+  // the guest's coins came along (migrated on first sign-in, same user id)
+  const buy = page.getByRole('button', { name: /Buy for/ });
+  await expect(buy).toBeVisible();
+  await buy.click();
+  await expect(page.getByText('✓ Equipped').first()).toBeVisible();
+  const row = await env.DB.prepare('SELECT guest, progress FROM players WHERE uid = ?').bind('guest42').first<{ guest: number; progress: string }>();
+  expect(row?.guest).toBe(0);
+  const saved = JSON.parse(row!.progress);
+  expect(saved.owned).toContain('moss');
+  expect(saved.equipped.skin).toBe('moss');
+  expect(saved.levels['1'].stars).toBe(2);
+});

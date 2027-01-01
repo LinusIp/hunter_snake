@@ -29,7 +29,8 @@ function unlockText(item: Item): string | null {
 }
 
 export function Market({ onBack }: { onBack: () => void }) {
-  const { progress, busy } = useApp();
+  const { progress, busy, account } = useApp();
+  const canBuy = account.status === 'signed-in';
   const [tab, setTab] = useState<Tab>('deals');
   const [rarity, setRarity] = useState<Rarity | 'all'>('all');
   const [owned, setOwned] = useState<'all' | 'owned' | 'new'>('all');
@@ -123,7 +124,7 @@ export function Market({ onBack }: { onBack: () => void }) {
                 ) : isForSale(item) ? (
                   <button
                     className="btn btn-gold grow py-2"
-                    disabled={busy || progress.coins < (priceToday(item.id, now) ?? Infinity)}
+                    disabled={busy || (canBuy && progress.coins < (priceToday(item.id, now) ?? Infinity))}
                     onClick={async () => {
                       if (await purchase(item.id)) {
                         play('buy');
@@ -131,7 +132,7 @@ export function Market({ onBack }: { onBack: () => void }) {
                       }
                     }}
                   >
-                    Buy for <Coin n={priceToday(item.id, now) ?? 0} className="text-amber-950" />
+                    {canBuy ? 'Buy for' : 'Sign in to buy ·'} <Coin n={priceToday(item.id, now) ?? 0} className="text-amber-950" />
                   </button>
                 ) : null}
               </div>
@@ -226,7 +227,7 @@ export function Market({ onBack }: { onBack: () => void }) {
                       ) : (
                         <button
                           className="btn btn-gold w-full py-2 text-sm"
-                          disabled={busy || progress.coins < cost}
+                          disabled={busy || (canBuy && progress.coins < cost)}
                           onClick={async () => {
                             if (await purchaseBundle(b.id)) play('buy');
                           }}
