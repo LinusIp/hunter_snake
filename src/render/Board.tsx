@@ -10,7 +10,7 @@ import { Kit, hash, type Built } from './worlds/kit.ts';
 import { kitMaterials } from './worlds/materials.ts';
 import { styleFor } from './worlds/index.ts';
 import { useWorldMood } from './worlds/mood.ts';
-import { iceTile } from './worlds/tiles.ts';
+import { iceTile, setTileWidth } from './worlds/tiles.ts';
 import type { WorldStyle } from './worlds/island.ts';
 
 const PORTAL_COLORS = ['#22d3ee', '#f0abfc', '#fde047', '#86efac'];
@@ -107,6 +107,7 @@ function Floor({ tiles, theme, low }: { tiles: Tile[]; theme: Theme; low: boolea
       const k = new Kit();
       k.ground = -0.5;
       k.lite = low;
+      setTileWidth(style.tileW);
       (v < 0 ? ICE_TILE : (style.tiles[v] ?? style.tiles[0]!))(k, hash(v + 1, 17) * 0.999);
       return { v, cells, built: k.build() };
     });
@@ -141,7 +142,9 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
         mesh.setMatrixAt(i, m);
         const j = 1 + (hash(c.x, c.z, 9) - 0.5) * 0.08;
         col.setRGB(j, j, j);
-        if (scorch && scorch.amount > 0 && hash(c.x, c.z, 21) < scorch.amount * 0.45) col.multiply(burnt);
+        // burnt grass creeps in from the board's edges only, and stays sparse
+        const edge = Math.max(Math.abs(c.x), Math.abs(c.z)) / GRID;
+        if (scorch && scorch.amount > 0 && edge > 0.72 && hash(c.x, c.z, 21) < scorch.amount * 0.35) col.multiply(burnt).multiplyScalar(1.7);
         mesh.setColorAt(i, col);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -152,7 +155,7 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
   return (
     <>
       {built.map((b, i) => (
-        <instancedMesh key={b.mat} ref={(r) => { refs.current[i] = r; }} args={[b.geometry, mats[b.mat], cells.length]} receiveShadow={b.mat !== 'glow'} />
+        <instancedMesh key={b.mat} ref={(r) => { refs.current[i] = r; }} args={[b.geometry, mats[b.mat === 'clay' ? 'ground' : b.mat], cells.length]} receiveShadow={b.mat !== 'glow'} />
       ))}
     </>
   );
