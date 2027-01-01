@@ -7,7 +7,7 @@ import { ABILITIES, HATCHLINGS, INTRO, STAGES } from '../data.ts';
 import { clutchHome, eggCount, eggFound, eggsOfWorld, endingFor, hatchCutscene, hatched, seen, stageOf } from '../logic.ts';
 import { nest, useApp } from '../../state/store.ts';
 import { readyToHatch, warmTimeLeft, warmth } from '../../shared/nest.ts';
-import type { Hatchling } from '../data.ts';
+import { NEST_LINE, type Hatchling } from '../data.ts';
 import { ArtImage, Portrait } from './Portrait.tsx';
 import { EggCounter } from './Hud.tsx';
 import { eggIcon, hatchlingPortrait } from '../art.ts';
@@ -127,6 +127,7 @@ function NestStatus({ h, progress, onHatched }: { h: Hatchling; progress: Progre
   const w = warmth(progress, now);
   return (
     <div>
+      <p className="mb-2 flex items-start gap-2 text-[15px] leading-snug font-bold text-ink-2"><Portrait who={NEST_LINE.who} size={32} /><span><span className="sr-only">Saffra: </span>{NEST_LINE.text}</span></p>
       <div className="well h-3 overflow-hidden rounded-full" role="progressbar" aria-label="Warmth" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(w * 100)}><div className="h-full rounded-full bg-honey" style={{ width: `${Math.max(4, w * 100)}%` }} /></div>
       <p className="mt-1.5 text-sm font-bold text-ink-2">Ready in about {timeLeft(warmTimeLeft(progress, now))}, or sooner: every level you clear warms it by a third.</p>
     </div>
