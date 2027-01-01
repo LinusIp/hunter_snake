@@ -1,0 +1,177 @@
+import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { SoftShadows } from '@react-three/drei';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { THEMES } from '../game/themes.ts';
+import { powerActive, isInvincible } from '../game/engine.ts';
+import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
+import type { Session } from '../state/session.ts';
+import { Board, FogOfWar } from './Board.tsx';
+import { EnemyView, PickupView } from './Actors.tsx';
+import { Scenery } from './Scenery.tsx';
+import { SnakeBody, type SnakeFrame } from './Snake.tsx';
+import { Effects } from './Effects.tsx';
+
+export interface Look { skin: string; hat: string | null; trail: string | null }
+
+export interface SceneProps {
+  session: Session;
+  look: Look;
+  quality: 'high' | 'low';
+  reducedMotion: boolean;
+  view: number; // camera rotation, quarter turns
+  popupLayer: React.RefObject<HTMLDivElement | null>;
+  /** Menu showcase: slow orbit, wider shot. */
+  showcase?: boolean;
+  /** Called every frame; the menu uses it to run the demo bot. */
+  onFrame?: (dtMs: number) => void;
+}
+
+function Environment() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    (window as unknown as { __gl?: unknown }).__gl = gl;
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = 0.35;
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+function CameraRig({ session, view, showcase, reducedMotion }: { session: Session; view: number; showcase?: boolean; reducedMotion: boolean }) {
+  const { camera, size } = useThree();
+  const yaw = useRef(view * (Math.PI / 2));
+  const target = useRef(new THREE.Vector3());
+  const orbit = useRef(0);
+  useFrame((_, delta) => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const portrait = size.width / size.height < 0.9;
+    const desiredFov = portrait ? 55 : 45;
+    if (cam.fov !== desiredFov) {
+      cam.fov = desiredFov;
+      cam.updateProjectionMatrix();
+    }
+    const goalYaw = view * (Math.PI / 2) + (showcase ? orbit.current : 0);
+    if (showcase) orbit.current += delta * (reducedMotion ? 0.02 : 0.08);
+    let d = goalYaw - yaw.current;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    yaw.current += d * Math.min(1, delta * 6);
+    const head = session.state.snake[0] ?? { x: 0, z: 0 };
+    const follow = portrait && !showcase;
+    const tx = follow ? Math.max(-4, Math.min(4, head.x)) : 0;
+    const tz = follow ? Math.max(-4, Math.min(4, head.z)) : 0;
+    target.current.lerp(new THREE.Vector3(tx, 0, tz), Math.min(1, delta * 3));
+    const dist = showcase ? 21 : portrait ? 21 : 18.5 * Math.max(1, 1.5 / (size.width / size.height));
+    const pitch = portrait ? 1.0 : showcase ? 0.62 : 0.8;
+    const sh = session.shake * (reducedMotion ? 0 : 0.35);
+    cam.position.set(
+      target.current.x + Math.sin(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
+      Math.sin(pitch) * dist + (Math.random() - 0.5) * sh,
+      target.current.z + Math.cos(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
+    );
+    cam.lookAt(target.current.x, -0.5, target.current.z + (showcase ? 0 : -0.5));
+  });
+  return null;
+}
+
+function Actors({ session }: { session: Session }) {
+  useSyncExternalStore(session.subscribe, session.getVersion);
+  const s = session.state;
+  const theme = THEMES[s.level.theme];
+  const get = () => session.state;
+  return (
+    <group>
+      {s.enemies.map((e) => (
+        <EnemyView key={e.id} id={e.id} kind={e.kind} state={get} theme={theme} bossIndex={s.level.world} />
+      ))}
+      {s.pickups.map((p) => (
+        <PickupView key={p.id} pickup={p} theme={theme} state={get} />
+      ))}
+    </group>
+  );
+}
+
+function World({ session, look, quality, reducedMotion, view, popupLayer, showcase, onFrame }: SceneProps) {
+  const s = session.state;
+  const theme = THEMES[s.level.theme];
+  const skin = (ITEM_BY_ID.get(look.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem;
+  const hat = look.hat ? (ITEM_BY_ID.get(look.hat) as HatItem | undefined) : null;
+  const trail = look.trail ? (ITEM_BY_ID.get(look.trail) as TrailItem | undefined) : null;
+  const dark = theme.isNight;
+  const frame = useMemo(() => {
+    const f: SnakeFrame = { segments: [], prev: [], t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true };
+    return () => {
+      const st = session.state;
+      f.segments = st.snake;
+      f.prev = st.prevSnake;
+      const span = Math.max(1, st.nextStepAt - st.lastStepAt);
+      f.t = st.status === 'playing' && session.countdown <= 0 ? Math.max(0, Math.min(1, (st.time - st.lastStepAt) / span)) : 1;
+      f.dir = st.dir;
+      f.invincible = isInvincible(st);
+      f.raging = powerActive(st, 'rage');
+      f.shielded = st.power.shield;
+      f.teleported = st.teleported;
+      f.alive = st.status !== 'lost';
+      return f;
+    };
+  }, [session]);
+  const drain = useMemo(() => () => {
+    const out = session.fx;
+    session.fx = [];
+    return out;
+  }, [session]);
+  useFrame((_, delta) => {
+    onFrame?.(delta * 1000);
+  });
+
+  return (
+    <>
+      {quality === 'high' && <SoftShadows size={15} focus={0.5} samples={8} />}
+      <Environment />
+      <ambientLight intensity={theme.ambientIntensity} color={theme.lightColor} />
+      <directionalLight
+        position={[10, 20, 5]}
+        intensity={dark ? 0.6 : 1.5}
+        castShadow={quality === 'high'}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-14}
+        shadow-camera-right={14}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
+        color={theme.lightColor}
+      />
+      {dark && theme.glow && <pointLight position={[-10, 5, -10]} intensity={0.8} color={theme.glow} />}
+      <Scenery theme={theme} quality={quality} weather={!reducedMotion || quality === 'high'} />
+      <Board key={session.id} state={() => session.state} theme={theme} />
+      <Actors session={session} />
+      <SnakeBody frame={frame} skin={skin} hat={hat ?? null} trail={trail ?? null} />
+      {s.level.fog && !showcase && <FogOfWar state={() => session.state} radius={s.level.fog} />}
+      <Effects drain={drain} popupLayer={popupLayer} reducedMotion={reducedMotion} />
+      <CameraRig session={session} view={view} showcase={showcase} reducedMotion={reducedMotion} />
+    </>
+  );
+}
+
+export function GameScene(props: SceneProps) {
+  return (
+    <Canvas
+      shadows={props.quality === 'high'}
+      dpr={props.quality === 'high' ? [1, 2] : [1, 1.25]}
+      camera={{ position: [0, 14, 11], fov: 45, near: 0.5, far: 200 }}
+      gl={{ antialias: props.quality === 'high', powerPreference: 'high-performance' }}
+      className="block h-full w-full"
+    >
+      <Suspense fallback={null}>
+        <World {...props} />
+      </Suspense>
+    </Canvas>
+  );
+}

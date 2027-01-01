@@ -577,6 +577,7 @@ function moveTo(s: GameState, e: Enemy, p: Vec): void {
   if (dx || dz) e.facing = dx > 0 ? 'RIGHT' : dx < 0 ? 'LEFT' : dz > 0 ? 'DOWN' : 'UP';
   e.prev = { ...e.pos };
   e.pos = { ...p };
+  e.movedAt = s.time;
 }
 
 /** Next cell on a shortest path from `from` toward `to`, avoiding blocked cells. */

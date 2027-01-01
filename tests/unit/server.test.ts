@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import { handle, capMigrated, type D1Like, type D1Stmt, type Deps, type Env } from '../../src/server/handler.ts';
+import { LEVELS } from '../../src/game/levels.ts';
+import { createGame, resultOf } from '../../src/game/engine.ts';
+import { autoplay } from '../../src/game/bot.ts';
+import { checkName } from '../../src/shared/validate.ts';
+import { newProgress } from '../../src/shared/progress.ts';
+import type { RunResult } from '../../src/shared/progress.ts';
+
+/** D1's API over Node's built-in SQLite. */
+function fakeD1(): D1Like {
+  const db = new DatabaseSync(':memory:');
+  const stmt = (sql: string, args: unknown[] = []): D1Stmt => ({
+    bind: (...v: unknown[]) => stmt(sql, v),
+    first: async <T,>() => (db.prepare(sql).get(...(args as never[])) as T) ?? null,
+    all: async <T,>() => ({ results: db.prepare(sql).all(...(args as never[])) as T[] }),
+    run: async () => db.prepare(sql).run(...(args as never[])),
+  });
+  return {
+    prepare: (sql) => stmt(sql),
+    batch: async (list) => {
+      const out = [];
+      for (const s of list) out.push(await s.run());
+      return out;
+    },
+  };
+}
+
+let env: Env;
+let clock = Date.UTC(2027, 0, 4, 12);
+const as = (uid: string, guest = true): Deps => ({
+  verify: async (h) => (h === 'Bearer ok' ? { ok: true, account: { uid, email: '', name: 'x', guest } } : { ok: false, status: 401, message: 'Sign in' }),
+  now: () => clock,
+});
+async function call(uid: string, method: string, path: string, body?: unknown) {
+  const req = new Request('https://hunter-snake.pages.dev/api/' + path, {
+    method,
+    headers: { authorization: 'Bearer ok', 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const res = await handle(req, env, as(uid));
+  return { status: res.status, body: (await res.json()) as any };
+}
+
+function winRun(levelId: number): RunResult {
+  const level = LEVELS[levelId - 1]!;
+  for (let seed = 0; seed < 8; seed++) {
+    const r = resultOf(autoplay(createGame(level, level.seed + seed * 101)));
+    if (r.won) return r;
+  }
+  throw new Error('bot could not win ' + levelId);
+}
+
+beforeEach(() => {
+  env = { DB: fakeD1() };
+  clock += 86_400_000;
+});
+
+describe('api', () => {
+  it('health needs no sign-in', async () => {
+    const res = await handle(new Request('https://x/api/health'), env);
+    expect(await res.json()).toMatchObject({ ok: true, levels: 110 });
+  });
+
+  it('refuses requests without a valid token', async () => {
+    const res = await handle(new Request('https://x/api/me', { headers: { authorization: 'Bearer nope' } }), env, as('a'));
+    expect(res.status).toBe(401);
+  });
+
+  it('creates a player with a friendly default name', async () => {
+    const r = await call('u1', 'GET', 'me');
+    expect(r.status).toBe(200);
+    expect(r.body.profile.name).toMatch(/Snake\d{4}$/);
+    expect(r.body.progress.coins).toBe(200);
+    expect(r.body.profile.migrated).toBe(false);
+  });
+
+  it('accepts a real run, pays coins, and ranks it', async () => {
+    await call('u1', 'GET', 'me');
+    const run = winRun(1);
+    clock += run.timeMs + 5000;
+    const r = await call('u1', 'POST', 'result', run);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.progress.levels['1'].stars).toBeGreaterThan(0);
+    expect(r.body.outcome.coins).toBeGreaterThanOrEqual(50);
+    const board = await call('u1', 'GET', 'leaderboard?board=level&level=1');
+    expect(board.body.entries[0]).toMatchObject({ rank: 1, me: true, value: run.score });
+    const stars = await call('u1', 'GET', 'leaderboard?board=stars');
+    expect(stars.body.entries).toHaveLength(1);
+  });
+
+  it('rejects made-up scores, locked levels and instant results', async () => {
+    await call('u1', 'GET', 'me');
+    const run = winRun(1);
+    clock += 600_000;
+    expect((await call('u1', 'POST', 'result', { ...run, score: 9_999_999 })).status).toBe(422);
+    clock += 600_000;
+    expect((await call('u1', 'POST', 'result', { ...run, levelId: 50 })).status).toBe(403);
+    clock += 600_000;
+    expect((await call('u1', 'POST', 'result', { ...run, timeMs: 100, steps: 1 })).status).toBe(422);
+    clock += 600_000;
+    expect((await call('u1', 'POST', 'result', run)).status).toBe(200);
+    // immediately again: faster than the game can be played
+    expect((await call('u1', 'POST', 'result', run)).status).toBe(429);
+  });
+
+  it('sells items at the listed price and refuses when short of coins', async () => {
+    await call('u1', 'GET', 'me');
+    const poor = await call('u1', 'POST', 'buy', { itemId: 'galaxy' });
+    expect(poor.status).toBe(409);
+    const ok = await call('u1', 'POST', 'buy', { itemId: 'moss' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.progress.owned).toContain('moss');
+    expect(ok.body.progress.coins).toBeLessThan(200);
+    const eq = await call('u1', 'POST', 'equip', { kind: 'skin', id: 'moss' });
+    expect(eq.body.progress.equipped.skin).toBe('moss');
+    expect((await call('u1', 'POST', 'equip', { kind: 'skin', id: 'galaxy' })).status).toBe(403);
+    expect((await call('u1', 'POST', 'buy', { itemId: 'hunterking' })).status).toBe(409);
+  });
+
+  it('pays the daily reward once a day and tracks the streak', async () => {
+    const a = await call('u1', 'POST', 'daily', {});
+    expect(a.status).toBe(200);
+    expect((await call('u1', 'POST', 'daily', {})).status).toBe(409);
+    clock += 86_400_000;
+    const b = await call('u1', 'POST', 'daily', {});
+    expect(b.body.progress.daily.streak).toBe(2);
+  });
+
+  it('migrates local progress once, capped', async () => {
+    const local = newProgress();
+    local.coins = 999_999;
+    local.owned.push('cosmos', 'prism', 'moss', 'hunterking');
+    local.levels['1'] = { stars: 3, best: 99_999_999, bestTimeMs: 1, clears: 3 };
+    local.levels['2'] = { stars: 2, best: 900, bestTimeMs: 20000, clears: 1 };
+    local.levels['9'] = { stars: 3, best: 900, bestTimeMs: 20000, clears: 1 }; // gap: dropped
+    await call('u2', 'GET', 'me');
+    const m = await call('u2', 'POST', 'migrate', { progress: local });
+    const p = m.body.progress;
+    expect(p.coins).toBeLessThanOrEqual(3000);
+    expect(p.levels['1'].best).toBeLessThanOrEqual(LEVELS[0]!.maxScore);
+    expect(p.levels['9']).toBeUndefined();
+    expect(p.owned).toContain('moss');
+    expect(p.owned).not.toContain('hunterking');
+    const again = await call('u2', 'POST', 'migrate', { progress: { ...local, coins: 5 } });
+    expect(again.body.progress.coins).toBe(p.coins);
+    expect(capMigrated(null).coins).toBe(200);
+  });
+
+  it('renames with a filter', async () => {
+    await call('u1', 'GET', 'me');
+    expect((await call('u1', 'POST', 'name', { name: 'Speedy Sam' })).body.profile.name).toBe('Speedy Sam');
+    expect((await call('u1', 'POST', 'name', { name: 'sh1t head' })).status).toBe(400);
+    expect((await call('u1', 'POST', 'name', { name: 'x' })).status).toBe(400);
+  });
+});
+
+describe('names', () => {
+  it('allows ordinary names and blocks abuse', () => {
+    for (const ok of ['SpicySnake', 'Grape Ape', 'Essex Eel', 'Peacock', 'Class Act']) expect(checkName(ok).ok, ok).toBe(true);
+    for (const bad of ['fuuuck', 'N4zi', 'b1tch queen', 'Admin', 'kkk']) expect(checkName(bad).ok, bad).toBe(false);
+  });
+});

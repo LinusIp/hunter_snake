@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('hs_settings', JSON.stringify({ quality: 'low', sfx: false })));
+});
+
+test('menu, level select, play, pause, result', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?debug');
+  await expect(page.getByRole('heading', { name: 'HUNTER' })).toBeVisible();
+  await page.getByRole('button', { name: /PLAY/ }).first().click();
+  await expect(page.getByText('SELECT LEVEL')).toBeVisible();
+  await page.getByRole('button', { name: /Green Valley/ }).click();
+  await page.getByRole('button', { name: /START/ }).click();
+  await expect(page.getByText('Eat 5 castles')).toBeVisible();
+  // wait for the countdown to finish, then steer
+  await page.waitForFunction(() => (window as any).__hs?.session?.countdown <= 0, null, { timeout: 30_000 });
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'LEFT', null, { timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('PAUSED')).toBeVisible();
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await expect(page.getByText('PAUSED')).toBeHidden();
+  // let the snake crash into the wall
+  await expect(page.getByText(/GAME OVER|LEVEL CLEAR/)).toBeVisible({ timeout: 45_000 });
+  expect(errors).toEqual([]);
+});
+
+test('market, trophies, leaderboard and profile open', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Market/ }).click();
+  await expect(page.getByText('MARKET')).toBeVisible();
+  await page.getByRole('tab', { name: /Skins/ }).click();
+  await expect(page.getByRole('button', { name: /Emerald/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /Trophies/ }).click();
+  await expect(page.getByText('First Bite')).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /Ranks/ }).click();
+  await expect(page.getByText('LEADERBOARD')).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /Profile and settings/ }).click();
+  await expect(page.getByText('PROFILE & SETTINGS')).toBeVisible();
+});

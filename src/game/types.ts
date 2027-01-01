@@ -78,6 +78,7 @@ export interface Enemy {
   hp?: number;
   stunnedUntil?: number;
   nextMoveAt: number;
+  movedAt?: number;
 }
 
 export interface Pickup {
