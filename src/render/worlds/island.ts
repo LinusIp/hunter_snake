@@ -71,6 +71,8 @@ export interface LakeInfo {
   cells: LandCell[];
   level: number;
   lip: { x: number; z: number; dx: number; dz: number } | null;
+  /** set by buildIsland when the style has a pool below the fall */
+  pool?: { x: number; y: number; z: number; r: number };
 }
 
 export interface WorldStyle {
@@ -90,7 +92,7 @@ export interface WorldStyle {
   under: 'rock' | 'roots' | 'cloud' | 'girder' | 'crystal' | 'ring' | 'ice' | 'candy';
   reach: number;
   wobble: number;
-  lake?: { deep: string; shallow: string; fall: string; bed: string; glow?: number; opacity?: number; dry?: string };
+  lake?: { deep: string; shallow: string; fall: string; bed: string; glow?: number; opacity?: number; dry?: string; river?: boolean; pool?: boolean };
   /** a wall in a cell, ground at 0, nothing above ~1.05 */
   wall: (k: Kit, nb: Nb, v: number) => void;
   dress: (c: WorldCtx) => void;
@@ -100,6 +102,8 @@ export interface WorldStyle {
   tileMat?: 'clay' | 'gloss' | 'metal';
   /** floor overlay caustics strength (reef etc.) */
   caustics?: number;
+  /** vines hanging down the cliff faces */
+  vines?: boolean;
   /** a built border on the rim ring (Clockwork's brass wall, Neon's rail...), drawn instead of boulders there */
   rimWall?: (k: Kit, o: { along: 'x' | 'z'; corner: boolean; post: boolean }, v: number) => void;
   /** light shafts from above (reef, caverns) */
@@ -138,7 +142,11 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
   if (st.lake) {
     const cx = -(GRID + st.reach * 0.55 + 1.2);
     const cz = -(GRID + 1.0);
-    const lc = cells.filter((c) => c.d >= 2 && Math.hypot(c.x - cx, c.z - cz) < 2.4);
+    // a river winds down the left side from a pond at the back and leaves over the front edge; otherwise a round lake
+    const riverX = (z: number) => -(GRID + 2.6) + Math.sin(z * 0.33 + 1) * 0.7;
+    const lc = st.lake.river
+      ? cells.filter((c) => c.d >= 2 && c.x < -GRID && (Math.abs(c.x - riverX(c.z)) <= 0.6 || Math.hypot(c.x - cx, c.z - cz) < 1.6))
+      : cells.filter((c) => c.d >= 2 && Math.hypot(c.x - cx, c.z - cz) < 2.4);
     for (const c of lc) {
       c.water = true;
       c.raised = false;
@@ -148,10 +156,10 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
     let lip: LakeInfo['lip'] = null;
     let best = -1;
     for (const c of lc) {
-      const dx = Math.abs(c.x) >= Math.abs(c.z) ? Math.sign(c.x) : 0;
-      const dz = dx === 0 ? Math.sign(c.z) : 0;
+      const dx = st.lake.river ? 0 : Math.abs(c.x) >= Math.abs(c.z) ? Math.sign(c.x) : 0;
+      const dz = st.lake.river ? 1 : dx === 0 ? Math.sign(c.z) : 0;
       if (!map.has(key(c.x + dx, c.z + dz))) {
-        const score = Math.abs(c.x) + Math.abs(c.z);
+        const score = st.lake.river ? c.z : Math.abs(c.x) + Math.abs(c.z);
         if (score > best) {
           best = score;
           lip = { x: c.x, z: c.z, dx, dz };
@@ -258,7 +266,44 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
         k.ground = c.top - 3;
         k.caps('#5b4228', c.x + Math.sign(c.x) * 0.5, c.top - 1.4, c.z + Math.sign(c.z) * 0.5, 0.045, 1.4 + hash(c.z, c.x) * 1.2, { seg: 5, mat: 'sway', rz: 0.1 });
       }
+  // vines hanging down the cliff faces (concept 10)
+  const map2 = new Set(cells.map((o) => `${o.x},${o.z}`));
+  if (st.vines)
+    for (const c of cells) {
+      if (!c.edge || c.water || hash(c.x, c.z, 61) > 0.38) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (map2.has(`${c.x + dx},${c.z + dz}`) || Math.max(Math.abs(c.x + dx), Math.abs(c.z + dz)) <= GRID) continue;
+        const len = 0.6 + hash(c.x, c.z, 62) * 1.2;
+        k.ground = c.top - 0.5 - len;
+        for (let i = 0; i < 3; i++) {
+          const t = (i - 1) * 0.28 + (hash(i, c.x, c.z) - 0.5) * 0.1;
+          const l = len * (0.6 + hash(i, c.z, 63) * 0.5);
+          const px = c.x + dx * 0.5 + (dz ? t : 0);
+          const pz = c.z + dz * 0.5 + (dx ? t : 0);
+          k.caps('#4f8a35', px + dx * 0.02, c.top - 0.1 - l / 2, pz + dz * 0.02, 0.025, l, { seg: 4, mat: 'sway' });
+          for (let j = 0; j < 3; j++) k.ball(j % 2 ? '#5f9e3e' : '#6fae45', px + dx * 0.05, c.top - 0.15 - (j + 0.5) * (l / 3), pz + dz * 0.05, 0.08, 0.06, 0.08, { seg: 5, mat: 'sway', noAo: true });
+        }
+        break;
+      }
+    }
   k.defMat = 'clay';
+  if (lake?.lip && st.lake?.pool) {
+    // the pool the waterfall lands in, with rocks and lily pads, on a little islet of its own
+    const { x, z, dx, dz } = lake.lip;
+    const px = x + dx * 2.2;
+    const pz = z + dz * 2.2;
+    const py = lake.level - 7.2;
+    k.ground = py - 1;
+    k.cyl('#8d5b36', px, py - 0.55, pz, 2.2, 1.6, 1.0, { seg: 12 });
+    k.cone('#7d6f86', px, py - 2.4, pz, 1.7, 2.8, { rx: Math.PI, seg: 7, flat: true });
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      k.rock(i % 2 ? '#8e8a99' : '#a29eab', px + Math.cos(a) * 1.9, py + 0.1, pz + Math.sin(a) * 1.9, 0.35, 0.45 + hash(i, 5) * 0.35, 0.3);
+    }
+    for (let i = 0; i < 5; i++) k.ball('#ffffff', px - dx * 1.2 + (dz ? (i - 2) * 0.25 : 0), py + 0.08, pz - dz * 1.2 + (dx ? (i - 2) * 0.25 : 0), 0.22, 0.12, 0.22, { seg: 7, noAo: true });
+    for (let i = 0; i < 5; i++) k.cyl('#5fa83d', px + Math.cos(i * 1.9) * 1.1, py + 0.02, pz + Math.sin(i * 1.9) * 1.1, 0.2, 0.2, 0.025, { seg: 10 });
+    lake.pool = { x: px, y: py, z: pz, r: 1.9 };
+  }
   if (lake?.lip) {
     // foam where the water tips over
     const { x, z, dx, dz } = lake.lip;

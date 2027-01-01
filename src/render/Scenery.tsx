@@ -5,12 +5,21 @@ import * as THREE from 'three';
 import { spriteTexture } from './textures.ts';
 import type { Theme, Weather } from '../game/themes.ts';
 import { WorldScene } from './worlds/WorldScene.tsx';
+import { setWorldMood } from './worlds/mood.ts';
 
 /**
  * Everything that isn't the game: the sky, the weather and the world itself (the floating island, its props, the
  * backdrop and life; see src/render/worlds and docs/worlds.md). The board's own tiles and walls are in Board.tsx.
  */
-export function Scenery({ theme, quality, weather = true }: { theme: Theme; quality: 'high' | 'low'; weather?: boolean }) {
+/**
+ * `damage` (0..1) and `restored` are the story's world state (see src/story/logic.ts worldRestored). Left out, the
+ * scene follows the shared mood from src/render/worlds/mood.ts, which defaults to an untouched world.
+ */
+export function Scenery({ theme, quality, weather = true, damage, restored }: { theme: Theme; quality: 'high' | 'low'; weather?: boolean; damage?: number; restored?: boolean }) {
+  // the board's tiles and walls read the shared mood, so props given here are passed on to it
+  useEffect(() => {
+    if (damage !== undefined || restored !== undefined) setWorldMood({ damage: damage ?? 0, restored: restored ?? false });
+  }, [damage, restored]);
   return (
     <group>
       <color attach="background" args={[theme.art.skyHorizon]} />
@@ -30,7 +39,7 @@ export function Scenery({ theme, quality, weather = true }: { theme: Theme; qual
       )}
       {theme.isNight && <Stars radius={80} depth={50} count={quality === 'high' ? 2500 : 1000} factor={4} saturation={0} fade speed={0.5} />}
       {weather && theme.weather.map((w, i) => <WeatherVFX key={i} w={quality === 'high' ? w : { ...w, count: Math.round(w.count * 0.4) }} />)}
-      <WorldScene theme={theme} quality={quality} still={!weather} />
+      <WorldScene theme={theme} quality={quality} still={!weather} damage={damage} restored={restored} />
     </group>
   );
 }
