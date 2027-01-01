@@ -1,7 +1,7 @@
 /**
  * Model lab (dev only, not part of the build): renders one model on a plain studio background so it can be
  * compared with its concept art. Open /src/render/models/lab.html?m=dragon&view=side in `npm run dev`.
- *   m     dragon | lime | phoenix | mech | <any skin id> | people | apple | evo | plain (every block skin; from, count)
+ *   m     dragon | lime | phoenix | mech | <any skin id> | people | apple | evo | hatch (world, yaw, hop) | plain (every block skin; from, count)
  *   view  side | front | three | top
  *   pose  line | curl
  *   n     number of blocks
@@ -21,6 +21,7 @@ import { Apple } from './Apple.tsx';
 import { EvolutionLineup } from './Evolution.tsx';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { GlbLab } from './Glb.tsx';
+import { Hatchling } from './Hatchling.tsx';
 import { ShopSnake } from './ShopPose.tsx';
 import { FitCam, FitDragon, FitModel } from './Fit.tsx';
 import { DragonHead } from './Heads.tsx';
@@ -70,6 +71,10 @@ function Cam() {
     } else if (m === 'apple') {
       c.position.set(0, 0.9, 2.4);
       c.lookAt(0, -0.1, 0);
+    } else if (m === 'hatch') {
+      const one = q.has('world');
+      c.position.set(0, one ? 0.7 : 2.4, one ? 2.6 : 8.2);
+      c.lookAt(0, one ? 0 : -0.1, 0);
     } else if (m === 'plain') {
       c.position.set(0, 17, 23);
       c.lookAt(0, -0.5, 0.6);
@@ -110,6 +115,13 @@ function Snake() {
   }, [segs, dir]);
   const stage = q.has('stage') ? num('stage', 3) : undefined;
   return <SnakeBody frame={frame} skin={skin} alwaysTrail={flag('calm')} stage={stage} />;
+}
+
+/** The eleven rescued hatchlings; `world` shows one, `yaw` turns them. */
+function Hatchlings() {
+  const one = num('world', 0);
+  const all = one ? [one] : Array.from({ length: 11 }, (_, i) => i + 1);
+  return <group>{all.map((w, i) => <group key={w} position={one ? [0, -0.5, 0] : [((i % 6) - (i < 6 ? 2.5 : 2)) * 1.25, -0.5, i < 6 ? -1 : 0.9]} rotation={[0, Math.PI + num('yaw', 0.35), 0]}><Hatchling world={w} still={flag('still')} hop={num('hop', 0)} /></group>)}</group>;
 }
 
 /** Every skin without a sculpted model, in rows (`from` and `count` page through them). */
@@ -194,7 +206,7 @@ function Scene() {
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {m === 'hatch' ? <Hatchlings /> : m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('sheet') || view === 'row' ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} row={view === 'row'} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
     </>
   );
