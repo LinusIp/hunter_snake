@@ -23,6 +23,8 @@ import { blockScrews, chamferBox } from './models/mech.ts';
 import { featherGeo } from './models/feathers.ts';
 import { MAX_STAGE, stageParts } from './models/stages.ts';
 import { Crown, EGG_TOOTH, Frill, LEGS_GEO, Mane } from './models/EvoParts.tsx';
+import { GlbHead, GlbWings, PartView, useSkinParts } from './models/Glb.tsx';
+import { Burst } from './models/Breath.tsx';
 import { emberFlake } from './models/sprites.ts';
 
 type Seg = 'tube' | 'box' | 'sphere' | 'octa' | 'rock' | 'wagon' | 'vertebra' | 'capsule';
@@ -344,6 +346,9 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color(), top: new THREE.Color(look.top), alt: new THREE.Color(look.alt), red: new THREE.Color('#ff3b2f') }), [look]);
   const tail = useRef(new THREE.Vector3());
   const mech = look.face === 'mech' && concept;
+  // sculpted parts (Tripo), when this skin has them and they have loaded; not for evolution stages
+  const glb = useSkinParts(stage === undefined && !lookProp ? skin.id : '');
+  const glbBlocks = useRef<THREE.InstancedMesh[]>([]);
   const plates = def.attach === 'armour' && (!EP || EP.plates > 0);
   const crest = !!EP?.crest;
   const legs = useRef<THREE.InstancedMesh>(null);
@@ -503,7 +508,15 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.visible = visible;
+    mesh.visible = visible && !glb.block;
+    // sculpted blocks take the procedural blocks' places
+    for (const gm of glbBlocks.current) {
+      if (!gm) continue;
+      gm.instanceMatrix.array.set(mesh.instanceMatrix.array.subarray(0, count * 16));
+      gm.count = count;
+      gm.instanceMatrix.needsUpdate = true;
+      gm.visible = visible;
+    }
     for (const r of [blobs.current, joints.current, rings.current, screws.current]) {
       if (!r) continue;
       r.count = count;
@@ -549,15 +562,19 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
   return (
     <group>
       <instancedMesh ref={body} args={[segGeo, mats.body, MAX]} castShadow receiveShadow frustumCulled={false} />
-      {(def.seg === 'box' || mech) && !def.opacity && <instancedMesh ref={joints} args={[jointGeo(look), jointMat ?? mats.body, MAX]} receiveShadow frustumCulled={false} />}
+      {glb.block?.batches.map((b, i) => (
+        <instancedMesh key={i} ref={(m) => { if (m) glbBlocks.current[i] = m; }} args={[b.geometry, b.material, MAX]} castShadow receiveShadow frustumCulled={false} />
+      ))}
+      {(def.seg === 'box' || mech) && !def.opacity && !glb.block && <instancedMesh ref={joints} args={[jointGeo(look), jointMat ?? mats.body, MAX]} receiveShadow frustumCulled={false} />}
       {mech && <instancedMesh ref={rings} args={[RING_GEO(), glowMat(look.iris, 2.2), MAX]} frustumCulled={false} />}
       {mech && <instancedMesh ref={screws} args={[geo(`mech-screws-${bw}`, () => blockScrews(bw, bh, bl)), matteMat('#24272a', 0.35, 0.8), MAX]} frustumCulled={false} />}
       <instancedMesh ref={blobs} args={[BLOB_GEO, getBlobMat(), MAX]} frustumCulled={false} renderOrder={1} />
-      {def.attach && !mech && <instancedMesh key={crest ? 'crest' : 'att'} ref={att} args={[crest ? getAttach('spines') : def.attach === 'armour' ? PLATE_GEO() : getAttach(def.attach), accentMat, MAX]} castShadow frustumCulled={false} />}
+      {def.attach && !mech && !glb.block && <instancedMesh key={crest ? 'crest' : 'att'} ref={att} args={[crest ? getAttach('spines') : def.attach === 'armour' ? PLATE_GEO() : getAttach(def.attach), accentMat, MAX]} castShadow frustumCulled={false} />}
       {!!EP?.legs && <instancedMesh ref={legs} args={[LEGS_GEO(), mats.body, 4]} castShadow frustumCulled={false} />}
       {look.tail !== 'none' && (
         <group ref={tailTip}>
-          {look.tail === 'spike' && tailMat && <mesh geometry={SPIKE_GEO()} material={tailMat} castShadow />}
+          {glb.tail && <PartView part={glb.tail} />}
+          {look.tail === 'spike' && tailMat && !glb.tail && <mesh geometry={SPIKE_GEO()} material={tailMat} castShadow />}
           {look.tail === 'round' && tailMat && <mesh geometry={NUB_GEO()} material={tailMat} castShadow />}
           {look.tail === 'mech' && tailMat && (
             <>
@@ -569,15 +586,21 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         </group>
       )}
       <group ref={head}>
-        {face === 'dragon' && <DragonHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} horns={EP ? EP.horns : 1} fierce={EP ? EP.fierce : 1} goldHorns={EP?.goldHorns} smoke={EP?.smoke} />}
-        {face === 'cute' && <CuteHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} nubs={EP ? EP.nubs : 0} brows={!!EP?.brows} />}
+        {glb.head && (
+          <>
+            <GlbHead part={glb.head} frame={getFrame} />
+            {face === 'dragon' && <Burst frame={getFrame} at={[0, 0.0, -1.15]} dir={[0, 0.12, -1]} />}
+          </>
+        )}
+        {!glb.head && face === 'dragon' && <DragonHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} horns={EP ? EP.horns : 1} fierce={EP ? EP.fierce : 1} goldHorns={EP?.goldHorns} smoke={EP?.smoke} />}
+        {!glb.head && face === 'cute' && <CuteHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} nubs={EP ? EP.nubs : 0} brows={!!EP?.brows} />}
         {face === 'cute' && skin.shape && <CuteExtras shape={skin.shape} mat={mats.head} pose={pose} />}
         {EP?.eggTooth && <mesh geometry={EGG_TOOTH()} material={gloss('#fffaf0')} position={[0, 0.2, -0.5]} />}
         {!!EP?.frill && <Frill color={look.band} rib={look.plate ?? '#c39a45'} frame={getFrame} />}
         {EP?.crown && <Crown />}
         {!!EP?.mane && <Mane frame={getFrame} />}
-        {face === 'phoenix' && <PhoenixHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
-        {face === 'mech' && <MechHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
+        {!glb.head && face === 'phoenix' && <PhoenixHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
+        {!glb.head && face === 'mech' && <MechHead frame={getFrame} look={look} mat={mats.head} calm={calm} low={low} />}
         {face === 'keep' && (clayHead ? <ClayHead skin={skin} material={mats.head} frame={getFrame} variant={clayHead} blocky /> : <ShapedHead skin={skin} mats={mats} accent={accentMat} pose={pose} />)}
         {hat && (
           <group position={[0, headTopY, 0.02]}>
@@ -590,7 +613,8 @@ export function ShapedSnake({ frame, skin, hat, trail, alwaysTrail, stage, look:
         {def.extras?.includes('smoke') && <Smoke pose={pose} />}
       </group>
       <group ref={neck}>
-        {def.wings && wingSize > 0.01 && (def.wings.kind === 'bat'
+        {glb.wing && <GlbWings part={glb.wing} pose={pose} calm={calm} />}
+        {!glb.wing && def.wings && wingSize > 0.01 && (def.wings.kind === 'bat'
           ? <BatWings pose={pose} calm={calm} low={low} size={wingSize} />
           : def.wings.kind === 'feather'
             ? <FeatherWings pose={pose} calm={calm} low={low} size={calm ? 1 : 0.72} />

@@ -19,6 +19,12 @@ import type { Dir, Vec } from '../../game/types.ts';
 import { Person, type Act, type Role } from '../People.tsx';
 import { Apple } from './Apple.tsx';
 import { EvolutionLineup } from './Evolution.tsx';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { GlbLab } from './Glb.tsx';
+import { DragonHead } from './Heads.tsx';
+import { DRAGON_LOOK } from './looks.ts';
+import { clay } from './clay.ts';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d);
@@ -42,7 +48,16 @@ function Cam() {
   useEffect(() => {
     const c = camera as THREE.PerspectiveCamera;
     const n = num('n', 14);
-    if (m === 'people') {
+    if (m === 'glb' || m === 'part') {
+      // one sculpted part, seen as in its concept crop
+      const part = q.get('part') ?? 'head';
+      const d = part === 'whole' ? 6.5 : part === 'head' ? 3.4 : 2.8;
+      const y = part === 'whole' ? 0.7 : 0.1;
+      if (view === 'side') c.position.set(-d, y + 0.2, 0);
+      else if (view === 'front') c.position.set(0, y + 0.2, -d);
+      else c.position.set(-d * 0.62, y + d * 0.3, -d * 0.72);
+      c.lookAt(part === 'wing' ? 0.7 : 0, y, 0);
+    } else if (m === 'people') {
       c.position.set(0, 1.6, 7.2);
       c.lookAt(0, 0.55, -0.6);
     } else if (m === 'apple') {
@@ -103,6 +118,35 @@ function People() {
   );
 }
 
+/** Dev: exports the whole scene's snake as a binary glTF into window.__glb (base64), to test the GLB pipeline. */
+function Exporter() {
+  const { scene } = useThree();
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const target = scene.getObjectByName('export') ?? scene;
+      new GLTFExporter().parse(target, (r) => {
+        const b = new Uint8Array(r as ArrayBuffer);
+        let bin = '';
+        for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+        (window as unknown as { __glb: string }).__glb = btoa(bin);
+      }, () => undefined, { binary: true, onlyVisible: true });
+    }, 1200);
+    return () => window.clearTimeout(id);
+  }, [scene]);
+  return null;
+}
+
+/** Dev: one procedural part on its own, posed as a Tripo export would be (facing +z), to test the GLB pipeline. */
+function TestPart({ part }: { part: string }) {
+  const f: SnakeFrame = useMemo(() => ({ segments: [], prev: [], t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: true }), []);
+  const red = useMemo(() => clay({ color: DRAGON_LOOK.top, low: true }), []);
+  const gold = useMemo(() => clay({ color: DRAGON_LOOK.plate, low: true }), []);
+  if (part === 'head') return <group rotation={[0, Math.PI, 0]} scale={2}><DragonHead frame={() => f} look={DRAGON_LOOK} mat={red} breath={false} /></group>;
+  if (part === 'block') return <group scale={3}><mesh material={red} geometry={new RoundedBoxGeometry(0.9, 0.9, 0.9, 4, 0.17)} /><mesh material={gold} position={[0, 0.47, 0]} geometry={new RoundedBoxGeometry(0.5, 0.12, 0.46, 3, 0.05)} /></group>;
+  if (part === 'tail') return <group scale={2}><mesh material={red} geometry={new RoundedBoxGeometry(0.9, 0.9, 0.6, 4, 0.17)} /><mesh material={gold} position={[0, 0, 0.6]} rotation={[Math.PI / 2, 0, 0]}><coneGeometry args={[0.3, 0.7, 24]} /></mesh></group>;
+  return <group><mesh material={red} position={[0.6, 0.3, 0]}><boxGeometry args={[1.2, 0.9, 0.05]} /></mesh></group>;
+}
+
 function Scene() {
   return (
     <>
@@ -115,7 +159,8 @@ function Scene() {
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : <Snake />}
+      {m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {flag('export') && <Exporter />}
     </>
   );
 }

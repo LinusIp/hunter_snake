@@ -23,7 +23,18 @@ const STANDARD = [
   ['apple', 'm=apple', '02-overall-style'],
   ['evolution', 'm=evo', '01-dragon-sheet'],
 ];
-const views = args.length ? args.map((a) => { const [n, qs, c] = a.split('|'); return [n, qs, c]; }) : STANDARD;
+// The sculpted (Tripo) dragon parts next to the crops they were made from: node scripts/models.mjs <out> glb
+const GLB = [
+  ['head-front', 'm=glb&skin=x_dragon&part=head&view=front', 'dragon-parts/dragon-head-front'],
+  ['head-side', 'm=glb&skin=x_dragon&part=head&view=side', 'dragon-parts/dragon-head-side'],
+  ['head-34', 'm=glb&skin=x_dragon&part=head&view=three', 'dragon-parts/dragon-head-34'],
+  ['block', 'm=glb&skin=x_dragon&part=block&view=three', 'dragon-parts/dragon-body-block'],
+  ['tail', 'm=glb&skin=x_dragon&part=tail&view=side', 'dragon-parts/dragon-tail'],
+  ['wing', 'm=glb&skin=x_dragon&part=wing&view=three', 'dragon-parts/dragon-wing'],
+  ['whole', 'm=glb&skin=x_dragon&part=whole&view=three', 'dragon-parts/dragon-whole-34'],
+  ['in-game', 'm=dragon&view=three&n=9', '01-dragon-sheet'],
+];
+const views = args[0] === 'glb' ? GLB : args.length ? args.map((a) => { const [n, qs, c] = a.split('|'); return [n, qs, c]; }) : STANDARD;
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1024, height: 1024 }, deviceScaleFactor: 1 });
@@ -36,7 +47,7 @@ for (const [name, qs, concept] of views) {
   const shot = `${out}/${name}.png`;
   await page.screenshot({ path: shot });
   if (concept && !process.env.NOPAIR) {
-    execFileSync('python3', ['scripts/pair.py', `docs/concepts/${concept}.webp`, shot, `${out}/${name}-vs-concept.webp`]);
+    execFileSync('python3', ['scripts/pair.py', `docs/concepts/${concept}${concept.includes('/') ? '.png' : '.webp'}`, shot, `${out}/${name}-vs-concept.webp`]);
   }
   // keep the repo light: the render is stored as webp
   execFileSync('python3', ['-I', '-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2], quality=80)', shot, shot.replace(/\.png$/, '.webp')]);

@@ -4,3 +4,6 @@ test-results
 playwright-report
 .wrangler
 *.local
+
+# raw Tripo uploads; scripts/glb.mjs writes the optimised parts to public/models
+assets/models-src/

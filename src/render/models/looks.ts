@@ -36,7 +36,7 @@ const darker = (a: string, k: number) => `#${new THREE.Color(a).multiplyScalar(1
 /** The flagship dragon, matched to docs/concepts/01-dragon-sheet.webp. */
 export const DRAGON_LOOK: Look = {
   top: '#b5392b', alt: '#9c2f25', band: '#63191a', head: '#b5392b', face: 'dragon', iris: '#f29a1d',
-  plate: '#c39a45', tail: 'spike', tailColor: '#b98a3e', block: [0.9, 0.9, 0.9], thin: 0.38,
+  plate: '#b98c52', tail: 'spike', tailColor: '#a6773f', block: [0.9, 0.9, 0.9], thin: 0.38,
 };
 
 /** The default snake, matched to docs/concepts/02-overall-style.webp. */
