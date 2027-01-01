@@ -8,10 +8,11 @@ import { clutchHome, eggCount, eggFound, eggsOfWorld, endingFor, hatchCutscene, 
 import { nest, useApp } from '../../state/store.ts';
 import { SHARDS_PER_EGG, SHARD_COINS, allEggsHome, readyToHatch, warmTimeLeft, warmth } from '../../shared/nest.ts';
 import { GameIcon } from '../../ui/icons.tsx';
+import { ABILITY_ICON } from './icons.ts';
 import { NEST_LINE, type Hatchling } from '../data.ts';
 import { ArtImage, Portrait } from './Portrait.tsx';
 import { EggCounter } from './Hud.tsx';
-import { eggIcon, hatchlingPortrait } from '../art.ts';
+import { eggIcon, hatchlingPortrait, portraitOf } from '../art.ts';
 import type { StoryStep } from './StoryPlayer.tsx';
 
 const SLOT_LABEL = { cart: 'Clear', golden: '3 stars on', boss: 'Beat' } as const;
@@ -111,22 +112,7 @@ export function Nest({ progress, onBack, onReplay }: { progress: Progress; onBac
           </>
         ) : (
           <div className="flex flex-col gap-4">
-            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" aria-label="Ember's evolution">
-              {STAGES.map((st) => {
-                const got = st.stage <= stage;
-                const lvl = st.afterLevel ? levelById(st.afterLevel) : null;
-                const a = st.ability ? ABILITIES[st.ability] : null;
-                return (
-                  <li key={st.stage} className={`tile flex flex-col items-center gap-1 p-3 text-center ${st.stage === stage ? 'outline-4 outline-honey' : ''}`}>
-                    <span className={got ? '' : 'opacity-30 grayscale'}><Portrait who="ember" stage={st.stage} size={56} /></span>
-                    <span className="display text-base leading-tight">{got ? st.name : '???'}</span>
-                    <span className="text-[13px] leading-tight text-ink-3">
-                      {got ? (a ? a.name : st.blurb) : lvl ? `Beat ${lvl.world}-${lvl.index}` : ''}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+            <EvolutionPanel stage={stage} />
             <section aria-label="Watch again" className="tile flex flex-col gap-2 p-4">
               <h3 className="flex items-center gap-2 text-xl"><Clapperboard size={20} strokeWidth={2.5} /> Watch again</h3>
               <div className="flex flex-wrap gap-2">
@@ -169,6 +155,55 @@ function NestStatus({ h, progress, onHatched }: { h: Hatchling; progress: Progre
       <p className="mb-2 flex items-start gap-2 text-[15px] leading-snug font-bold text-ink-2"><Portrait who={NEST_LINE.who} size={32} /><span><span className="sr-only">Saffra: </span>{NEST_LINE.text}</span></p>
       <div className="well h-3 overflow-hidden rounded-full" role="progressbar" aria-label="Warmth" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(w * 100)}><div className="h-full rounded-full bg-honey" style={{ width: `${Math.max(4, w * 100)}%` }} /></div>
       <p className="mt-1.5 text-sm font-bold text-ink-2">Ready in about {timeLeft(warmTimeLeft(progress, now))}, or sooner: every level you clear warms it by a third.</p>
+    </div>
+  );
+}
+
+/** Ember's evolution: the current form large, with its name and power, and every stage around it. */
+function EvolutionPanel({ stage }: { stage: number }) {
+  const cur = STAGES[stage]!;
+  const power = cur.ability ? ABILITIES[cur.ability] : null;
+  const next = STAGES[stage + 1];
+  const nextLvl = next ? levelById(next.afterLevel) : null;
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+      <section className="tile flex shrink-0 flex-col items-center gap-2 p-5 text-center lg:w-[360px]" aria-label="Ember now">
+        <Portrait who="ember" stage={stage} size={260} />
+        <p className="text-base font-bold text-ink-3">Stage {stage + 1} of {STAGES.length}</p>
+        <h3 className="-mt-1 text-[28px] leading-tight">{cur.name}</h3>
+        <p className="text-base text-ink-2">{cur.blurb}</p>
+        {power ? (
+          <div className="well mt-1 flex w-full items-start gap-3 rounded-2xl p-3 text-left">
+            <GameIcon name={ABILITY_ICON[power.id]} size={36} />
+            <span>
+              <span className="display block text-lg leading-tight">{power.name}</span>
+              <span className="block text-[15px] text-ink-2">{power.desc} Once a level: Space, F or the gold button.</span>
+            </span>
+          </div>
+        ) : (
+          <p className="well mt-1 w-full rounded-2xl p-3 text-[15px] text-ink-2">No power yet. Beat the Knight Captain to grow horns.</p>
+        )}
+        {next && nextLvl && <p className="text-[15px] font-bold text-ink-2">Next: beat level {nextLvl.world}-{nextLvl.index}, {nextLvl.name}.</p>}
+      </section>
+      <ol className="grid grow grid-cols-2 content-start gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="Ember's evolution">
+        {STAGES.map((st) => {
+          const got = st.stage <= stage;
+          const lvl = st.afterLevel ? levelById(st.afterLevel) : null;
+          const a = st.ability ? ABILITIES[st.ability] : null;
+          return (
+            <li key={st.stage} className={`tile flex flex-col items-center gap-1.5 p-3 text-center ${st.stage === stage ? 'outline-4 outline-honey' : ''}`} aria-current={st.stage === stage ? 'step' : undefined}>
+              {got
+                ? <Portrait who="ember" stage={st.stage} size={112} />
+                : <span className="grid h-[112px] w-[112px] place-items-center rounded-full bg-well"><ArtImage d={{ ...portraitOf('ember', st.stage)!, clear: true }} size={104} plain imgClassName="opacity-55 brightness-0" /></span>}
+              <span className="display text-base leading-tight">{got ? st.name : 'Not yet'}</span>
+              <span className="text-[13px] leading-tight text-ink-3">
+                {got ? (a ? a.name : 'Where it began') : lvl ? `Beat ${lvl.world}-${lvl.index}, ${lvl.name}` : ''}
+              </span>
+              <span className="sr-only">{got ? `Reached: ${st.name}` : `Locked. Beat level ${lvl?.world}-${lvl?.index} to evolve.`}</span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

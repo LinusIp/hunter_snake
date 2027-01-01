@@ -35,6 +35,8 @@ export interface Diorama {
   actors: Actor[];
   /** Square crop for portraits. */
   square?: boolean;
+  /** No background or ground: the subject alone on a transparent picture (for silhouettes). */
+  clear?: boolean;
 }
 
 export const CAM = {

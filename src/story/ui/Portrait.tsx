@@ -14,15 +14,15 @@ export function registerPortrait(r: PortraitRenderer | null): void {
 }
 
 /** A rendered picture in a round (or rounded) frame; a plain well while it's being drawn. */
-export function ArtImage({ d, size, round = true, ring, className = '' }: { d: Diorama | null; size: number; round?: boolean; ring?: string; className?: string }) {
+export function ArtImage({ d, size, round = true, ring, className = '', imgClassName = '', plain = false }: { d: Diorama | null; size: number; round?: boolean; ring?: string; className?: string; imgClassName?: string; plain?: boolean }) {
   const url = useArt(d);
   return (
     <span
-      className={`grid shrink-0 place-items-center overflow-hidden bg-well ${round ? 'rounded-full' : 'rounded-[12px]'} ${className}`}
+      className={`grid shrink-0 place-items-center overflow-hidden ${plain ? '' : 'bg-well'} ${round ? 'rounded-full' : 'rounded-[12px]'} ${className}`}
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 3px ${ring}` : undefined }}
       aria-hidden
     >
-      {url && <img src={url} alt="" width={size} height={size} className="h-full w-full object-cover" draggable={false} />}
+      {url && <img src={url} alt="" width={size} height={size} className={`h-full w-full object-cover ${imgClassName}`} draggable={false} />}
     </span>
   );
 }

@@ -93,7 +93,7 @@ function Stage({ d }: { d: Diorama }) {
   useEffect(() => {
     camera.position.set(...d.cam.p);
     camera.lookAt(...d.cam.l);
-    scene.background = new THREE.Color(d.sky);
+    scene.background = d.clear ? null : new THREE.Color(d.sky);
   }, [camera, scene, d]);
   const r = RIG[d.light];
   return (
@@ -102,10 +102,10 @@ function Stage({ d }: { d: Diorama }) {
       <ambientLight intensity={r.amb} color={r.ambC} />
       <directionalLight position={[3, 7, 5]} intensity={r.key} color={r.keyC} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-bias={-0.0005} />
       <directionalLight position={[-5, 3, -4]} intensity={0.8} color={r.fill} />
-      <mesh position={[0, -0.05, 0]} receiveShadow>
+      {!d.clear && <mesh position={[0, -0.05, 0]} receiveShadow>
         <cylinderGeometry args={[30, 30, 0.1, 48]} />
         <meshStandardMaterial color={d.ground} roughness={0.9} />
-      </mesh>
+      </mesh>}
       {d.actors.map((a, i) => <ActorView key={i} a={a} />)}
     </>
   );
