@@ -32,7 +32,8 @@ const VALLEY: WorldStyle = {
     const p2 = Math.abs(noise2(x * 0.2, z * 0.2 + 9, 17) - 0.5);
     if (Math.min(p1, p2) < 0.045) return hash(x, z, 4) < 0.3 ? 3 : 2;
     const h = hash(x, z);
-    return h < 0.12 ? 4 : h > 0.56 ? 0 : 1;
+    if (hash(x, z, 8) < 0.04) return 3;
+    return h < 0.14 ? 4 : h > 0.56 ? 0 : 1;
   },
   scorch: { tint: '#d8a872', variants: [0, 1, 4] },
   land: capTile('#8d5b36', '#8fcb50', { tuft: '#6fae3c' }),

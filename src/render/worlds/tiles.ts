@@ -22,14 +22,14 @@ function specks(k: Kit, c: C, v: number, n: number, r = 0.06, mat: Mat = 'clay')
 export function capTile(body: C, top: C, o: { drip?: boolean; speck?: C; tuft?: C; mat?: Mat } = {}): TileFn {
   return (k, v) => {
     k.box(body, 0, -0.27, 0, T, 0.46, T, { b: 0.09, mat: o.mat });
-    k.box(top, 0, -0.07, 0, T + 0.02, 0.14, T + 0.02, { b: 0.35, mat: o.mat });
+    k.box(top, 0, -0.07, 0, T + 0.05, 0.15, T + 0.05, { b: 0.35, mat: o.mat });
     if (o.drip !== false && !k.lite && !k.noDrip)
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 3; i++) {
         const side = Math.floor(hash(i, Math.floor(v * 991)) * 4);
         const t = (hash(i, Math.floor(v * 991), 5) - 0.5) * 0.6;
         const a = (side * Math.PI) / 2;
-        const px = Math.sin(a) * 0.475 + Math.cos(a) * t;
-        const pz = Math.cos(a) * 0.475 - Math.sin(a) * t;
+        const px = Math.sin(a) * 0.49 + Math.cos(a) * t;
+        const pz = Math.cos(a) * 0.49 - Math.sin(a) * t;
         k.ball(top, px, -0.15, pz, 0.06, 0.08 + hash(i, 9, Math.floor(v * 71)) * 0.05, 0.05, { seg: 5, mat: o.mat, noAo: true });
       }
     if (o.speck && !k.lite) specks(k, o.speck, v, 3, 0.05, o.mat);

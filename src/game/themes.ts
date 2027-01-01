@@ -175,10 +175,10 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   HAUNTED: {
     id: 'HAUNTED', name: 'Haunted Hollow',
-    art: { skyTop: '#0b1020', skyHorizon: '#2b3350', boardA: '#4a4640', boardB: '#423e39', trim: '#1a1715', key: '#d8e0ff', keyIntensity: 1.9, fillSky: '#56608a', fillGround: '#2a2520', fillIntensity: 0.75, rim: '#a3e635', rimIntensity: 1.6, exposure: 1.1 },
+    art: { skyTop: '#1c1838', skyHorizon: '#4a4474', boardA: '#4a4640', boardB: '#423e39', trim: '#1a1715', key: '#cfcaff', keyIntensity: 2.2, fillSky: '#8a86c8', fillGround: '#3e3a58', fillIntensity: 1.0, rim: '#7fe0c8', rimIntensity: 1.6, exposure: 1.15 },
     sky: '#0f172a', ground: '#2a2622', grid: '#3f3f46',
     ambientIntensity: 0.35, lightColor: '#a7f3d0', sunColor: '#d9f99d', sunPosition: [35, 25, -40],
-    fogColor: '#111827', fogNear: 8, fogFar: 40, treeColor: '#27272a', hillColor: '#1f2937', prop: 'tomb',
+    fogColor: '#4a4474', fogNear: 14, fogFar: 55, treeColor: '#27272a', hillColor: '#1f2937', prop: 'tomb',
     landmark: 'tower', windmillColor: '#27272a', windmillPos: [-14, 0, -9], isNight: true,
     castleStyle: 'gothic', castleBase: '#27272a', castleRoof: '#4d7c0f', castleAccent: '#a3e635',
     humanBody: '#3f3f46', humanHead: '#d6d3d1', humanAccent: '#65a30d',
