@@ -61,7 +61,12 @@ test('a guest who taps Buy signs in with Google, keeps their progress and buys a
   const buy = page.getByRole('button', { name: /Buy for/ });
   await expect(buy).toBeVisible();
   await buy.click();
-  await expect(page.getByText('Equipped', { exact: true }).first()).toBeVisible();
+  // the one just bought, not the old skin's label; then wait for the save that puts it on
+  await expect(page.getByRole('button', { name: /^Moss.*equipped/ })).toBeVisible();
+  await expect.poll(async () => {
+    const r = await env.DB.prepare('SELECT progress FROM players WHERE uid = ?').bind('guest42').first<{ progress: string }>();
+    return JSON.parse(r!.progress).equipped.skin;
+  }).toBe('moss');
   const row = await env.DB.prepare('SELECT guest, progress FROM players WHERE uid = ?').bind('guest42').first<{ guest: number; progress: string }>();
   expect(row?.guest).toBe(0);
   const saved = JSON.parse(row!.progress);
