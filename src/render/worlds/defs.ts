@@ -1,0 +1,268 @@
+/**
+ * World styles, one per theme: tiles, island, walls, hero props, backdrop and life. See docs/worlds.md.
+ */
+import * as THREE from 'three';
+import { GRID, type ThemeId } from '../../game/types.ts';
+import { hash, noise2, tone } from './kit.ts';
+import type { WorldCtx, WorldStyle } from './island.ts';
+import * as P from './props.ts';
+import { bloom, cloud, cloudSea, islet, nestState, ransack, ring, scatter, sprinkle } from './common.ts';
+import { capTile, flagTile, glassTile, plateTile, stoneTile, wallSet } from './tiles.ts';
+import { MORE_STYLES } from './defs2.ts';
+
+const edgeness = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) / GRID;
+
+// ================================================================ 1. GREEN VALLEY (concept 02)
+const VALLEY: WorldStyle = {
+  tiles: [
+    capTile('#8d5b36', '#a5d466', { tuft: '#7fb548' }),
+    capTile('#8d5b36', '#98ca5c'),
+    stoneTile('#efdaa2', '#e0c68a', { n: 3 }),
+    stoneTile('#b3acbf', '#9d96ab', { n: 5 }),
+  ],
+  pick: (x, z) => {
+    const n = noise2(x * 0.28 + 3, z * 0.28, 11);
+    if (n * 0.75 + edgeness(x, z) * 0.4 > 0.84) return hash(x, z) > 0.5 ? 0 : 1;
+    return noise2(x * 0.4, z * 0.4 + 7, 5) < 0.38 ? 3 : 2;
+  },
+  scorch: { tint: '#5e4a3a', variants: [0, 1] },
+  land: capTile('#8d5b36', '#8fcb50', { tuft: '#6fae3c' }),
+  land2: stoneTile('#efdaa2', '#e0c68a', { n: 3 }),
+  boulder: (k, v) => {
+    k.box(tone('#aaa3b8', (v - 0.5) * 0.06), 0, 0.2, 0, 0.86, 0.42, 0.86, { b: 0.22 });
+    if (v > 0.4) k.box('#86c24d', 0.12, 0.43, -0.1, 0.42, 0.06, 0.4, { b: 0.4 });
+  },
+  raised: 0.16,
+  cliff: ['#8d5b36', '#7d6f86'],
+  under: 'rock',
+  reach: 4.2,
+  wobble: 1.4,
+  lake: { deep: '#2f8fd0', shallow: '#6fd3f2', fall: '#a5e6ff', bed: '#b9a27a' },
+  wall: wallSet({ body: '#aaa3b8', cap: '#86c24d', post: '#9d96ab', look: 'stone', drip: true }),
+  life: [
+    { kind: 'bird', count: 7, colors: ['#ffffff', '#f1f5f9'], r: [10, 18], y: [4, 8] },
+    { kind: 'butterfly', count: 8, colors: ['#fde047', '#f9a8d4', '#ffffff', '#93c5fd'], r: [9.5, 13], y: [-0.2, 1.2] },
+  ],
+  dress: (c) => {
+    const { k } = c;
+    const ruinCastle = c.hurt(900);
+    const cs = c.take(2, 4, { size: 2, back: true });
+    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#e7dfd2', roof: '#f0793a', banner: '#c0392b', burnt: ruinCastle }));
+    const wm = c.take(3, 5, { back: true });
+    if (wm) {
+      k.at(wm.x, wm.top, wm.z, Math.atan2(wm.x, wm.z) + Math.PI, 1, () => P.windmillBody(k, '#f1e4cc', '#b45a3c'));
+      const a = Math.atan2(wm.x, wm.z) + Math.PI;
+      if (!c.hurt(901)) c.anims.push({ pos: [wm.x + Math.sin(a) * 0.55, wm.top + 1.45, wm.z + Math.cos(a) * 0.55], rot: [0, a, 0], axis: 'z', speed: -1.2, draw: (kk) => P.windmillRotor(kk) });
+    }
+    for (let i = 0; i < 2; i++) {
+      const h = c.take(3, 6);
+      if (h) k.at(h.x, h.top, h.z, c.r() * 6.28, 0.9, () => P.cottage(k, '#f3e6cf', '#e0683a', c.hurt(910 + i)));
+    }
+    scatter(c, 16, 2, 7, (i) => {
+      const burnt = c.hurt(i);
+      if (burnt && i % 3 === 0) P.stump(k);
+      else P.pine(k, { leaf: tone('#4f9a3c', (hash(i, 2) - 0.5) * 0.06), burnt, nest: burnt ? null : nestState(c, i) });
+    }, { scale: [0.8, 1.25] });
+    scatter(c, 5, 3, 7, (i) => P.roundTree(k, { leaf: '#6cb743', burnt: c.hurt(50 + i), fruit: i % 2 ? '#ef4444' : undefined, nest: nestState(c, i + 1) }));
+    scatter(c, 10, 1, 5, (i) => P.bush(k, tone('#5ea43e', (i % 3) * 0.03), 0.8 + (i % 3) * 0.15, i % 3 === 0 ? '#ef4444' : undefined), { scale: [0.7, 1.0] });
+    scatter(c, 4, 2, 6, () => P.rock(k, '#a9a1b5'));
+    scatter(c, 3, 2, 5, (i) => P.fence(k, '#a8743f', 1.6, c.hurt(70 + i)));
+    if (c.lake) {
+      const lc = c.lake.cells;
+      for (let i = 0; i < Math.min(lc.length, 6); i++) {
+        const cell = lc[Math.floor(hash(i, 3) * lc.length)];
+        if (cell) k.at(cell.x + (hash(i, 4) - 0.5) * 0.5, c.lake.level - 0.005, cell.z + (hash(i, 5) - 0.5) * 0.5, hash(i, 6) * 6, 0.9 + hash(i, 7) * 0.5, () => P.lilypad(k, 1, i % 3 === 0 ? '#fbcfe8' : undefined));
+      }
+      const near = lc.reduce((a, b) => (Math.max(Math.abs(a.x), Math.abs(a.z)) < Math.max(Math.abs(b.x), Math.abs(b.z)) ? a : b));
+      if (near) k.at(near.x + 0.4, (c.lake?.level ?? -0.64) + 0.06, near.z, Math.PI / 2, 0.8, () => P.dock(k, '#b07a45', 2));
+    }
+    sprinkle(c, 36, () => P.flower(k, '#ffffff', 1.3));
+    sprinkle(c, 50, () => P.tuft(k, '#6fae3c'));
+    ransack(c, { cloth: '#e9d8b4', stripe: '#b91c1c', load: 'eggs' });
+    bloom(c, ['#f472b6', '#fde047', '#a78bfa', '#ffffff']);
+  },
+  backdrop: (c) => {
+    const f = c.far;
+    cloudSea(c, '#fff4ea', -12, 34);
+    ring(c, 9, 22, 40, (i, x, z) => f.at(x, -3 + hash(i, 3) * 10, z, hash(i, 4) * 6, 0.8 + hash(i, 5) * 0.6, () => islet(f, '#8fcb50', '#8d5b36', '#7d6f86', 1, (kk) => P.pine(kk, { leaf: '#4f9a3c' }))), 0.3);
+    ring(c, 10, 45, 75, (i, x, z) => f.at(x, 8 + hash(i, 6) * 14, z, hash(i, 7) * 6, 1, () => cloud(f, '#ffffff', 2.5 + hash(i, 8) * 2.5, i)));
+  },
+};
+
+// ================================================================ 3. SUNKEN REEF (concept 06)
+const REEF: WorldStyle = {
+  tiles: [glassTile('#1f8fb0', '#5fcfe0'), glassTile('#1c88a8', '#56c6d9'), stoneTile('#f0dca6', '#e0c68a', { n: 4 })],
+  pick: (x, z) => (noise2(x * 0.35, z * 0.35, 3) < 0.2 ? 2 : (x + z) % 2 === 0 ? 0 : 1),
+  land: (k, v) => {
+    k.box(tone('#8d99a3', (v - 0.5) * 0.08), 0, -0.25, 0, 0.94, 0.5, 0.94, { b: 0.28 });
+    k.ball('#7d8b96', (v - 0.5) * 0.5, 0.02, 0.3, 0.12, 0.07, 0.1, { seg: 7 });
+  },
+  land2: stoneTile('#f0dca6', '#e0c68a', { n: 4 }),
+  boulder: (k, v) => {
+    k.box(tone('#929eaa', (v - 0.5) * 0.08), 0, 0.22, 0, 0.9, 0.44, 0.9, { b: 0.35 });
+    if (v > 0.35) k.box(tone('#8693a0', 0.03), 0.05, 0.6, 0.02, 0.66, 0.34, 0.7, { b: 0.38 });
+    k.ball('#a3afba', 0.35, 0.05, 0.35, 0.14, 0.1, 0.12, { seg: 7 });
+    if (v > 0.6) k.ball('#6a9a4a', -0.2, 0.45, -0.2, 0.15, 0.05, 0.15, { seg: 7 });
+  },
+  raised: 0.45,
+  cliff: ['#7f8c96', '#5d6b78'],
+  under: 'rock',
+  reach: 3.6,
+  wobble: 1.1,
+  caustics: 0.24,
+  wall: wallSet({
+    body: '#8896a2', cap: '#9ba8b4', look: 'stone',
+    extra: (k, _nb, v) => {
+      if (v < 0.12) k.at(-0.12, 0.96, 0.05, v * 9, 1, () => P.starfish(k, '#f97316', 0.9));
+      if (v > 0.9) k.at(0.15, 0.96, 0.1, 0, 0.5, () => P.anemone(k, '#f472b6'));
+    },
+  }),
+  life: [
+    { kind: 'fish', count: 14, colors: ['#fb923c', '#facc15', '#38bdf8', '#f472b6', '#ffffff'], r: [9.5, 16], y: [-0.2, 3] },
+    { kind: 'fish', count: 10, colors: ['#93c5fd', '#a5f3fc'], r: [18, 26], y: [-4, 2], speed: 0.6 },
+  ],
+  dress: (c) => {
+    const { k } = c;
+    const bl = (i: number) => c.hurt(i);
+    // the stone arch (concept): two stacked pillars and a lintel of rounded stones
+    const arch = c.take(2, 3, { size: 2, back: true });
+    if (arch)
+      k.at(arch.x + 0.5, arch.top, arch.z + 0.5, Math.atan2(arch.x, arch.z), 1, () => {
+        for (const sx of [-0.75, 0.75]) for (let j = 0; j < 3; j++) k.box(tone('#8d99a3', j * 0.03), sx, 0.25 + j * 0.45, 0, 0.6, 0.48, 0.7, { b: 0.38 });
+        k.box('#95a2ad', 0, 1.5, 0, 2.2, 0.5, 0.75, { b: 0.4 });
+        P.kelp(k, '#4f9a3c', 1.2);
+      });
+    scatter(c, 7, 1, 5, (i) => P.branchCoral(k, ['#fb7a4a', '#f472b6', '#fb923c'][i % 3] as string, 1.1, bl(i)), { scale: [0.8, 1.3] });
+    scatter(c, 4, 2, 5, (i) => P.fanCoral(k, '#b455d9', 1.2, bl(20 + i)));
+    scatter(c, 6, 1, 5, (i) => P.tubeSponge(k, '#a55fd6', 1, bl(40 + i)), { scale: [0.8, 1.2] });
+    scatter(c, 5, 1, 5, (i) => P.anemone(k, ['#f472b6', '#fb923c', '#fde047'][i % 3] as string, 1.2, bl(60 + i)));
+    scatter(c, 9, 3, 6, (i) => P.kelp(k, tone('#3f8f3a', (i % 3) * 0.04), 1.6 + (i % 3) * 0.5));
+    scatter(c, 4, 1, 3, (i) => P.starfish(k, i % 2 ? '#f97316' : '#fb7185', 1.2));
+    sprinkle(c, 10, (i) => P.shell(k, ['#fde4cf', '#fbcfe8', '#fef3c7'][i % 3] as string));
+    sprinkle(c, 20, () => P.pebbles(k, '#a3afba'));
+    ransack(c, { cloth: '#e9d8b4', stripe: '#1d4ed8', noFire: true, noCamp: true, wood: '#8a6238', extra: (kk, i) => (i % 2 ? P.anchor(kk) : P.net(kk)) });
+    bloom(c, ['#f472b6', '#fde047', '#fb923c'], 0);
+    if (c.restored) scatter(c, 6, 1, 4, (i) => P.anemone(k, ['#f472b6', '#fde047'][i % 2] as string, 1.3));
+  },
+  backdrop: (c) => {
+    const f = c.far;
+    // sea floor far below, sunken pillars rising out of the blue
+    f.cyl('#1d6f8f', 0, -16, 0, 90, 90, 0.5, { seg: 24 });
+    ring(c, 16, 30, 60, (i, x, z) => {
+      const h = 8 + hash(i, 2) * 10;
+      f.at(x, -16, z, hash(i, 3) * 6, 1.4 + hash(i, 4), () => {
+        for (let j = 0; j < 4; j++) f.box(tone('#2f6f88', j * 0.02), 0, (j + 0.5) * (h / 4), 0, 2.2 - j * 0.15, h / 4 - 0.1, 2.2 - j * 0.15, { b: 0.3 });
+        P.kelp(f, '#2f6f4a', 4);
+      });
+    });
+    ring(c, 24, 14, 30, (i, x, z) => f.at(x, -15.8, z, hash(i, 5) * 6, 2 + hash(i, 6) * 2, () => (i % 2 ? P.branchCoral(f, '#3f8fb0', 1.5) : P.fanCoral(f, '#4a7fb5', 1.6))), 0.2);
+  },
+};
+
+// ================================================================ 10. CLOCKWORK CITADEL (concept 05)
+const BRASS = '#c9953f';
+const CLOCKWORK: WorldStyle = {
+  tiles: [plateTile('#4b5059', '#8c7b5a'), plateTile('#454a53', '#8c7b5a'), plateTile('#4b5059', '#b88a3e', { brass: '#c9953f' })],
+  pick: (x, z) => (hash(x, z, 5) < 0.05 ? 2 : (x + z) % 2 === 0 ? 0 : 1),
+  land: plateTile('#41454c', '#7d6e52'),
+  land2: flagTile('#5b5048', '#524840', 2),
+  boulder: (k, v) => (v > 0.5 ? P.crate(k, '#9a6a3a', 0.9) : P.barrel(k, '#8a5a2b', '#3f3f46')),
+  raised: 0.12,
+  cliff: ['#3a3c42', '#2b2826'],
+  under: 'girder',
+  reach: 3,
+  wobble: 0.5,
+  wall: wallSet({ body: BRASS, cap: '#b07e32', post: '#2f2d2c', knob: '#e0ad4a', look: 'panel', mat: 'metal' }),
+  life: [{ kind: 'spark', count: 14, colors: ['#ffd27a'], r: [9, 14], y: [0, 3] }],
+  dress: (c) => {
+    const { k } = c;
+    // the gate with two lanterns, at the back, in a brass wall stub
+    const g = c.take(2, 2, { size: 2, back: true });
+    if (g)
+      k.at(g.x + 0.5, g.top, g.z + 0.5, Math.atan2(g.x, g.z) + Math.PI, 1, () => {
+        for (const sx of [-0.85, 0.85]) {
+          k.block('#2f2d2c', sx, 0, 0, 0.5, 1.7, 0.5, { b: 0.1, mat: 'metal' });
+          k.ball('#e0ad4a', sx, 1.85, 0, 0.16, 0.14, 0.16, { mat: 'metal', seg: 10 });
+          k.box('#2f2d2c', sx * 0.78, 1.25, 0.32, 0.14, 0.2, 0.14, { b: 0.2, mat: 'metal' });
+          k.box('#ffcf6b', sx * 0.78, 1.25, 0.32, 0.1, 0.16, 0.1, { mat: 'glow', glow: 2.2, b: 0.2 });
+        }
+        k.torus(BRASS, 0, 1.2, 0, 0.62, 0.08, { arc: Math.PI, mat: 'metal', seg: 14 });
+        for (let i = 0; i < 5; i++) k.cyl('#3a3836', -0.5 + i * 0.25, 0.75, 0, 0.035, 0.035, 1.5, { seg: 6, mat: 'metal' });
+        k.box('#3a3836', 0, 0.95, 0, 1.2, 0.08, 0.08, { b: 0.2, mat: 'metal' });
+      });
+    if (g) c.lights.push({ pos: new THREE.Vector3(g.x + 0.5, g.top + 1.4, g.z + 0.5), color: '#ffb347', intensity: 2.2 });
+    scatter(c, 7, 1, 4, (i) => (c.hurt(i) && i % 2 ? P.eggCrate(k, '#9a6a3a', true) : P.crate(k, '#9a6a3a', 0.9 + (i % 2) * 0.15)));
+    scatter(c, 4, 1, 4, () => P.barrel(k, '#8a5a2b', '#3f3f46'));
+    scatter(c, 3, 2, 4, () => P.lampPost(k, '#2f2d2c', '#ffcf6b', 1.6));
+    scatter(c, 3, 2, 4, () => k.at(0, 0.5, 0, 0, 1, () => P.pipe(k, '#7a6a52', 2)), { size: 2 });
+    // turning gears on the island, half sunk in the plates
+    for (let i = 0; i < 4; i++) {
+      const cell = c.take(2, 4);
+      if (!cell) break;
+      const broken = c.hurt(300 + i);
+      const a = Math.atan2(cell.x, cell.z);
+      if (broken) k.at(cell.x, cell.top, cell.z, a, 1, () => k.at(0, 0.08, 0, 0, 1, () => P.gearShape(k, '#8a6a3a', 0.7, 10, 0.12)));
+      else c.anims.push({ pos: [cell.x, cell.top + 0.4, cell.z], rot: [0, a + Math.PI / 2, 0], axis: 'z', speed: (i % 2 ? 0.6 : -0.6), draw: (kk) => kk.tilt(0, 0, 0, Math.PI / 2, 0, 0, () => P.gearShape(kk, BRASS, 0.9, 12, 0.16, '#3a3836')), shadow: true });
+    }
+    sprinkle(c, 24, (i) => k.cyl(i % 2 ? '#b88a3e' : '#6b6b6b', 0, 0.03, 0, 0.05, 0.05, 0.06, { seg: 6, mat: 'metal' }));
+    ransack(c, { cloth: '#6b5a45', stripe: '#c9953f', load: 'sacks', wood: '#8a5a2b', noFire: true, extra: (kk) => kk.at(0, 0.08, 0, 0, 1, () => P.gearShape(kk, '#6b5a45', 0.55, 9, 0.1)) });
+    if (c.ruin > 0.3) for (const s of [0, 1]) {
+      const cell = c.take(2, 4);
+      if (cell) c.smokes.push(new THREE.Vector3(cell.x, cell.top + 0.2, cell.z + s * 0));
+    }
+    bloom(c, ['#e0ad4a', '#ffcf6b'], 0);
+  },
+  backdrop: (c) => {
+    const f = c.far;
+    // the giant clock face behind the citadel
+    const clock = (x: number, z: number, y: number, R: number, a: number) => {
+      f.at(x, y, z, a, 1, () => {
+        f.cyl('#6b4a22', 0, 0, 0, R * 1.08, R * 1.08, 0.8, { rx: Math.PI / 2, seg: 40, mat: 'metal' });
+        f.cyl('#f5d78a', 0, 0, 0.45, R, R, 0.2, { rx: Math.PI / 2, seg: 40, mat: 'glow', glow: 1.05 });
+        for (let i = 0; i < 12; i++) {
+          const t = (i / 12) * Math.PI * 2;
+          f.box('#4a3416', Math.cos(t) * R * 0.82, Math.sin(t) * R * 0.82, 0.6, i % 3 ? 0.35 : 0.6, R * 0.14, 0.1, { rz: t + Math.PI / 2, b: 0.2 });
+        }
+        f.cyl('#4a3416', 0, 0, 0.7, R * 0.08, R * 0.08, 0.3, { rx: Math.PI / 2, seg: 14, mat: 'metal' });
+      });
+      c.anims.push({ pos: [x, y, z], rot: [0, a, 0], axis: 'z', speed: -0.05, draw: (kk) => { kk.forceMat = 'far'; kk.box('#3a2a12', 0, R * 0.32, 0.8, R * 0.06, R * 0.62, 0.1, { b: 0.2 }); } });
+      c.anims.push({ pos: [x, y, z], rot: [0, a, 0], axis: 'z', speed: -0.35, draw: (kk) => { kk.forceMat = 'far'; kk.box('#3a2a12', 0, R * 0.42, 0.85, R * 0.04, R * 0.84, 0.1, { b: 0.2 }); } });
+    };
+    clock(0, -26, -2, 11, 0);
+    // gears turning around the island, some below it
+    const gears: [number, number, number, number, number][] = [[-16, -14, 2, 6, 0.3], [17, -12, -3, 7, -0.25], [-20, 6, -6, 5, 0.35], [19, 10, -1, 5.5, -0.3], [8, -20, -9, 6, 0.2], [-8, 18, -8, 6, -0.2]];
+    for (const [x, z, y, r, s] of gears)
+      c.anims.push({ pos: [x, y, z], rot: [0, Math.atan2(x, z), 0], axis: 'z', speed: s, draw: (kk) => { kk.forceMat = 'far'; kk.tilt(0, 0, 0, Math.PI / 2, 0, 0, () => P.gearShape(kk, tone('#8a6330', hash(x, z) * 0.1 - 0.05), r, Math.round(r * 3), 0.6, '#3a2a12')); } });
+    // the citadel's arches and columns in the amber haze
+    ring(c, 14, 30, 46, (i, x, z, a) => f.at(x, -20, z, -a + Math.PI / 2, 1.6, () => {
+      for (const sx of [-1.4, 1.4]) f.box('#5a3e22', sx, 14, 0, 0.9, 28, 0.9, { b: 0.1 });
+      f.torus('#5a3e22', 0, 24, 0, 1.4, 0.35, { arc: Math.PI, seg: 10 });
+      f.box('#ffcf6b', 0, 18 + hash(i, 1) * 6, 0.2, 0.6, 0.9, 0.1, { mat: 'glow', glow: 1.4, b: 0.2 });
+      f.box('#4a3416', 0, 28.5, 0, 4, 0.6, 1.2, { b: 0.2 });
+    }), 0.15);
+  },
+};
+
+// ---------------------------------------------------------------- fallback, derived from the theme colours
+export function basicStyle(seedColor: { ground: string; boardA: string; boardB: string; trim: string; wall: string; wallTop: string; tree: string }): WorldStyle {
+  return {
+    tiles: [stoneTile(seedColor.boardA, tone(seedColor.boardA, -0.05), { n: 3 }), stoneTile(seedColor.boardB, tone(seedColor.boardB, -0.05), { n: 3 })],
+    pick: (x, z) => ((x + z) % 2 === 0 ? 0 : 1),
+    land: capTile(seedColor.trim, seedColor.ground, { drip: false }),
+    boulder: (k) => P.rock(k, seedColor.wall),
+    raised: 0.1,
+    cliff: [seedColor.trim, tone(seedColor.trim, -0.1).getStyle()],
+    under: 'rock',
+    reach: 3.5,
+    wobble: 1,
+    wall: wallSet({ body: seedColor.wall, cap: seedColor.wallTop, look: 'stone' }),
+    life: [],
+    dress: (c: WorldCtx) => {
+      scatter(c, 10, 2, 6, () => P.roundTree(c.k, { leaf: seedColor.tree }));
+      ransack(c, { cloth: '#e9d8b4', stripe: '#b91c1c' });
+    },
+    backdrop: () => undefined,
+  };
+}
+
+export const STYLES: Partial<Record<ThemeId, WorldStyle>> = { VALLEY, REEF, CLOCKWORK, ...MORE_STYLES };
