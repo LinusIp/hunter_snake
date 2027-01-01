@@ -6,7 +6,8 @@ import { DAILY_REWARDS } from '../shared/catalog.ts';
 import { LEVELS } from '../game/levels.ts';
 import { rename, resetPassword, signInEmail, signInGoogle, signOut } from '../state/auth.ts';
 import { play } from '../audio/sfx.ts';
-import { Burst, Coin, Screen, StarIcon, Tabs, Toggle } from './common.tsx';
+import { Burst, Coin, Screen, StarIcon, Stars, Tabs, Toggle, WorldEmblem } from './common.tsx';
+import { useChallenge } from './Today.tsx';
 import { GameIcon, TROPHY_PAINT } from './icons.tsx';
 import { Award, CalendarCheck, Castle, Check, Crown, Flame, Gem, Link, Medal, Shield, Shirt, Sparkles, Star, Trophy, Users, UtensilsCrossed } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -18,11 +19,11 @@ const ACH_ICON: [RegExp, LucideIcon][] = [
 ];
 const achIcon = (id: string): LucideIcon => ACH_ICON.find(([r]) => r.test(id))?.[1] ?? Award;
 
-type Board = 'stars' | 'score' | 'weekly' | 'level';
+type Board = 'stars' | 'score' | 'weekly' | 'level' | 'daily';
 
-export function Leaderboard({ onBack }: { onBack: () => void }) {
+export function Leaderboard({ onBack, initial = 'stars' }: { onBack: () => void; initial?: Board }) {
   const { account } = useApp();
-  const [board, setBoard] = useState<Board>('stars');
+  const [board, setBoard] = useState<Board>(initial);
   const [level, setLevel] = useState(1);
   const [data, setData] = useState<BoardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +33,7 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
     let live = true;
     setData(null);
     setError(null);
-    api
-      .board(board, board === 'level' ? level : undefined)
+    (board === 'daily' ? api.dailyBoard() : api.board(board, board === 'level' ? level : undefined))
       .then((d) => live && setData(d))
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : 'Could not load the leaderboard'));
     return () => {
@@ -57,7 +57,7 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
         <Tabs<Board>
           value={board}
           onChange={setBoard}
-          tabs={[{ id: 'stars', label: 'Stars' }, { id: 'score', label: 'Total score' }, { id: 'weekly', label: 'This week' }, { id: 'level', label: 'One level' }]}
+          tabs={[{ id: 'daily', label: 'Daily' }, { id: 'stars', label: 'Stars' }, { id: 'score', label: 'Total score' }, { id: 'weekly', label: 'This week' }, { id: 'level', label: 'One level' }]}
         />
         {board === 'level' && (
           <select className="field display min-w-0 grow text-base" value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-label="Level">
@@ -66,6 +66,7 @@ export function Leaderboard({ onBack }: { onBack: () => void }) {
         )}
       </div>
       <div className="scroll-area min-h-[320px] grow px-3 pb-5 sm:px-5">
+        {board === 'daily' && <DailyHeader />}
         {!online && !error && <p className="well mb-3 rounded-2xl px-4 py-3 text-base">You're playing offline, so your scores aren't on the board yet.</p>}
         {error && (
           <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
@@ -414,5 +415,20 @@ export function Avatar({ name, size = 38, ring }: { name: string; size?: number;
     <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-display text-white" style={{ width: size, height: size, fontSize: size * 0.46, background: `radial-gradient(circle at 35% 28%, color-mix(in srgb, ${c} 55%, #fff), ${c} 60%)`, boxShadow: `inset 0 -${size * 0.08}px 0 rgba(0,0,0,0.18)${ring ? `, 0 0 0 3px ${ring}` : ''}`, WebkitTextStroke: `${size * 0.05}px rgba(0,0,0,0.25)`, paintOrder: 'stroke fill' }}>
       {(name.trim()[0] ?? '?').toUpperCase()}
     </span>
+  );
+}
+
+/** Above the daily board: today's challenge, the same for everyone. */
+function DailyHeader() {
+  const ch = useChallenge();
+  return (
+    <div className="tile mb-3 flex items-center gap-3 p-3">
+      <WorldEmblem world={ch.level.world} size={44} />
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-ink-3">Today's challenge</p>
+        <p className="display truncate text-lg leading-tight">{ch.level.name}</p>
+      </div>
+      {ch.cleared && <span className="ml-auto shrink-0"><Stars n={ch.stars} size={18} /></span>}
+    </div>
   );
 }

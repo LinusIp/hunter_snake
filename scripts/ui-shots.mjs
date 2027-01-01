@@ -1,4 +1,4 @@
-// Screenshots of every UI screen at phone (390x844) and desktop (1280x800) sizes.
+// Screenshots of every UI screen at phone (390x844) and desktop (1440x900) sizes.
 // Usage: npm run build && npx vite preview --port 4173 &  then  node scripts/ui-shots.mjs [outdir] [only]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -15,13 +15,18 @@ const progress = {
   v: 2, coins: 2450, owned: ['classic', 'emerald', 'moss'], equipped: { skin: 'classic', hat: null, trail: null }, levels,
   stats: { castles: 140, hunted: 12, foes: 3, gems: 20, bossesBeaten: [10], bestCombo: 4, flawlessBoss: false, runs: 20, wins: 12, coinsEarned: 2000, bestScore: 3200 },
   achievements: ['first', 'realm1', 'world1', 'star3', 'combo3', 'castles100'], daily: { last: '', streak: 2 },
+  habit: {
+    tz: 0, day: new Date().toISOString().slice(0, 10), rerolled: false, fullDays: 2, shards: 2, shields: 1, challengeWins: 0,
+    quests: [{ id: 'castles10', n: 6, done: false }, { id: 'combo3', n: 1, done: true }, { id: 'fresh1', n: 0, done: false }],
+    challenge: { day: '', best: 0, stars: 0 },
+  },
 };
 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 async function run(kind) {
   const phone = kind === 'phone';
-  const page = await browser.newPage({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, deviceScaleFactor: 1, hasTouch: phone });
+  const page = await browser.newPage({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: 1, hasTouch: phone });
   await page.addInitScript((p) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('hs_progress_v2', p); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(progress));
   page.on('pageerror', (e) => console.log(`[${kind}] pageerror ${e.message}`));
   const shot = async (name) => {
@@ -81,6 +86,7 @@ async function run(kind) {
   await shot('09-result-lose');
   }
 
+
   await home();
   await btn(/^Shop$/).click();
   await page.waitForTimeout(3500);
@@ -110,7 +116,26 @@ async function run(kind) {
   await home();
   await btn(/^Daily reward/).click();
   await page.waitForTimeout(900);
-  await shot('16-daily');
+  await shot('16-today');
+  await btn(/^Board$/).click();
+  await page.waitForTimeout(1500);
+  await shot('17-leaderboard-daily');
+
+  await home();
+  await btn(/^Daily challenge/).click();
+  for (let k = 0; k < 4; k++) {
+    await page.waitForTimeout(700);
+    const go = page.getByRole('button', { name: /Let's go|^Skip/ }).first();
+    if (await go.isVisible().catch(() => false)) await go.click().catch(() => undefined);
+    else break;
+  }
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const s = window.__hs.session;
+    s.onEnd({ levelId: s.level.id, won: true, score: 3120, timeMs: 58300, stars: 2, castles: 11, hunted: 0, foes: 0, gems: 0, hitsTaken: 1, maxCombo: 3, steps: 300 }, '');
+  });
+  await page.waitForTimeout(3200);
+  await shot('18-result-challenge');
   await page.close();
 }
 

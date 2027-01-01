@@ -12,10 +12,11 @@ import type { LevelResult } from '../game/engine.ts';
 import { THEMES } from '../game/themes.ts';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { MainMenu, TitleScreen } from './Menu.tsx';
+import { TodayPanel } from './Today.tsx';
 import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play.tsx';
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
-import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
+import { Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
 import { getState, markStorySeen, refreshDay } from '../state/store.ts';
 import { setAbility } from '../game/engine.ts';
 import { INTRO, type Line } from '../story/data.ts';
@@ -44,6 +45,7 @@ export function App() {
   const [result, setResult] = useState<{ r: LevelResult; cause: string } | null>(null);
   const [outcome, setOutcome] = useState<FinishOutcome | null>(null);
   const [daily, setDaily] = useState(false);
+  const [board, setBoard] = useState<'stars' | 'daily'>('stars');
   // the title card shows once per visit; ?menu skips it (tests, screenshots)
   const [titleDone, setTitleDone] = useState(() => location.search.includes('menu') || sessionStorage.getItem('hs_title') === '1');
   useEffect(() => { if (titleDone) sessionStorage.setItem('hs_title', '1'); }, [titleDone]);
@@ -152,6 +154,10 @@ export function App() {
     setPaused(false);
     setScreen('levels');
   };
+  const quitToMenu = () => {
+    quitToLevels();
+    setScreen('menu');
+  };
 
   useGameInput(screen === 'play' && !paused && !result ? session : null, settings.view, pause);
   useEffect(() => {
@@ -205,6 +211,8 @@ export function App() {
                 onNext={nextLevel ? () => start(nextLevel) : null}
                 onRetry={() => start(result.r.levelId)}
                 onLevels={quitToLevels}
+                onMenu={quitToMenu}
+                onDailyBoard={() => { quitToMenu(); setBoard('daily'); setScreen('board'); }}
               />
             )}
           </>
@@ -223,11 +231,11 @@ export function App() {
         )}
         {screen === 'levels' && <LevelSelect onBack={() => setScreen('menu')} onPlay={start} />}
         {screen === 'market' && <Market onBack={() => setScreen('menu')} />}
-        {screen === 'board' && <Leaderboard onBack={() => setScreen('menu')} />}
+        {screen === 'board' && <Leaderboard initial={board} onBack={() => { setBoard('stars'); setScreen('menu'); }} />}
         {screen === 'trophies' && <Trophies onBack={() => setScreen('menu')} />}
         {screen === 'profile' && <Profile onBack={() => setScreen('menu')} />}
         {screen === 'nest' && <Nest progress={progress} onBack={() => setScreen('menu')} onReplay={(steps) => setStory({ steps })} />}
-        {daily && <DailyReward onClose={() => setDaily(false)} />}
+        {daily && <TodayPanel onClose={() => setDaily(false)} onChallenge={(id) => { setDaily(false); start(id); }} onDailyBoard={() => { setDaily(false); setBoard('daily'); setScreen('board'); }} />}
         <SignInPrompt />
       </div>
 
