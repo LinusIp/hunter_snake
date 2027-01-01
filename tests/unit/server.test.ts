@@ -159,6 +159,19 @@ describe('api', () => {
     expect(capMigrated(null).coins).toBe(200);
   });
 
+  it('saves which story cutscenes were watched (known ids only) and keeps them through migration', async () => {
+    await call('u3', 'GET', 'me');
+    const r = await call('u3', 'POST', 'story', { seen: ['intro', 'world:1', 'made-up'] });
+    expect(r.status).toBe(200);
+    expect(r.body.progress.story.seen).toEqual(['intro', 'world:1']);
+    expect((await call('u3', 'GET', 'me')).body.progress.story.seen).toEqual(['intro', 'world:1']);
+    expect((await call('u3', 'POST', 'story', { seen: 'intro' })).status).toBe(400);
+    expect((await call('u3', 'POST', 'story', { seen: Array(101).fill('intro') })).status).toBe(400);
+    const local = newProgress();
+    local.story.seen = ['intro', 'evolve:1'];
+    expect(capMigrated(local).story.seen).toEqual(['intro', 'evolve:1']);
+  });
+
   it('renames with a filter', async () => {
     await call('u1', 'GET', 'me');
     expect((await call('u1', 'POST', 'name', { name: 'Speedy Sam' })).body.profile.name).toBe('Speedy Sam');

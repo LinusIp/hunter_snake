@@ -16,7 +16,7 @@ export interface WorldDef {
 }
 
 export const WORLDS: WorldDef[] = [
-  { id: 1, name: 'The Five Realms', theme: 'VALLEY', icon: '🏰', mechanic: 'Castles, hunters & villagers', blurb: 'Where it all began. Eat castles, dodge the hunters.' },
+  { id: 1, name: 'The Oasis Realms', theme: 'VALLEY', icon: '🏰', mechanic: 'Castles, hunters & villagers', blurb: 'Where it all began: the raided oasis. Gobble raider camps, dodge the Tin Helmets.' },
   { id: 2, name: 'Emerald Jungle', theme: 'JUNGLE', icon: '🌴', mechanic: 'Walls, mazes & trackers', blurb: 'Ruins and vines. Trackers follow your scent.' },
   { id: 3, name: 'Sunken Reef', theme: 'REEF', icon: '🐚', mechanic: 'Whirlpool portals', blurb: 'Dive into a whirlpool, pop out of its twin.' },
   { id: 4, name: 'Crystal Caverns', theme: 'CRYSTAL', icon: '💎', mechanic: 'Slippery ice & gems', blurb: 'You cannot turn on ice. Grab every gem.' },
@@ -26,7 +26,7 @@ export const WORLDS: WorldDef[] = [
   { id: 8, name: 'Sky Islands', theme: 'SKY', icon: '☁️', mechanic: 'Wind arrows & the void', blurb: 'Gusts push you along. Don\'t fall off the edge.' },
   { id: 9, name: 'Neon Grid', theme: 'NEON', icon: '⚡', mechanic: 'Lasers & the clock', blurb: 'Lasers blink on and off. Beat the timer.' },
   { id: 10, name: 'Clockwork Citadel', theme: 'CLOCKWORK', icon: '⚙️', mechanic: 'Shrinking arena & conveyor gears', blurb: 'The walls close in, tick by tick.' },
-  { id: 11, name: 'Lunar Base', theme: 'MOON', icon: '🌙', mechanic: 'Everything at once', blurb: 'The Hunter King waits on the moon.' },
+  { id: 11, name: 'Lunar Base', theme: 'MOON', icon: '🌙', mechanic: 'Everything at once', blurb: 'Baron Bristlewhisker, the self-crowned Hunter King, waits on the moon with the last eggs.' },
 ];
 
 // ------------------------------------------------------------------ hand-drawn maps
@@ -233,14 +233,14 @@ const BEATS = {
 
 function worldSpecs(): Spec[][] {
   return [
-    // ---------------- World 1: The Five Realms (levels 1-5 are the originals)
+    // ---------------- World 1: The Oasis Realms (levels 1-5 are the originals)
     [
       { name: 'Green Valley', theme: 'VALLEY', icon: '🌿', objective: castles(5), knights: 1 },
       { name: 'Midnight Realm', theme: 'NIGHT', icon: '🌙', objective: castles(7), knights: 2 },
       { name: 'Desert Sands', theme: 'DESERT', icon: '🏜️', objective: castles(9), knights: 3 },
       { name: 'Frozen Tundra', theme: 'FROZEN', icon: '❄️', objective: castles(12), knights: 4 },
       { name: 'Volcano Core', theme: 'VOLCANO', icon: '🌋', objective: castles(15), knights: 5 },
-      { name: 'Village Feast', theme: 'VALLEY', icon: '🧑‍🌾', objective: hunt(4), knights: 1, villagers: 3, tip: 'Villagers run from you. Catch them for bonus points!' },
+      { name: 'Torch Farmers', theme: 'VALLEY', icon: '🧑‍🌾', objective: hunt(4), knights: 1, villagers: 3, tip: 'The Baron tricked these farmers. They run from you: catch them to scare them home!' },
       { name: 'Old Walls', theme: 'NIGHT', icon: '🧱', objective: castles(8), knights: 2, map: { style: 'pillars', density: 0.4 }, tip: 'Walls are solid. Crash into one and it\'s over.' },
       { name: 'Dune Chase', theme: 'DESERT', icon: '🐪', objective: hunt(6), knights: 2, villagers: 3, map: { style: 'notches' } },
       { name: 'Glacier Halls', theme: 'FROZEN', icon: '🏔️', objective: castles(10), knights: 3, villagers: 1, map: { style: 'rooms' } },
@@ -374,7 +374,7 @@ function worldSpecs(): Spec[][] {
       { name: 'Reactor', objective: castles(14), knights: 3, map: { style: 'ring', lasers: 3 }, laser: { onMs: 1300, offMs: 1700 }, timeLimit: 90 },
       { name: 'Orbit', objective: survive(70), chasers: 2, guards: [BEATS.squareOuter], shrink: { everyMs: 11000, minRadius: 5 }, powerups: ['shield', 'slow'], powerupEveryMs: 9000 },
       { name: 'Eclipse', objective: castles(18), knights: 3, chasers: 1, fog: 5, map: { style: 'arms', portals: 2, arrows: 2 }, powerups: ['speed', 'magnet', 'shield'], powerupEveryMs: 8000 },
-      { name: 'The Hunter King', objective: bossObj(6), knights: 2, chasers: 1, map: HAND.kingArena, laser: { onMs: 1500, offMs: 2000 }, boss: { name: 'the Hunter King', hp: 6, speedMs: 560 }, powerups: ['rage', 'shield', 'slow'], powerupEveryMs: 6000, tip: 'The final hunt. Rage up and take the crown!' },
+      { name: 'The Hunter King', objective: bossObj(6), knights: 2, chasers: 1, map: HAND.kingArena, laser: { onMs: 1500, offMs: 2000 }, boss: { name: 'the Hunter King', hp: 6, speedMs: 560 }, powerups: ['rage', 'shield', 'slow'], powerupEveryMs: 6000, tip: 'The final hunt. Breathe fire and take the Baron\'s crown!' },
     ],
   ];
 }

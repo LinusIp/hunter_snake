@@ -12,6 +12,7 @@ import { inkOn, Screen, StarIcon, Stars } from './common.tsx';
 import { ITEM_BY_ID, type SkinItem } from '../shared/catalog.ts';
 import { CloudFog, Crosshair, Crown, Ghost, Lock, Shield, Shrink, Sparkles, Swords, Timer, Users, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { LevelEggs } from '../story/ui/Hud.tsx';
 
 function currentWorld(levels: Record<string, { stars: number }>): number {
   const firstOpen = LEVELS.find((l) => !((levels[String(l.id)]?.stars ?? 0) > 0));
@@ -165,6 +166,7 @@ function Detail({ level, onPlay }: { level: LevelDef; onPlay: (id: number) => vo
         <p className="text-sm font-bold text-ink-3">Level {level.world}-{level.index}{level.boss_level ? ', boss' : ''}</p>
         <h3 className="truncate text-[22px] leading-tight sm:text-[28px] sm:whitespace-normal">{level.name}</h3>
         <p className="mt-1 text-base font-bold text-ink-2 sm:mt-2 sm:text-lg">{objectiveText(level)}</p>
+        <LevelEggs levelId={level.id} progress={progress} />
         {level.tip && <p className="mt-2 hidden text-[15px] text-ink-2 sm:block">{level.tip}</p>}
         <div className="mt-4 hidden sm:block"><MiniMap level={level} skin={(ITEM_BY_ID.get(progress.equipped.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem} /></div>
         <ul className="mt-4 hidden flex-wrap gap-x-4 gap-y-2 sm:flex">

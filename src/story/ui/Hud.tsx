@@ -1,0 +1,121 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { Session } from '../../state/session.ts';
+import { ABILITIES, SPEAKERS, type Line } from '../data.ts';
+import { EGG_TOTAL, eggFound, eggsOnLevel } from '../logic.ts';
+import type { Progress } from '../../shared/progress.ts';
+import type { AbilityKind } from '../../game/engine.ts';
+import { Portrait } from './Portrait.tsx';
+
+/** 🥚 12/33: the egg counter, as a chip. Clickable when given onClick (opens the Nest). */
+export function EggCounter({ n, onClick, className = '' }: { n: number; onClick?: () => void; className?: string }) {
+  const label = `${n} of ${EGG_TOTAL} dragon eggs rescued`;
+  const body = (
+    <>
+      <span aria-hidden className="text-[1.15em] leading-none">🥚</span>
+      <span className="num">{n}<span className="text-ink-3">/{EGG_TOTAL}</span></span>
+    </>
+  );
+  if (!onClick) return <span className={`inline-flex items-center gap-1 ${className}`} role="img" aria-label={label}>{body}</span>;
+  return (
+    <button className={`inline-flex cursor-pointer items-center gap-1 ${className}`} onClick={onClick} aria-label={`${label}. Open the Nest`} title="The Nest: your rescued eggs">
+      {body}
+    </button>
+  );
+}
+
+/**
+ * A speaker's line shown over the game without stopping it: the level intro during the countdown, the outro on the
+ * result screen. Lines longer than one are shown in turn. Tapping moves on; it hides by itself at the end.
+ */
+export function LineToast({ lines, stage, className = '', hold = 4200, onDone }: { lines: Line[]; stage: number; className?: string; hold?: number; onDone?: () => void }) {
+  const [k, setK] = useState(0);
+  const line = lines[k];
+  useEffect(() => {
+    setK(0);
+  }, [lines]);
+  useEffect(() => {
+    if (!line) {
+      onDone?.();
+      return;
+    }
+    const t = window.setTimeout(() => setK((x) => x + 1), hold + line.text.length * 25);
+    return () => window.clearTimeout(t);
+  }, [line, hold, onDone]);
+  if (!line) return null;
+  const sp = SPEAKERS[line.who];
+  return (
+    <button
+      key={k}
+      className={`chip float-in pointer-events-auto flex max-w-[min(92vw,520px)] cursor-pointer items-center gap-3 rounded-[22px] py-2 pr-4 pl-2 text-left ${className}`}
+      onClick={() => setK(k + 1)}
+      aria-label={`${sp.name || 'Story'}: ${line.text}. Dismiss`}
+    >
+      <Portrait who={line.who} stage={stage} size={44} />
+      <span className="min-w-0">
+        {sp.name && <span className="display block text-[15px] leading-tight" style={{ color: sp.side === 'raider' ? '#b8351f' : undefined }}>{sp.name}</span>}
+        <span className="block text-[15px] leading-snug font-bold">{line.text}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The story ability button (one charge a level): Space, F or Shift on a keyboard. Hidden before the first
+ * evolution.
+ */
+export function AbilityButton({ session, dpad }: { session: Session; dpad: boolean }) {
+  useSyncExternalStore(session.subscribe, session.getVersion);
+  const s = session.state;
+  const kind = s.ability as AbilityKind | null;
+  useEffect(() => {
+    if (!kind) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.key === ' ' || e.key === 'f' || e.key === 'F' || e.key === 'Shift') {
+        e.preventDefault();
+        session.ability();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [session, kind]);
+  if (!kind) return null;
+  const a = ABILITIES[kind];
+  const armed = kind === 'hop' && s.time < s.hopUntil;
+  const left = s.abilityCharges;
+  return (
+    <button
+      className={`pointer-events-auto absolute ${dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-16 min-w-16 cursor-pointer flex-col items-center justify-center rounded-[20px] px-2 ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'story-glow' : ''}`}
+      style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        session.ability();
+      }}
+      disabled={left <= 0}
+      aria-label={`${a.name}: ${a.desc} ${left > 0 ? (armed ? 'Armed.' : 'Ready.') : 'Used.'} Key: Space or F.`}
+      title={`${a.name} (Space / F): ${a.desc}`}
+    >
+      <span aria-hidden className="text-[26px] leading-none">{a.icon}</span>
+      <span className="text-[11px] leading-tight font-extrabold">{armed ? 'ARMED' : left > 0 ? a.name.split(' ')[0] : 'USED'}</span>
+    </button>
+  );
+}
+
+/** "An egg is hidden here" for the level detail panel: which eggs a level holds and whether they're home. */
+export function LevelEggs({ levelId, progress }: { levelId: number; progress: Progress }) {
+  const eggs = eggsOnLevel(levelId);
+  if (!eggs.length) return null;
+  return (
+    <ul className="mt-2 flex flex-col gap-1">
+      {eggs.map((e) => {
+        const got = eggFound(progress, e);
+        return (
+          <li key={e.id} className="flex items-center gap-1.5 text-[15px] font-bold">
+            <span aria-hidden className={got ? '' : 'opacity-50'}>{e.slot === 'golden' ? '🌟' : '🥚'}</span>
+            {got ? (e.slot === 'golden' ? 'Golden egg rescued' : 'Egg rescued') : e.slot === 'golden' ? 'A golden egg: win with 3 stars to rescue it' : 'A dragon egg: clear the level to rescue it'}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

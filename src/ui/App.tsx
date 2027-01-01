@@ -15,8 +15,15 @@ import { Hud, PauseMenu, PlayControls, ResultScreen, useGameInput } from './Play
 import { LevelSelect } from './Levels.tsx';
 import { Market } from './Market.tsx';
 import { DailyReward, Leaderboard, Profile, SignInPrompt, Trophies } from './Social.tsx';
+import { getState, markStorySeen } from '../state/store.ts';
+import { setAbility } from '../game/engine.ts';
+import { INTRO, type Line } from '../story/data.ts';
+import { abilityOf, cutscenesAfter, eggCount, linesFor, seen, stageOf, worldCardBefore } from '../story/logic.ts';
+import { StoryPlayer, stepSeenId, type StoryStep } from '../story/ui/StoryPlayer.tsx';
+import { AbilityButton, EggCounter, LineToast } from '../story/ui/Hud.tsx';
+import { Nest } from '../story/ui/Nest.tsx';
 
-type ScreenId = 'menu' | 'levels' | 'play' | 'market' | 'board' | 'trophies' | 'profile';
+type ScreenId = 'menu' | 'levels' | 'play' | 'market' | 'board' | 'trophies' | 'profile' | 'nest';
 
 function musicMood(theme: string): 'bright' | 'dark' | 'mystic' {
   if (['NIGHT', 'VOLCANO', 'HAUNTED', 'NEON', 'MOON'].includes(theme)) return 'dark';
@@ -37,6 +44,10 @@ export function App() {
   const [outcome, setOutcome] = useState<FinishOutcome | null>(null);
   const [daily, setDaily] = useState(false);
   const popupLayer = useRef<HTMLDivElement>(null);
+  // story: steps playing now (cutscenes, talks, world cards), then what to do after them
+  const [story, setStory] = useState<{ steps: StoryStep[]; then?: () => void } | null>(null);
+  const [lineToast, setLineToast] = useState<{ key: string; lines: Line[] } | null>(null);
+  const stage = stageOf(progress);
 
   const active = screen === 'play' && session ? session : demo;
 
@@ -48,16 +59,32 @@ export function App() {
   );
 
   // ---- play flow
-  const start = useCallback((levelId: number) => {
+  const launch = useCallback((levelId: number) => {
     const level = levelById(levelId);
     if (!level) return;
     play('click');
     const s = new Session(level);
     s.reducedMotion = settings.reducedMotion;
+    const before = getState().progress;
+    const ability = abilityOf(before);
+    setAbility(s.state, ability?.id ?? null);
+    const lines = linesFor(levelId);
+    const bossFirst = !!level.boss_level && !((before.levels[String(levelId)]?.stars ?? 0) > 0);
+    setLineToast(bossFirst ? null : { key: `in:${s.id}`, lines: lines.intro });
     s.onEnd = (r, cause) => {
       setResult({ r, cause });
       setOutcome(null);
-      void finishLevel({ ...r }).then(setOutcome);
+      setLineToast(null);
+      void finishLevel({ ...r }).then((out) => {
+        setOutcome(out);
+        if (!r.won) return;
+        const scenes = cutscenesAfter(before, getState().progress).map((cutscene): StoryStep => ({ kind: 'scene', cutscene }));
+        if (level.boss_level && bossFirst) setStory({ steps: [{ kind: 'talk', lines: lines.outro }, ...scenes] });
+        else {
+          setLineToast({ key: `out:${s.id}`, lines: lines.outro });
+          if (scenes.length) setStory({ steps: scenes });
+        }
+      });
     };
     setSession(s);
     setResult(null);
@@ -66,6 +93,21 @@ export function App() {
     setScreen('play');
     if (settings.music) startMusic(musicMood(level.theme), 196 + (level.world % 5) * 22);
   }, [settings.reducedMotion, settings.music]);
+
+  /** Start a level, after any story that comes first: the intro, the world card, the boss's banter. */
+  const start = useCallback((levelId: number) => {
+    const level = levelById(levelId);
+    if (!level) return;
+    const p = getState().progress;
+    const steps: StoryStep[] = [];
+    if (!seen(p, 'intro')) steps.push({ kind: 'scene', cutscene: INTRO });
+    const card = worldCardBefore(p, levelId);
+    if (card) steps.push({ kind: 'card', ...card });
+    if (level.boss_level && !((p.levels[String(levelId)]?.stars ?? 0) > 0)) steps.push({ kind: 'talk', lines: linesFor(levelId).intro });
+    if (!steps.length) return launch(levelId);
+    play('click');
+    setStory({ steps, then: () => launch(levelId) });
+  }, [launch]);
 
   useEffect(() => {
     if (location.search.includes('debug')) (window as unknown as { __hs: unknown }).__hs = { session, demo, start };
@@ -91,6 +133,7 @@ export function App() {
   };
   const quitToLevels = () => {
     stopMusic();
+    setLineToast(null);
     setSession(null);
     setResult(null);
     setPaused(false);
@@ -134,6 +177,12 @@ export function App() {
           <>
             {!paused && !result && <PlayControls session={session} view={settings.view} dpad={settings.dpad} />}
             <Hud session={session} onPause={pause} />
+            {!paused && !result && <AbilityButton session={session} dpad={settings.dpad} />}
+            {lineToast && !paused && (
+              <div className={`pointer-events-none absolute inset-x-0 z-30 flex justify-center px-3 ${result ? 'top-3' : 'bottom-24'}`} style={{ marginBottom: result ? undefined : settings.dpad ? '12rem' : undefined }}>
+                <LineToast key={lineToast.key} lines={lineToast.lines} stage={stage} onDone={() => setLineToast(null)} />
+              </div>
+            )}
             {paused && !result && <PauseMenu onResume={resume} onRestart={() => start(session.level.id)} onQuit={quitToLevels} />}
             {result && (
               <ResultScreen
@@ -159,6 +208,8 @@ export function App() {
                 <Settings size={18} strokeWidth={2.25} className="text-ink-3" />
               </button>
               <div className="chip flex h-12 items-center gap-3 rounded-full px-4 text-lg">
+                <EggCounter n={eggCount(progress)} onClick={() => { play('click'); setScreen('nest'); }} className="pointer-events-auto" />
+                <span aria-hidden className="h-5 w-0.5 rounded bg-line" />
                 <span className="num flex items-center gap-1"><StarIcon />{totalStars(progress)}</span>
                 <span aria-hidden className="h-5 w-0.5 rounded bg-line" />
                 <Coin n={progress.coins} />
@@ -208,9 +259,29 @@ export function App() {
         {screen === 'board' && <Leaderboard onBack={() => setScreen('menu')} />}
         {screen === 'trophies' && <Trophies onBack={() => setScreen('menu')} />}
         {screen === 'profile' && <Profile onBack={() => setScreen('menu')} />}
+        {screen === 'nest' && <Nest progress={progress} onBack={() => setScreen('menu')} onReplay={(steps) => setStory({ steps })} />}
         {daily && <DailyReward onClose={() => setDaily(false)} />}
         <SignInPrompt />
       </div>
+
+      {story && (
+        <div className="absolute inset-0 z-40">
+          <StoryPlayer
+            steps={story.steps}
+            stage={stage}
+            reducedMotion={settings.reducedMotion}
+            onStepDone={(st) => {
+              const id = stepSeenId(st);
+              if (id) markStorySeen(id);
+            }}
+            onDone={() => {
+              const then = story.then;
+              setStory(null);
+              then?.();
+            }}
+          />
+        </div>
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex flex-col items-center gap-2 px-3" aria-live="polite">
         {toasts.map((t) => (

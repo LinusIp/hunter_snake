@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { LEVELS, levelById } from '../game/levels.ts';
 import {
-  applyResult, buyBundle, buyItem, claimDaily, equip, newProgress, sanitize,
+  applyResult, buyBundle, buyItem, claimDaily, equip, markSeen, newProgress, sanitize,
   type Achievement, type Progress, type RunResult,
 } from '../shared/progress.ts';
 import type { ItemKind } from '../shared/catalog.ts';
@@ -169,7 +169,14 @@ function setProgress(p: Progress): void {
 }
 
 export function adoptServerProgress(r: ApiProgressResponse): void {
-  setProgress(sanitize(r.progress, LEVELS.length));
+  const p = sanitize(r.progress, LEVELS.length);
+  // cutscenes watched here whose save is still on its way to the server stay watched
+  const mine = state.progress.story.seen.filter((id) => !p.story.seen.includes(id));
+  if (mine.length) {
+    markSeen(p, mine);
+    if (cloud()) void api.story(p.story.seen).catch(() => undefined);
+  }
+  setProgress(p);
 }
 
 export interface FinishOutcome { coins: number; stars: number; prevStars: number; newBest: boolean; achievements: Achievement[]; unlocked: string[]; rejected?: string }
@@ -280,6 +287,16 @@ export async function claimDailyReward(): Promise<number> {
   );
   if (ok && cloud()) coins = state.progress.coins - before;
   return ok ? coins : 0;
+}
+
+// ------------------------------------------------------------------ story
+
+/** Record story cutscenes as watched: instantly on this device, then on the server. */
+export function markStorySeen(...ids: string[]): void {
+  const p = structuredClone(state.progress);
+  if (!markSeen(p, ids)) return;
+  setProgress(p);
+  if (cloud()) void api.story(p.story.seen).catch(() => undefined);
 }
 
 // ------------------------------------------------------------------ account
