@@ -72,9 +72,9 @@ export function TodayCard({ onOpen, onChallenge, onGoal }: { onOpen: () => void;
         </span>
         <span className="min-w-0">
           <span className="display block text-[15px] leading-tight">Today</span>
-          <span className="num block text-sm leading-tight text-ink-3">{done}/{quests.length} quests</span>
+          <span className="num block text-sm leading-tight whitespace-nowrap text-ink-3">{done}/{quests.length} quests</span>
         </span>
-        <span className="ml-auto flex -space-x-1.5">{quests.map((q, i) => <QuestRing key={q.id} q={q} slot={questDef(q.id)?.slot ?? i} size={30} />)}</span>
+        <span className="ml-auto flex -space-x-1.5 short:max-[900px]:hidden">{quests.map((q, i) => <QuestRing key={q.id} q={q} slot={questDef(q.id)?.slot ?? i} size={30} />)}</span>
       </button>
       {ch.open && (
         <button

@@ -147,18 +147,18 @@ export function Hud({ session, onPause }: { session: Session; onPause: () => voi
         </div>
       </div>
 
-      <div className="mt-2.5 flex flex-col items-center gap-2 sm:-mt-12 short:mt-1.5 short:gap-1">
-        <div className="chip w-[260px] rounded-[18px] px-3.5 pt-1.5 pb-2.5 sm:w-[320px] short:w-[230px] short:pt-1 short:pb-1.5">
+      <div className="mt-2.5 flex flex-col items-center gap-2 sm:-mt-12 short:mt-1.5 short:gap-1 short:min-[700px]:-mt-12">
+        <div className="chip w-[260px] rounded-[18px] px-3.5 pt-1.5 pb-2.5 sm:w-[320px] short:w-[230px] short:pt-1 short:pb-1.5 short:max-[699px]:py-1">
           <div className="flex items-center justify-between gap-3">
             <span className="display flex min-w-0 items-center gap-1.5 truncate text-base"><Target size={17} strokeWidth={2.75} className="shrink-0 text-brick" />{objectiveText(level)}</span>
             <span className="num shrink-0 text-base text-ink-2">{prog.done}/{prog.total}</span>
           </div>
           {boss ? (
-            <div className="mt-1.5 flex gap-1" role="img" aria-label={`Boss health ${s.bossHp}`}>
+            <div className="mt-1.5 flex gap-1 short:max-[699px]:mt-1" role="img" aria-label={`Boss health ${s.bossHp}`}>
               {Array.from({ length: level.boss?.hp ?? 0 }, (_, i) => <span key={i} className="h-3.5 grow rounded-full" style={{ background: i < s.bossHp ? 'linear-gradient(#ff8a72, #e44d33 60%)' : '#e2cda3', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)' }} />)}
             </div>
           ) : (
-            <div className="well mt-1.5 h-3.5 overflow-hidden rounded-full">
+            <div className="well mt-1.5 h-3.5 overflow-hidden rounded-full short:max-[699px]:hidden">
               <div className="h-full origin-left rounded-full transition-transform duration-300" style={{ background: 'linear-gradient(#9be27f, #62c24a 60%)', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.15)', transform: `scaleX(${Math.min(1, prog.done / Math.max(1, prog.total))})` }} />
             </div>
           )}
