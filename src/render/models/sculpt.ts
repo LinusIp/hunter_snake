@@ -106,6 +106,9 @@ export interface EyePaint {
   slit?: boolean;
   /** iris radius and pupil size, as fractions of the painted disc */
   size?: number;
+  /** for an eye that is a shallow lens in a slanted face: where the iris sits on it (towards the nose, up) and its
+   *  half axes, as fractions of the lens */
+  iris2?: { at: [number, number]; r: [number, number] };
 }
 const eyeTex = new Map<string, THREE.CanvasTexture>();
 /** The eye as painted in the concept: a luminous ball, a ringed iris with a soft lower glow, pupil, catch lights. */
@@ -117,6 +120,69 @@ export function eyeTexture(p: EyePaint): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
+  if (p.iris2) paintLens(g, S, p, p.iris2);
+  else paintBall(g, S, p);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  eyeTex.set(key, t);
+  return t;
+}
+/** The sheet's close-up of Crimson's eye: an amber lens lit from below, a slit iris that darkens under the brow. */
+function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { at: [number, number]; r: [number, number] }) {
+  const X = (u: number) => (S / 2) * (1 + u);
+  const Y = (v: number) => (S / 2) * (1 - v);
+  const blob = (u: number, v: number, ru: number, rv: number, turn: number, blur: number, fill: string | CanvasGradient) => {
+    g.filter = blur ? `blur(${blur}px)` : 'none';
+    g.fillStyle = fill;
+    g.beginPath();
+    g.ellipse(X(u), Y(v), (ru * S) / 2, (rv * S) / 2, turn, 0, Math.PI * 2);
+    g.fill();
+  };
+  // the ball: brightest low in the middle, deep amber at the rim and under the lid
+  g.fillStyle = p.ball[1];
+  g.fillRect(0, 0, S, S);
+  const glow = g.createRadialGradient(X(-0.18), Y(-0.26), 0, X(-0.14), Y(-0.16), S * 0.44);
+  glow.addColorStop(0, p.ball[0]);
+  glow.addColorStop(0.3, p.ball[0]);
+  glow.addColorStop(1, p.ball[1]);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, S, S);
+  const [iu, iv] = iris.at;
+  const [ru, rv] = iris.r;
+  // the iris: a fine dark rim, then orange glowing from below into near-black above
+  blob(iu, iv, ru * 1.03, rv * 1.02, 0, 2, p.rim);
+  const ir = g.createLinearGradient(0, Y(iv + rv), 0, Y(iv - rv));
+  ir.addColorStop(0, p.pupil);
+  ir.addColorStop(0.28, p.rim);
+  ir.addColorStop(0.55, p.iris[1]);
+  ir.addColorStop(0.9, p.iris[0]);
+  blob(iu, iv, ru * 0.95, rv * 0.96, 0, 2.5, ir);
+  // the slit: wide under the lid, closing to a point below
+  g.filter = 'blur(2px)';
+  g.fillStyle = p.pupil;
+  const top = iv + rv * 0.9;
+  const tip = iv - rv * 0.7;
+  const w = ru * 0.47;
+  g.beginPath();
+  g.moveTo(X(iu - w * 0.7), Y(top));
+  g.bezierCurveTo(X(iu - w * 1.15), Y(iv + rv * 0.3), X(iu - w * 0.85), Y(iv - rv * 0.5), X(iu), Y(tip));
+  g.bezierCurveTo(X(iu + w * 0.85), Y(iv - rv * 0.5), X(iu + w * 1.15), Y(iv + rv * 0.3), X(iu + w * 0.7), Y(top));
+  g.fill();
+  // the studio window in the cornea
+  blob(iu - ru * 0.55, iv + rv * 0.48, ru * 0.3, rv * 0.165, 0.25, 5, 'rgba(255,246,238,0.92)');
+  blob(iu + ru * 0.55, iv + rv * 0.24, ru * 0.07, rv * 0.1, 0.1, 3, 'rgba(255,226,200,0.5)');
+  blob(-0.4, 0.4, 0.3, 0.12, 0.2, 22, 'rgba(255,226,180,0.5)');
+  blob(-0.45, 0.42, 0.1, 0.075, -0.15, 7, 'rgba(255,244,226,0.8)');
+  // the lids' soft shade on the ball
+  const lid = g.createLinearGradient(0, Y(0.85), 0, Y(0.35));
+  lid.addColorStop(0, 'rgba(60,20,4,0.6)');
+  lid.addColorStop(1, 'rgba(60,20,4,0)');
+  g.fillStyle = lid;
+  g.fillRect(0, 0, S, S);
+  g.filter = 'none';
+}
+function paintBall(g: CanvasRenderingContext2D, S: number, p: EyePaint) {
   const C = S / 2;
   const R = S * (p.size ?? 0.3);
   const ball = g.createRadialGradient(C, C + S * 0.06, R * 0.7, C, C, C);
@@ -157,29 +223,30 @@ export function eyeTexture(p: EyePaint): THREE.Texture {
   g.arc(C + R * 0.34, C - R * 0.5, R * 0.09, 0, Math.PI * 2);
   g.fill();
   g.filter = 'none';
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  eyeTex.set(key, t);
-  return t;
+}
+
+/** The glassy material of an eye. A lens carries its catch lights in the painting, so it mirrors little itself. */
+export function eyeMaterial(p: EyePaint): THREE.MeshPhysicalMaterial {
+  const map = eyeTexture(p);
+  return new THREE.MeshPhysicalMaterial({ map, roughness: p.iris2 ? 0.45 : 0.12, clearcoat: p.iris2 ? 0.35 : 1, clearcoatRoughness: p.iris2 ? 0.3 : 0.05, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.iris2 ? 0.3 : 0.18 });
 }
 
 const SPAN = 1.5;
-/** A unit eyeball looking down -z whose front (up to `SPAN` radians off the gaze) carries the painting. */
-export const eyeBall = (() => {
-  let g: THREE.BufferGeometry | null = null;
-  return () => {
-    if (g) return g;
-    g = new THREE.SphereGeometry(1, 40, 28);
-    g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position as THREE.BufferAttribute;
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.acos(Math.max(-1, Math.min(1, -p.getZ(i))));
-      const r = Math.min(1, a / SPAN) * 0.5;
-      const l = Math.hypot(p.getX(i), p.getY(i)) || 1;
-      uv.setXY(i, 0.5 - (p.getX(i) / l) * r, 0.5 + (p.getY(i) / l) * r);
-    }
-    return g;
-  };
-})();
+/** A unit eyeball looking down -z whose front (up to `SPAN` radians off the gaze) carries the painting; on a lens
+ *  the painting lies flat across it instead, its right-hand side towards the nose. */
+const balls: (THREE.BufferGeometry | undefined)[] = [];
+export function eyeBall(lens = false): THREE.BufferGeometry {
+  const hit = balls[+lens];
+  if (hit) return hit;
+  const g = (balls[+lens] = new THREE.SphereGeometry(1, 40, 28));
+  g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.acos(Math.max(-1, Math.min(1, -p.getZ(i))));
+    const l = Math.hypot(p.getX(i), p.getY(i)) || 1;
+    const r = lens ? l * 0.5 : Math.min(1, a / SPAN) * 0.5;
+    uv.setXY(i, 0.5 - (p.getX(i) / l) * r, 0.5 + (p.getY(i) / l) * r);
+  }
+  return g;
+}

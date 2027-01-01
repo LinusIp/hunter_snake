@@ -17,7 +17,7 @@ const PORT = process.env.PORT ?? 5173;
 const P = 'docs/concepts/dragon-parts/dragon-';
 const SHEET = process.env.SHEET ?? 'docs/concepts/01-dragon-sheet.webp';
 const CROP = {
-  front: [P + 'head-front.png'], side: [P + 'head-side.png'], three: [P + 'head-34.png'],
+  front: [P + 'head-front.png'], side: [P + 'head-side.png'], three: [P + 'head-34.png'], close: ['docs/concepts/01-dragon-sheet.webp', 8, 728, 270], top: [P + 'head-34.png'], back: [P + 'head-34.png'],
   'sheet-front': [SHEET, -111, -23, 514], 'sheet-side': [SHEET, 245, -23, 514], 'sheet-three': [SHEET, 615, -23, 514], row: [SHEET, 0, 100, 1029],
   'sheet-phoenix': ['docs/concepts/03-phoenix.webp'],
   // a shop card: CARD=column,row
