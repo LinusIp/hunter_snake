@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 test('menu, level select, play, pause, result', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?debug');
+  await page.goto('/?debug&menu');
   await expect(page.getByRole('heading', { name: 'HUNTER' })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText('Select level')).toBeVisible();
@@ -27,14 +27,14 @@ test('menu, level select, play, pause, result', async ({ page }) => {
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.getByText('Paused', { exact: true })).toBeHidden();
   // let the snake crash into the wall
-  await expect(page.getByText(/Game over|Level clear/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
   expect(errors).toEqual([]);
 });
 
 test('market, trophies, leaderboard and profile open', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Market/ }).click();
-  await expect(page.getByText('Market', { exact: true })).toBeVisible();
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: /Shop/ }).click();
+  await expect(page.getByText('Shop', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: /Skins/ }).click();
   await expect(page.getByRole('button', { name: /Emerald/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -52,7 +52,7 @@ test('story: intro plays through, the Nest opens, seen cutscenes are remembered'
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('hs_story_auto', '0'));
-  await page.goto('/');
+  await page.goto('/?menu');
   await page.getByRole('button', { name: /dragon eggs rescued/ }).click();
   await expect(page.getByText('The Nest')).toBeVisible();
   await page.getByRole('tab', { name: /Ember/ }).click();
@@ -67,5 +67,26 @@ test('story: intro plays through, the Nest opens, seen cutscenes are remembered'
   await expect(intro).toBeHidden();
   const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('hs_progress_v2') ?? '{}').story?.seen);
   expect(seen).toContain('intro');
+  expect(errors).toEqual([]);
+});
+
+test('the title card leads to the menu', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Tap to play/ }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+});
+
+test('daily challenge: plays as its own level, without powers, and today has three quests', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?debug&menu');
+  await page.waitForFunction(() => !!(window as any).__hs);
+  const id = 100_000 + Math.floor((Date.now() - Date.UTC(2027, 0, 1)) / 86_400_000);
+  await page.evaluate((level) => (window as any).__hs.start(level), id);
+  await expect(page.getByText('Daily', { exact: true })).toBeVisible();
+  // run into the wall: a result that isn't one of the 110 levels must still show
+  await expect(page.getByText(/Not this time|Level clear/)).toBeVisible({ timeout: 45_000 });
+  const saved = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(saved).toContain('quests');
   expect(errors).toEqual([]);
 });

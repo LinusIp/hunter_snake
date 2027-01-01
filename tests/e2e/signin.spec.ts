@@ -44,12 +44,12 @@ test('a guest who taps Buy signs in with Google, keeps their progress and buys a
       },
     };
   });
-  await page.goto('/');
+  await page.goto('/?menu');
   await page.getByRole('button', { name: /Profile and settings/ }).click();
   await expect(page.getByText(/Playing as a guest/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Back', exact: true }).click();
 
-  await page.getByRole('button', { name: /Market/ }).click();
+  await page.getByRole('button', { name: /Shop/ }).click();
   await page.getByRole('tab', { name: /Skins/ }).click();
   await page.getByRole('button', { name: /^Moss/ }).click();
   await page.getByRole('button', { name: /Sign in to buy/ }).click();

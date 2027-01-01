@@ -18,10 +18,11 @@ export function readRun(body: unknown): RunResult | null {
   const r = {
     levelId: b.levelId, won: b.won, score: b.score, timeMs: b.timeMs, stars: b.stars, castles: b.castles, hunted: b.hunted,
     foes: b.foes, gems: b.gems, hitsTaken: b.hitsTaken, maxCombo: b.maxCombo, steps: b.steps,
+    abilities: b.abilities ?? 0,
   };
   if (typeof r.won !== 'boolean') return null;
-  if (!isCount(r.levelId, 10000) || !isCount(r.score, 100_000_000) || !isCount(r.timeMs, 3_600_000)) return null;
-  for (const k of ['castles', 'hunted', 'foes', 'gems', 'hitsTaken', 'maxCombo', 'steps', 'stars'] as const) if (!isCount(r[k], 1_000_000)) return null;
+  if (!isCount(r.levelId, 1_000_000) || !isCount(r.score, 100_000_000) || !isCount(r.timeMs, 3_600_000)) return null;
+  for (const k of ['castles', 'hunted', 'foes', 'gems', 'hitsTaken', 'maxCombo', 'steps', 'stars', 'abilities'] as const) if (!isCount(r[k], 1_000_000)) return null;
   return r as RunResult;
 }
 
@@ -33,6 +34,7 @@ export function checkRun(level: LevelDef, r: RunResult): string | null {
   if (r.steps > maxSteps) return 'too many steps for the time';
   if (r.castles + r.hunted + r.foes + r.gems > r.steps + 3) return 'more items than steps';
   if (r.maxCombo < 1 || r.maxCombo > MAX_COMBO) return 'bad combo';
+  if ((r.abilities ?? 0) > 1) return 'too many powers used';
   if (r.gems > map.gems.length) return 'too many gems';
   if (r.hitsTaken > 3 || (r.won && r.hitsTaken > 2)) return 'too many hits';
   const bossHits = level.boss?.hp ?? 0;

@@ -1,50 +1,81 @@
 # Hunter Snake UI design
 
-**Idea: everything on screen belongs to the same toy box.** The 3D world is a board with a wooden trim standing
-in a sunny landscape. The UI is made of the same things: cream cardboard, a wooden frame, painted blocks.
-ART.md covers the 3D side; this file covers the interface.
-
-Reference: the warm cream canvas and the solid single-colour cards come from the `clay` entry of the
-awesome-design-md library. The wood frame, the painted blocks, the snake path and the pixel logo are our own.
+**Idea: everything on screen is a clay toy from the same box.** The 3D world is soft clay tiles floating in a sunny sky
+(`docs/concepts/02-overall-style.webp`). The interface is made of the same stuff: cream card, a wooden frame, and chunky
+clay blocks that are lit from above and press down into a lip. The shop is the one exception: a dark velvet stage inside the
+same wooden frame, where the item stands on a lit pedestal (`docs/concepts/08-shop-screen.webp`).
+ART.md covers the 3D side; this file covers the interface. `docs/ui-assets.md` lists the Tripo pictures that can replace
+the drawn icons.
 
 ## Rules that make it ours
-1. **The snake is the hero.** The menu is key art: your equipped snake, posed in the world you have reached, looking
-   at you. Controls sit beside it, never on top of it.
-2. **Levels are a snake.** A world is ten blocks joined into one body that winds across the map. Cleared blocks are
-   painted, the next one is the head, the boss block is bigger.
-3. **Solid colour does the work.** A rarity is a painted tile behind the item, not a thin glowing outline. A world is
-   its own board colour. No gradients on surfaces, no glass, no glow.
-4. **Things are physical.** Panels sit in a wooden frame with a thick lower edge, buttons have a lip and press down
-   into it.
+1. **The snake is the hero.** The menu is key art: your equipped snake, posed in the world you have reached. Controls sit
+   beside it, never on top of it.
+2. **Levels are a snake.** A world is ten blocks joined into one body that winds across the map. Cleared blocks are painted
+   in your skin, the next one is the head (with eyes), the boss block is bigger and wears a crown.
+3. **Clay, not glass.** Surfaces get a soft top light (a short vertical gradient) and a thick lower edge. No glassmorphism,
+   no thin glowing outlines on the light screens. Glow lives only in the shop, where rarity is light.
+4. **Things are physical.** Panels sit in a wooden frame with a thick lower edge; buttons have a lip and sink into it;
+   ribbons hang across the top of dialogs.
+5. **Nothing depends on a picture.** Every icon is drawn in SVG (`src/ui/icons.tsx`); Tripo pictures replace them when they
+   are listed in `src/ui/art.ts`, and the drawing comes back if a picture fails.
 
 ## Colour
 | Token | Value | Use |
 |---|---|---|
 | `paper` | `#fff6e1` | panels, chips |
-| `card` | `#fffdf7` | cards on paper |
+| `card` | `#fffdf7` | cards on paper, button faces |
 | `well` | `#f4e5c5` | inset areas, tracks, tab rows |
-| `line` | `#e2cda3` | hairlines |
+| `line` | `#e2cda3` | hairlines, empty tracks |
 | `ink` | `#3b2415` | headings, text, icons |
 | `ink-2` | `#5f4632` | body text |
 | `ink-3` | `#7d634b` | secondary text (4.5:1 on paper and well) |
 | `wood` / `wood-deep` | `#96602f` / `#5c361a` | frames and lower edges |
-| `leaf` / `leaf-deep` | `#62c24a` / `#2f7d2c` | the one primary action |
+| `leaf` / `leaf-deep` | `#62c24a` / `#2f7d2c` | the one primary action, progress |
 | `honey` / `honey-deep` | `#ffc43d` / `#c07a0c` | coins, stars, buying |
-| `brick` | `#b8351f` | danger, hearts, bosses |
+| `sky` / `sky-deep` | `#4aa8e8` / `#1f6da3` | shields, secondary accents |
+| `brick` | `#b8351f` | danger, hearts, bosses, the "new" dot |
+| `night` / `night-2` / `night-line` | `#1d2136` / `#2a2f4a` / `#3c4265` | the shop stage |
 
 Rarity paints: common `#d6bd8c`, rare `#4aa8e8`, epic `#e0609f`, legendary `#f7ad2b`, mythic `#e44d33`, exotic `#18a98f`.
+On the shop stage a rarity is the card's frame, its inner glow and the pedestal's ring of light.
 
 ## Type
-- **Press Start 2P**: the logo only, as extruded voxel letters.
-- **Fredoka 600**: headings, buttons, numbers.
+- **Fredoka 700**: the logo, as chunky letters with a dark outline and an extruded lower edge, each tipped a little.
+- **Fredoka 600**: headings, buttons, numbers (`.display`, `.num`). White with a dark stroke (`.text-stroke`) on big green buttons.
 - **Nunito 600 to 800**: everything else.
 - Sizes: 40 / 28 / 20 / 16 / 14, and 13 as the smallest. No all-caps labels with wide tracking.
 
 ## Shape and space
 - Radius 28 for panels, 20 for cards, 16 for buttons, full for chips. Spacing in steps of 4.
-- Panel: 5px wood frame plus a 9px lower edge. Button: a 5px lower edge. Chip: a 3px lower edge.
-- Every control is at least 44px tall.
+- Panel: 5px wood frame plus a 9px lower edge. Button: a 5px lip (7px for `.btn-hero`). Chip: a 3px lip.
+- Every control is at least 44px tall; game controls (arrows) are 64px.
+
+## Components (shared; `src/story/` uses these, keep names stable)
+| Class or component | What it is |
+|---|---|
+| `.panel`, `.panel-dark` | framed board; the dark one is the shop stage (add `.dark` to restyle buttons, tabs and fields inside) |
+| `.chip`, `.tile`, `.well`, `.scrim` | small raised pill, card on paper, inset area, dialog backdrop |
+| `.btn` + `.btn-primary` / `.btn-gold` / `.btn-blue` / `.btn-red` / `.btn-plain` | clay buttons; add `.btn-hero` for the one big action on a screen |
+| `.ribbon`, `.ribbon-green` | a title ribbon across the top edge of a dialog |
+| `.rcard` with `--r: <rarity colour>` | a rarity card on the shop stage; `aria-pressed='true'` lights it |
+| `.badge-dot` | the red "something new" dot on a button |
+| `Screen` | a full screen: framed board, back button, title, optional `icon` and `dark` |
+| `GameIcon name=…` | clay icons: coin, star, heart, gem, key, lock, gift, trophy, crown, skull, medal, chest, egg, power-ups |
+| `Counter`, `Coin`, `Stars`, `WorldEmblem`, `Avatar` | top-bar counters, coin amounts, star rows, world medallions, player badges |
+| `Burst`, `CountUp` | reward particles and a counting number (both still under reduced motion) |
 
 ## Motion
-Hover lifts 2px, press sinks into the lip, panels rise 12px once (220ms). Nothing loops in the UI, nothing overshoots.
-Reduced motion removes all of it.
+Every animation has a job. Timing tokens: press 70ms, quick 140ms, enter 260ms; ease `cubic-bezier(0.2, 0.8, 0.2, 1)`.
+- **Press**: hover lifts 2px, press sinks into the lip.
+- **Enter**: panels rise 14px and fade (260ms); lists stagger by 40ms.
+- **Reward**: stars slam in one by one with a burst, the score counts up, coins pop with a burst, "New best!" is stamped on.
+- **Reveal**: a bought item's card turns over in a burst.
+- **Attention**: only two things loop, and only when something is waiting for you: the ready daily gift breathes, and
+  "Tap to play" bobs. Loading rows shimmer.
+- **Reduced motion** (the OS setting or the in-game toggle): entrances become a 150ms fade, loops and particles are gone,
+  numbers show their final value at once.
+
+## Accessibility
+- Focus: a 3px ink outline with a 3px offset (white over the 3D scene and in the shop).
+- Every icon-only button has a label; drawn icons are hidden from screen readers unless they carry meaning (hearts, stars).
+- Text contrast is at least 4.5:1: ink on paper is 13:1, `ink-3` on `well` is 4.6:1, `text-dim` on `night` is 8:1.
