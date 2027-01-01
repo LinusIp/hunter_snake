@@ -24,6 +24,85 @@ function swayMaterial(): THREE.MeshStandardMaterial {
   return m;
 }
 
+/** A tileable grey detail map: fine grass blades and soft pebble marks, centred on mid grey (128 = no change). */
+function detailTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = 'rgb(128,128,128)';
+  g.fillRect(0, 0, S, S);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // soft pebble marks
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 3 + rnd() * 7;
+    g.fillStyle = rnd() > 0.5 ? 'rgba(160,160,160,0.55)' : 'rgba(104,104,104,0.45)';
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      g.beginPath();
+      g.ellipse(x + ox!, y + oy!, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // fine blades, light and dark
+  g.lineCap = 'round';
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const l = 4 + rnd() * 6;
+    const a = -Math.PI / 2 + (rnd() - 0.5) * 0.9;
+    g.strokeStyle = rnd() > 0.45 ? `rgba(200,200,200,${0.35 + rnd() * 0.3})` : `rgba(70,70,70,${0.25 + rnd() * 0.25})`;
+    g.lineWidth = 1.2 + rnd() * 0.8;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/**
+ * Clay with a world-space detail map on upward faces: strong blades on green tops (grass), faint marks elsewhere.
+ * Works for instanced tiles (it reads the instance matrix) and for the merged island.
+ */
+function detailMaterial(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  const tex = detailTexture();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDetail = { value: tex };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vDetailXZ;\nvarying float vDetailUp;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 dwp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          dwp = instanceMatrix * dwp;
+        #endif
+        dwp = modelMatrix * dwp;
+        vDetailXZ = dwp.xz;
+        vDetailUp = normal.y;`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;\nvarying vec2 vDetailXZ;\nvarying float vDetailUp;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float dUp = smoothstep(0.6, 0.95, vDetailUp);
+        vec3 dTex = texture2D(uDetail, vDetailXZ * 0.55).rgb * 2.0;
+        float dGreen = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 5.0, 0.0, 1.0);
+        diffuseColor.rgb *= mix(vec3(1.0), dTex, dUp * mix(0.35, 0.9, dGreen));`,
+      );
+  };
+  m.customProgramCacheKey = () => 'hs-detail';
+  return m;
+}
+
 let mats: Record<Mat, THREE.Material> | null = null;
 
 export function kitMaterials(): Record<Mat, THREE.Material> {
@@ -31,7 +110,7 @@ export function kitMaterials(): Record<Mat, THREE.Material> {
   const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
   mats = {
     clay,
-    ground: clay,
+    ground: detailMaterial(),
     gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.55 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),

@@ -8,6 +8,11 @@ their geometry:
 2. **Sculpted parts** made with Tripo image-to-3D from crops of the concept art. These replace the
    procedural parts of a skin once they load.
 
+**Block snakes** (`BlockSnake.tsx`, `BlockHead.tsx`): every skin without a sculpted model. Crisp cubes in two strongly
+alternating shades, packed along the path with no gaps, and a cube head with a framed face panel. This is the game's
+original look and it must stay that way: no underside band, no connectors, no pillow shapes. Check all of them at
+once with `lab.html?m=plain&from=0` (then 24, 48, 72, 96).
+
 Compare any model with its concept:
 
 - Procedural models: `node scripts/models.mjs` writes `docs/screenshots/models/*-vs-concept.webp`.

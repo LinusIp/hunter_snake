@@ -13,32 +13,21 @@ import { CLAY } from '../../render/clay.ts';
 import { ITEM_BY_ID, type HatItem, type SkinItem } from '../../shared/catalog.ts';
 import type { Vec } from '../../game/types.ts';
 import { HATCHLINGS } from '../data.ts';
+import { EvolutionModel } from '../../render/models/Evolution.tsx';
 import type { Actor, Diorama, Light } from '../art.ts';
 import { propGeometry } from './props.ts';
 
 // ------------------------------------------------------------------ snakes and dragons
 
 const classic = ITEM_BY_ID.get('classic') as SkinItem;
-const dragon = ITEM_BY_ID.get('x_dragon') as SkinItem;
+const kraken = ITEM_BY_ID.get('x_kraken') as SkinItem;
 const horns = ITEM_BY_ID.get('hat_horns') as HatItem;
-const crown = ITEM_BY_ID.get('hat_crown') as HatItem;
 
 const skin = (id: string, base: SkinItem, c: Partial<SkinItem>): SkinItem => ({ ...base, ...c, id, name: id });
 
-/** Ember's look at each evolution stage, until the models agent provides a dedicated `stage` model. */
-const kraken = ITEM_BY_ID.get('x_kraken') as SkinItem;
-const wings = ITEM_BY_ID.get('hat_wings') as HatItem;
+/** Ember's body length at each evolution stage (the look comes from EvolutionModel). */
+const EMBER_LEN = [3, 4, 5, 6, 7, 8, 9];
 
-/** Ember's look at each evolution stage, until the models agent provides a dedicated `stage` model. */
-const EMBER: { skin: SkinItem; hat: HatItem | null; len: number }[] = [
-  { skin: classic, hat: null, len: 3 },
-  { skin: classic, hat: { ...horns, id: 'story-horns', color: '#f4e3b0', color2: '#c9a35a' }, len: 4 },
-  { skin: skin('story-frill', kraken, { head: '#4fae3c', body: '#3a8a30', accent: '#ffc43d', eye: '#15110f', pattern: 'solid' }), hat: null, len: 5 },
-  { skin: skin('story-drake', kraken, { head: '#4fae3c', body: '#3a8a30', accent: '#ffc43d', eye: '#15110f', pattern: 'solid' }), hat: { ...wings, id: 'story-wings', color: '#8fd06a', color2: '#f4e3b0' }, len: 6 },
-  { skin: dragon, hat: null, len: 7 },
-  { skin: dragon, hat: { ...horns, id: 'story-gold-horns', color: '#e8b33c', color2: '#fff1a8' }, len: 9 },
-  { skin: dragon, hat: crown, len: 9 },
-];
 /** Saffra, the old sand-gold dragon of the oasis. */
 const SAFFRA = skin('story-saffra', kraken, { head: '#e0b457', body: '#c98a2e', accent: '#fff1c0', eye: '#3b2415', pattern: 'solid' });
 const SAFFRA_HORNS: HatItem = { ...horns, id: 'story-saffra-horns', color: '#fff1c0', color2: '#c9a35a' };
@@ -63,6 +52,11 @@ function Serpent({ skin: s, hat, len }: { skin: SkinItem; hat: HatItem | null; l
   return <SnakeBody frame={frame} skin={s} hat={hat} trail={null} />;
 }
 
+function EmberModel({ stage, len }: { stage: number; len: number }) {
+  const path = useMemo(() => coil(len), [len]);
+  return <EvolutionModel stage={stage} path={path} dir="DOWN" still />;
+}
+
 function ActorView({ a }: { a: Actor }) {
   const pos: [number, number, number] = [a.at[0], a.k === 'prop' ? (a.y ?? 0) : 0, a.at[1]];
   const rot: [number, number, number] = [0, a.turn ?? 0, 0];
@@ -70,8 +64,8 @@ function ActorView({ a }: { a: Actor }) {
   let body: React.ReactNode = null;
   switch (a.k) {
     case 'ember': {
-      const e = EMBER[Math.max(0, Math.min(6, a.stage))]!;
-      body = <Serpent skin={e.skin} hat={e.hat} len={e.len} />;
+      const st = Math.max(0, Math.min(6, a.stage));
+      body = <EmberModel stage={st} len={EMBER_LEN[Math.round(st)] ?? 5} />;
       break;
     }
     case 'saffra': body = <group scale={1.35}><Serpent skin={SAFFRA} hat={SAFFRA_HORNS} len={10} /></group>; break;

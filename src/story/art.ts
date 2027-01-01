@@ -80,7 +80,7 @@ export function portraitOf(who: SpeakerId, stage = 0): Diorama | null {
   const look = PEOPLE[who];
   if (look) return { ...base, cam: PERSON_FACE, actors: [person(look, [0, 0])] };
   switch (who) {
-    case 'ember': return { ...base, cam: SNAKE_FACE, actors: [{ k: 'ember', stage, at: [0, 0] }] };
+    case 'ember': return { ...base, cam: stage >= 3 ? { p: [0, 1.9, 4.4], l: [0, 0.5, 0] } : SNAKE_FACE, actors: [{ k: 'ember', stage, at: [0, 0] }] };
     case 'saffra': return { ...base, cam: { p: [0, 1.6, 3.6], l: [0, 0.45, 0] }, actors: [{ k: 'saffra', at: [0, 0] }] };
     case 'kraken': return { ...base, cam: SNAKE_FACE, actors: [{ k: 'beast', skin: 'x_kraken', at: [0, 0] }] };
     case 'wyrm': return { ...base, cam: SNAKE_FACE, actors: [{ k: 'beast', skin: 'x_crystal', at: [0, 0] }] };

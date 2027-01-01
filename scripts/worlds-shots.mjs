@@ -5,7 +5,7 @@ import { chromium } from '@playwright/test';
 const [out = 'docs/screenshots/worlds', ...ids] = process.argv.slice(2);
 const levels = ids.length ? ids.map(Number) : [1, 2, 3, 4, 5, 11, 21, 31, 41, 51, 61, 71, 81, 91, 101];
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const vp = process.env.MOBILE ? { width: 390, height: 844 } : { width: 1280, height: 800 };
+const vp = process.env.MOBILE ? { width: 390, height: 844 } : process.env.W ? { width: Number(process.env.W), height: Number(process.env.H) } : { width: 1280, height: 800 };
 const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: !!process.env.MOBILE });
 const logs = [];
 await page.addInitScript((q) => localStorage.setItem('hs_settings', JSON.stringify({ quality: q, music: false, sound: false })), process.env.Q ?? 'high');
