@@ -17,7 +17,9 @@ export const FRAMES: Record<string, [number, number, [number, number, number], n
 export function FitCam({ view }: { view: string }) {
   const { camera } = useThree();
   useEffect(() => {
-    const [yaw, pitch, at, h] = FRAMES[view] ?? FRAMES.front!;
+    // &cam=yaw,pitch,x,y,z,height looks from anywhere else: the top, the back, a close-up
+    const free = new URLSearchParams(location.search).get('cam')?.split(',').map(Number);
+    const [yaw, pitch, at, h] = free ? ([free[0]!, free[1]!, [free[2]!, free[3]!, free[4]!], free[5]!] as const) : (FRAMES[view] ?? FRAMES.front!);
     const c = camera as THREE.PerspectiveCamera;
     c.fov = 20;
     const d = h / 2 / Math.tan((10 * Math.PI) / 180);
