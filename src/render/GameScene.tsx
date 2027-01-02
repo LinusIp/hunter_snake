@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Companion } from './Companion.tsx';
+import { HEADING, chaseShape, chaseView, evenPace, turnBy, type View } from './chase.ts';
 import { PLAY_FOV, PLAY_PITCH, fitBoard } from './fit.ts';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -23,6 +24,8 @@ export interface SceneProps {
   quality: 'high' | 'low';
   reducedMotion: boolean;
   view: number; // camera rotation, quarter turns
+  /** Ride behind the snake instead of looking at the whole board. */
+  chase?: boolean;
   popupLayer: React.RefObject<HTMLDivElement | null>;
   /** Menu showcase: slow orbit, wider shot. */
   showcase?: boolean;
@@ -80,11 +83,15 @@ function Exposure({ value }: { value: number }) {
   return null;
 }
 
-function CameraRig({ session, view, showcase, reducedMotion }: { session: Session; view: number; showcase?: boolean; reducedMotion: boolean }) {
+const tmpCam = new THREE.Vector3();
+
+function CameraRig({ session, view, chase, showcase, reducedMotion }: { session: Session; view: number; chase?: boolean; showcase?: boolean; reducedMotion: boolean }) {
   const { camera, size } = useThree();
   const yaw = useRef(view * (Math.PI / 2));
   const target = useRef(new THREE.Vector3());
   const orbit = useRef(0);
+  const ride = useRef({ id: -1, x: 0, z: 0, yaw: 0, blend: 0 });
+  const now = useRef<View>({ x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0 });
   useFrame((_, delta) => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
@@ -107,10 +114,40 @@ function CameraRig({ session, view, showcase, reducedMotion }: { session: Sessio
       }
       return;
     }
-    const desiredFov = portrait ? 55 : PLAY_FOV;
-    if (cam.fov !== desiredFov) {
+    const boardFov = portrait ? 55 : PLAY_FOV;
+    const shape = chaseShape(aspect);
+    const r = ride.current;
+    const st = session.state;
+    if (r.id !== session.id) Object.assign(r, { id: session.id, x: st.snake[0]?.x ?? 0, z: st.snake[0]?.z ?? 0, yaw: HEADING[st.dir], blend: 0 });
+    // each level opens on the whole board, then the camera drops in behind the snake during the countdown
+    const want = chase ? (reducedMotion ? 1 : 1 - Math.max(0, Math.min(1, (session.countdown - 500) / 1700))) : 0;
+    r.blend = chase && session.countdown > 0 ? want : r.blend + (want - r.blend) * Math.min(1, delta * 5);
+    if (Math.abs(r.blend - want) < 0.001) r.blend = want;
+    const b = r.blend * r.blend * (3 - 2 * r.blend);
+    const desiredFov = boardFov + (shape.fov - boardFov) * b;
+    if (Math.abs(cam.fov - desiredFov) > 0.01) {
       cam.fov = desiredFov;
       cam.updateProjectionMatrix();
+    }
+    if (b > 0) {
+      const h = st.snake[0] ?? { x: 0, z: 0 };
+      const from = st.teleported ? h : (st.prevSnake[0] ?? h);
+      const t = st.status === 'playing' && session.countdown <= 0 ? Math.max(0, Math.min(1, (st.time - st.lastStepAt) / Math.max(1, st.nextStepAt - st.lastStepAt))) : 1;
+      const hx = from.x + (h.x - from.x) * t, hz = from.z + (h.z - from.z) * t;
+      const dt = Math.min(delta, 0.1);
+      const jump = Math.hypot(hx - r.x, hz - r.z) > 3; // through a portal
+      const k = jump ? 1 : 1 - Math.exp(-dt * 14);
+      r.x += (hx - r.x) * k;
+      r.z += (hz - r.z) * k;
+      r.yaw += turnBy(r.yaw, HEADING[st.dir]) * (jump ? 1 : 1 - Math.exp(-dt * (reducedMotion ? 4 : 7)));
+      chaseView(r.x, r.z, r.yaw, st.snake.length, shape, now.current);
+      if (b >= 1) {
+        const v = now.current;
+        const sh = session.shake * (reducedMotion ? 0 : 0.12);
+        cam.position.set(v.x + (Math.random() - 0.5) * sh, v.y + (Math.random() - 0.5) * sh, v.z + (Math.random() - 0.5) * sh);
+        cam.lookAt(v.lx, v.ly, v.lz);
+        return;
+      }
     }
     const goalYaw = view * (Math.PI / 2);
     let d = goalYaw - yaw.current;
@@ -132,8 +169,13 @@ function CameraRig({ session, view, showcase, reducedMotion }: { session: Sessio
       Math.sin(pitch) * dist + (Math.random() - 0.5) * sh,
       target.current.z + Math.cos(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
     );
-    if (portrait) cam.lookAt(target.current.x, -0.5, target.current.z - 0.5);
-    else cam.lookAt(target.current.x, 0, target.current.z);
+    const ly = portrait ? -0.5 : 0;
+    const lz = target.current.z - (portrait ? 0.5 : 0);
+    if (b > 0) {
+      const v = now.current;
+      cam.position.lerp(tmpCam.set(v.x, v.y, v.z), b);
+      cam.lookAt(target.current.x + (v.lx - target.current.x) * b, ly + (v.ly - ly) * b, lz + (v.lz - lz) * b);
+    } else cam.lookAt(target.current.x, ly, lz);
   });
   return null;
 }
@@ -156,7 +198,7 @@ function Actors({ session }: { session: Session }) {
   );
 }
 
-function World({ session, look, quality, reducedMotion, view, popupLayer, showcase, damage, restored, companion, onFrame }: SceneProps) {
+function World({ session, look, quality, reducedMotion, view, chase, popupLayer, showcase, damage, restored, companion, onFrame }: SceneProps) {
   const s = session.state;
   const theme = THEMES[s.level.theme];
   const skin = (ITEM_BY_ID.get(look.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem;
@@ -171,6 +213,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       f.prev = st.prevSnake;
       const span = Math.max(1, st.nextStepAt - st.lastStepAt);
       f.t = st.status === 'playing' && session.countdown <= 0 ? Math.max(0, Math.min(1, (st.time - st.lastStepAt) / span)) : 1;
+      if (chase) f.t = evenPace(f.t);
       f.dir = st.dir;
       f.invincible = isInvincible(st);
       f.raging = powerActive(st, 'rage');
@@ -199,7 +242,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       f.low = quality === 'low';
       return f;
     };
-  }, [session, reducedMotion, quality]);
+  }, [session, reducedMotion, quality, chase]);
   const drain = useMemo(() => () => {
     const out = session.fx;
     session.fx = [];
@@ -236,7 +279,7 @@ function World({ session, look, quality, reducedMotion, view, popupLayer, showca
       {!!companion && <Companion key={`c${session.id}`} world={companion} frame={frame} showcase={showcase} still={reducedMotion} />}
       {s.level.fog && !showcase && <FogOfWar state={() => session.state} radius={s.level.fog} />}
       <Effects drain={drain} popupLayer={popupLayer} reducedMotion={reducedMotion} />
-      <CameraRig session={session} view={view} showcase={showcase} reducedMotion={reducedMotion} />
+      <CameraRig session={session} view={view} chase={chase} showcase={showcase} reducedMotion={reducedMotion} />
       <Exposure value={theme.art.exposure} />
       {quality === 'high' && (
         <EffectComposer multisampling={0} enableNormalPass={false}>
