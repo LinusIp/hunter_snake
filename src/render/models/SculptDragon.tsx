@@ -196,6 +196,14 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     g.computeBoundingBox();
     return HEAD / (g.boundingBox!.max.x - g.boundingBox!.min.x);
   }, [parts, kin]);
+  // a relative's longer wings shrink as they shut, so that their tips stay within the same width
+  const shutSize = useMemo(() => {
+    if (!kin) return 1;
+    const p = kin.feathers.wing(false, !!low).attributes.position!;
+    let reach = 0;
+    for (let i = 0; i < p.count; i++) reach = Math.max(reach, Math.hypot(p.getX(i), p.getY(i)));
+    return Math.min(1, SHUT_REACH / reach);
+  }, [kin, low]);
   const blocks = useRef<THREE.InstancedMesh>(null);
   const plates = useRef<THREE.InstancedMesh>(null);
   const glowPlates = useRef<THREE.InstancedMesh>(null);
@@ -471,7 +479,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
           g.position.set(at('side'), 0, 0);
           // about the body's length it beats, swept back; then it lies down in the air, its leading edge up
           g.quaternion.setFromEuler(tmp.e.set(at('pitch'), -at('sweep') - (f.alive ? 0 : 0.5 * open) - rising * st.amp * 0.5 * open + ruffle, roof + beat * st.amp * open + ruffle - hit * 0.3 - (f.alive ? 0 : 0.35 * open), 'ZYX')).multiply(tmp.q.setFromAxisAngle(FORE, at('turn')));
-          const size = at('size') * (calm && spec.feathers ? 1.4 : 1); // in play they stay small, out of the camera's way
+          const size = at('size') * (calm && spec.feathers ? 1.4 : 1) * (shutSize + (1 - shutSize) * open); // in play they stay small, out of the camera's way
           g.scale.set(size, size, size * (spec.feathers ? -1 : 1)); // the feathers' painted side up
         } else if (hung) {
           // each where the pose puts it, in its own plane, rocking about the shoulder
@@ -615,6 +623,7 @@ const SHUT: typeof FLIGHT & { phoenix: (typeof FLIGHT)['bat'] } = {
   // the phoenix's lie lower, down its flanks, as the bats' do
   phoenix: { side: 0.46, up: 0.45, back: 0.05, turn: -1.2, pitch: -1.5, sweep: 1.45, dip: 0, lift: -0.97, size: 0.55 },
 };
+const SHUT_REACH = 2.1; // from shoulder to tip, before `size`
 const HORN_ROOT = new THREE.Vector3(0.31, 0.45, 0);
 /** Glacier's head ice: [name, shape, which sides] */
 const ICE: [string, () => THREE.BufferGeometry, number[]][] = [['horn', iceHorn, [1, -1]], ['crest', iceCrest, [1]], ['nape', iceNape, [1]]];
