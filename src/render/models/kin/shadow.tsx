@@ -133,9 +133,11 @@ const glows = (key: string, list: [at: V, size: number, color: string][]) => geo
   g.setIndex(list.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => k + i * 4)));
   return g;
 });
-const glowMat = () => shared('shadow-glow', () => {
-  const m = new THREE.MeshBasicMaterial({ map: softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+/** `dye`: laid over what is behind it, so that it stays blue on a pale floor; otherwise it is added to it */
+const glowMat = (dye = false) => shared(`shadow-glow-${dye}`, () => {
+  const m = new THREE.MeshBasicMaterial({ map: softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: dye ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: false });
   m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= pow(max(0.0, 1.0 - 2.0 * length(vMapUv - 0.5)), 1.8);'); // softer than the dot: no rim
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float size;').replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\nmvPosition.xy += (uv - 0.5) * size;\ngl_Position = projectionMatrix * mvPosition;');
   };
   return m;
@@ -144,7 +146,7 @@ const glowMat = () => shared('shadow-glow', () => {
 const Head = ({ low }: { low: boolean }) => (
   <>
     <mesh geometry={crest()} material={crestMat(low)} castShadow />
-    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.09, 0.8, 0.2], 1.0, '#0b0b44'], [[0.09, 0.84, 0.22], 0.5, '#10125c']])} material={glowMat()} frustumCulled={false} />}
+    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.05, 0.84, 0.2], 1.0, '#4038ff']])} material={glowMat(true)} frustumCulled={false} />}
   </>
 );
 
@@ -152,9 +154,9 @@ const Head = ({ low }: { low: boolean }) => (
  *  [middle, half length, half width, lean (radians, as the card sees it), heart and rim colours] */
 const SHARDS: [at: V, long: number, wide: number, lean: number, heart: string, rim: string][] = [
   [[0.444, 2.218, 0.793], 0.27, 0.095, 0.42, '#ffffff', '#e2c4ff'],
-  [[0.011, 1.728, 0.449], 0.15, 0.1, 0.3, '#ffffff', '#a99cff'], [[0.04, 1.77, 0.47], 0.11, 0.07, -1.0, '#f4eeff', '#9c86ff'],
-  [[0.02, 1.73, 0.44], 0.26, 0.012, 0.55, '#ffffff', '#8a6cff'], [[0.02, 1.73, 0.44], 0.2, 0.012, -0.95, '#ffffff', '#8a6cff'],
-  [[-1.124, 0.864, -1.115], 0.14, 0.1, -0.7, '#f2b4ff', '#9a3cf0'], [[-1.18, 0.9, -1.14], 0.12, 0.07, 0.3, '#e49cff', '#8a30e0'], [[-1.06, 0.82, -1.08], 0.08, 0.05, 1.2, '#d884ff', '#7a28d0'],
+  [[0.005, 1.7, 0.44], 0.14, 0.085, 0.3, '#ffffff', '#b9a8ff'], [[0.05, 1.79, 0.47], 0.12, 0.05, -0.9, '#f4eeff', '#9c86ff'], [[0.0, 1.75, 0.45], 0.11, 0.06, 1.3, '#fbf6ff', '#a794ff'],
+  [[0.02, 1.73, 0.44], 0.19, 0.01, 0.55, '#ffffff', '#8a6cff'], [[0.02, 1.73, 0.44], 0.14, 0.01, -0.95, '#ffffff', '#8a6cff'],
+  [[-1.124, 0.864, -1.115], 0.15, 0.055, -0.7, '#f2b4ff', '#9a3cf0'], [[-1.19, 0.9, -1.14], 0.13, 0.05, 0.3, '#e49cff', '#8a30e0'], [[-1.06, 0.83, -1.08], 0.12, 0.045, 1.3, '#d884ff', '#7a28d0'], [[-1.12, 0.8, -1.1], 0.1, 0.04, -0.1, '#f7c8ff', '#9238ea'],
   [[1.323, 0.264, 1.135], 0.035, 0.018, -0.9, '#ffb0e8', '#d060d0'], [[-0.844, 0.58, -1.024], 0.04, 0.016, -1, '#ff9ce0', '#c050c8'],
 ];
 const shards = () => geo('shadow-shards', () => {
@@ -187,7 +189,7 @@ const Air = ({ low }: { low: boolean }) => {
   return (
     <group ref={ref}>
       <mesh geometry={shards()} material={shared('shadow-shard', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))} />
-      {!low && <mesh geometry={glows('shadow-air', [[[0.45, 2.22, 0.81], 1.35, '#20108c'], [[0.45, 2.22, 0.81], 0.75, '#3c28b4'], [[0.02, 1.74, 0.46], 1.15, '#20108c'], [[0.02, 1.72, 0.44], 0.5, '#4a38c8'], [[-1.12, 0.86, -1.11], 0.6, '#2c0c68'], [[1.323, 0.264, 1.135], 0.16, '#4a1c80'], [[-0.844, 0.58, -1.024], 0.16, '#4a1c80']])} material={glowMat()} frustumCulled={false} />}
+      {!low && <mesh geometry={glows('shadow-air', [[[0.45, 2.22, 0.81], 1.7, '#3a20d8'], [[0.45, 2.22, 0.81], 0.8, '#6a50ff'], [[0.02, 1.74, 0.46], 1.4, '#3a20d8'], [[0.02, 1.72, 0.44], 0.6, '#8a78ff'], [[-1.12, 0.86, -1.11], 0.8, '#5a1cc0'], [[1.323, 0.264, 1.135], 0.2, '#7a3cc0'], [[-0.844, 0.58, -1.024], 0.2, '#7a3cc0']])} material={glowMat()} frustumCulled={false} />}
     </group>
   );
 };

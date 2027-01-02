@@ -34,6 +34,8 @@ const WING: Blade[] = [
 const plane = (x: number, y: number, h: number): [number, number, number] => [x, y, 0.06 - h];
 export const feathers = () => geo('shadow-wing', () => {
   const g = blades(WING, 0.026, plane, 0);
+  // from behind, as the player sees it, the longest dark ones cover the quills too
+  const behind = blades(WING.filter((b) => b.l === 1).slice(0, 5), 0.026, (x, y, h) => [x, y, 0.03 + h], 0);
   // `blades` lays down 17 rows of 11 points for a blade's face, then 17 of 5 for its back. The long feathers have no dark
   // quill on the card, and pale along their leading edge.
   const tone = g.attributes.tone as THREE.BufferAttribute;
@@ -44,7 +46,7 @@ export const feathers = () => geo('shadow-wing', () => {
       if (!b.l) tone.setX(i, Math.min(1, tone.getX(i) + 0.42 * THREE.MathUtils.smoothstep(j, 6, 10) * THREE.MathUtils.smoothstep(u, 5, 12)));
     }
   });
-  return g;
+  return mergeGeometries([g, behind])!;
 });
 export const wingHalo = () => geo('shadow-wing-halo', () => halo(WING.filter((b) => b.l === 0), 0.12, plane));
 

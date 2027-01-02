@@ -8,8 +8,8 @@ import { SPINE } from './shadow-pose.ts';
 /** half the cross-section, from the middle of the back to the middle of the belly, in widths and heights; then what
  *  each point is: 0 back, 1 groove, 2 the belly's bevel, 3 the plate's lit edge, 4 the plate */
 const RING: [number, number, number][] = [
-  [0, 0.5, 0], [0.14, 0.494, 0], [0.26, 0.464, 0], [0.36, 0.404, 0], [0.432, 0.315, 0], [0.475, 0.2, 0], [0.496, 0.05, 0], [0.5, -0.1, 0], [0.496, -0.22, 0], [0.484, -0.242, 1],
-  [0.479, -0.255, 2], [0.466, -0.31, 2], [0.445, -0.37, 2], [0.421, -0.415, 2], [0.411, -0.427, 1.6],
+  [0, 0.5, 0], [0.14, 0.494, 0], [0.26, 0.464, 0], [0.36, 0.404, 0], [0.432, 0.315, 0], [0.475, 0.2, 0], [0.496, 0.05, 0], [0.5, -0.12, 0], [0.49, -0.262, 0], [0.478, -0.284, 1],
+  [0.473, -0.297, 2], [0.462, -0.34, 2], [0.445, -0.385, 2], [0.424, -0.418, 2], [0.412, -0.43, 1.6],
   [0.4, -0.44, 3], [0.375, -0.467, 3], [0.325, -0.484, 4], [0.24, -0.498, 4], [0.12, -0.505, 4], [0, -0.507, 4],
 ];
 /** brightness of the belly plates, head end and tail end, from the chin down; the last one goes on to the tail */
@@ -23,9 +23,9 @@ const coil = () => geo('shadow-coil', () => {
   const cols = [...RING.map(([x, y, k]) => [x, y, k] as const), ...RING.slice(1, -1).reverse().map(([x, y, k]) => [-x, y, k] as const)];
   const M = cols.length;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [back, groove, bevel, edge, plate, deep] = ['#211b38', '#0e0817', '#7828bd', '#c855fb', '#a632ee', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [back, groove, bevel, edge, plate, deep] = ['#211b38', '#0e0817', '#842ccc', '#c855fb', '#a632ee', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
-  const [seamB, seamC, dusk] = [new THREE.Color('#241038'), new THREE.Color('#5c1c94'), new THREE.Color('#6a35b8')];
+  const [sheen, seamB, fold, dusk] = [new THREE.Color('#4d4868'), new THREE.Color('#241038'), new THREE.Color('#6a22a6'), new THREE.Color('#6a35b8')];
   const [x, y, z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   // rows: close together at the seams, where the clay turns
   const rows: number[] = [];
@@ -67,9 +67,11 @@ const coil = () => geo('shadow-coil', () => {
       P.push(p.x + x.x * cx * w + y.x * cy * h, p.y + x.y * cx * w + y.y * cy * h, p.z + x.z * cx * w + y.z * cy * h);
       if (kind === 0) c.copy(back).lerp(dusk, tail * THREE.MathUtils.smoothstep(y.y * cy + x.y * cx, 0.2, 0.48)); // the tail's upper side is lit violet
       else if (kind === 1) c.copy(seamB);
-      else c.copy(kind < 2 ? seamC : kind === 2 ? bevel : kind === 3 ? edge : plate).multiplyScalar(light);
+      else c.copy(kind < 2 ? fold : kind === 2 ? bevel : kind === 3 ? edge : plate).multiplyScalar(light);
+      const lip = THREE.MathUtils.smoothstep(d, 0.008, 0.024) * (1 - THREE.MathUtils.smoothstep(d, 0.028, 0.06));
+      if (kind === 0) c.lerp(sheen, 0.45 * lip);
       // the lit lip of a plate, just inside its seam
-      if (kind >= 3) c.lerp(edge, 0.55 * light * THREE.MathUtils.smoothstep(d, 0.008, 0.02) * (1 - THREE.MathUtils.smoothstep(d, 0.03, 0.055)));
+      if (kind >= 3) c.lerp(edge, 0.6 * light * lip);
       c.lerp(low ? deep : groove, 0.95 * (1 - THREE.MathUtils.smoothstep(d, 0.002, 0.022)) + (low ? 0 : 0.7 * Math.max(0, 1 - fine / 0.014)));
       C.push(c.r, c.g, c.b);
     }
