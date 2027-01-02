@@ -21,7 +21,7 @@ const horn = () => once('horn', () => {
   const c = new THREE.Vector3();
   const v = new THREE.Vector3();
   const C: number[] = [];
-  const [pale, rose, deep, tip, moss] = ['#ffd0da', '#dc6490', '#b5386b', '#dc5a8c', '#9a7a3a'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [pale, rose, deep, tip, moss] = ['#ffd0da', '#dc649a', '#b5386b', '#e0609a', '#9a7a3a'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const col = new THREE.Color();
   for (let i = 0; i <= N; i++) {
     const u = i / N;
@@ -36,9 +36,9 @@ const horn = () => once('horn', () => {
       const up = v.y / r;
       pos.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z);
       col.copy(rose).lerp(pale, THREE.MathUtils.smoothstep(up, 0.02, 0.45)).lerp(deep, (1 - THREE.MathUtils.smoothstep(up, -0.8, 0.1)) * 0.6);
-      // the inner side lies in shade; a touch of moss under the foot
-      col.lerp(deep, THREE.MathUtils.smoothstep(-v.x / r, 0.1, 0.9) * 0.6).lerp(moss, THREE.MathUtils.smoothstep(-up, -0.15, 0.3) * (1 - THREE.MathUtils.smoothstep(Math.abs(u - 0.16), 0.02, 0.07)) * 0.85);
-      col.lerp(tip, THREE.MathUtils.smoothstep(u, 0.5, 0.85) * 0.85).multiplyScalar(1 - 0.34 * (1 - ring) * (1 - 0.5 * u));
+      // a touch of moss under the foot; the inner side lies in shade
+      col.lerp(moss, THREE.MathUtils.smoothstep(-up, -0.15, 0.3) * (1 - THREE.MathUtils.smoothstep(Math.abs(u - 0.16), 0.02, 0.07)) * 0.85);
+      col.lerp(tip, THREE.MathUtils.smoothstep(u, 0.5, 0.85) * 0.85).lerp(deep, THREE.MathUtils.smoothstep(-v.x / r, -0.3, 0.6) * 0.8).multiplyScalar(1 - 0.34 * (1 - ring) * (1 - 0.5 * u));
       C.push(col.r, col.g, col.b);
     }
   }
@@ -49,8 +49,8 @@ const horn = () => once('horn', () => {
 const hornMaterial = (low: boolean) => shared(`sakura-horn-${low}`, () => (low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, sheen: 0.2, sheenColor: new THREE.Color('#ffd9e4'), specularIntensity: 0.7 })));
 
 // ------------------------------------------------------------------ the crest, the blossoms and the leaf at each horn's foot
-const WHITE: Tint = { run: [[0, '#e6e6de'], [0.5, '#e2e5de'], [1, '#f4f2f0']], rim: '#f6f6f4', rib: -0.12 };
-const GREY: Tint = { run: [[0, '#b9c2b2'], [0.45, '#c6cfc2'], [1, '#eeece8']], rim: '#e9ebe4', rib: -0.14 };
+const WHITE: Tint = { run: [[0, '#e6e6de'], [0.5, '#e2e5de'], [1, '#f4f2f0']], rim: '#f6f6f4', rib: -0.12, streak: 0.06 };
+const GREY: Tint = { run: [[0, '#b9c2b2'], [0.45, '#c6cfc2'], [1, '#eeece8']], rim: '#eef0ea', rib: -0.2, streak: 0.16 };
 const LEAF: Tint = { run: [[0, '#dd5a88'], [0.45, '#f48fb2'], [1, '#ffc4d8']], rim: '#ffe2ec' };
 const BACK: Tint = { run: [[0, '#cf4a7a'], [0.5, '#e2749c'], [1, '#f6a6c2']], rim: '#f9bfd2' };
 const CUFF: Tint = { run: [[0, '#b0345e'], [0.5, '#cf4874'], [1, '#e46a94']], rim: '#e67ea2', rib: 0.25 };
@@ -59,30 +59,30 @@ const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const both = (...list: Petal[]): Petal[] => list.flatMap((p) => [p, { ...p, line: p.line.map(flip), face: flip(p.face) }]);
 const CREST: Petal[] = [
   // the white leaves: one to each side, meeting in a ridge, and a wide one behind
-  { line: [[0, 0.335, -0.485], [0, 0.52, -0.3], [0, 0.71, -0.1], [0, 0.87, 0.04]], half: [0, 0.1, 0.125, 0], face: [0, 0.6, -0.8], tint: WHITE, cup: -0.2, rows: 12 },
+  { line: [[0, 0.335, -0.485], [0, 0.52, -0.3], [0, 0.71, -0.1], [0, 0.87, 0.04]], half: [0, 0.1, 0.125, 0], face: [0, 0.6, -0.8], tint: WHITE, cup: -0.2, rows: 10 },
   ...both(
-    { line: [[0, 0.335, -0.485], [0.08, 0.475, -0.335], [0.11, 0.64, -0.21], [0.075, 0.84, -0.075]], half: [0, 0.1, 0.115, 0], face: [0.4, 0.45, -0.78], tint: GREY, cup: -0.3, rows: 14 },
-    { line: [[0.13, 0.42, -0.28], [0.19, 0.57, -0.07], [0.245, 0.69, 0.11], [0.28, 0.785, 0.3]], half: [0.05, 0.1, 0.095, 0.035], blunt: 0.85, face: [0.6, 0.45, -0.65], tint: LEAF, rows: 12 },
+    { line: [[0, 0.335, -0.485], [0.08, 0.475, -0.335], [0.11, 0.64, -0.21], [0.075, 0.84, -0.075]], half: [0, 0.1, 0.115, 0], face: [0.4, 0.45, -0.78], tint: GREY, cup: -0.3, rows: 11 },
+    { line: [[0.13, 0.42, -0.28], [0.19, 0.57, -0.07], [0.245, 0.69, 0.11], [0.28, 0.785, 0.3]], half: [0.05, 0.1, 0.095, 0.035], blunt: 0.85, face: [0.6, 0.45, -0.65], tint: LEAF, rows: 10 },
     // behind, out of the picture's sight: they close the crest from the back
     { line: [[0.09, 0.4, 0.06], [0.16, 0.55, 0.24], [0.19, 0.64, 0.42], [0.19, 0.68, 0.58]], half: [0.05, 0.11, 0.09, 0], face: [0.5, 0.7, 0.2], tint: BACK },
   ),
-  { line: [[0, 0.46, -0.06], [0, 0.66, 0.09], [0, 0.83, 0.26], [0, 0.98, 0.43]], half: [0.08, 0.125, 0.115, 0], face: [0.15, 0.6, -0.7], tint: LEAF, rows: 12 },
+  { line: [[0, 0.46, -0.06], [0, 0.66, 0.09], [0, 0.83, 0.26], [0, 0.98, 0.43]], half: [0.08, 0.125, 0.115, 0], face: [0.15, 0.6, -0.7], tint: LEAF, rows: 10 },
   { line: [[0, 0.34, 0.12], [0, 0.54, 0.23], [0, 0.7, 0.38], [0, 0.82, 0.56]], half: [0.07, 0.13, 0.11, 0], face: [0, 0.5, 0.8], tint: BACK },
 ];
 /** two leaves laid over the foot of each horn, pointing in along the brow: a deep one below, a bright one above */
 const FEET = both(
-  { line: [[0.58, 0.39, 0.1], [0.47, 0.45, -0.07], [0.34, 0.475, -0.19], [0.215, 0.452, -0.27]], half: [0.05, 0.085, 0.07, 0], face: [0.5, 0.35, -0.75], tint: CUFF, cup: -0.25, thick: 0.03 },
-  { line: [[0.45, 0.7, 0.06], [0.44, 0.645, -0.05], [0.37, 0.565, -0.16], [0.225, 0.452, -0.29]], half: [0.03, 0.085, 0.085, 0], face: [0.5, 0.4, -0.75], tint: FOLD, cup: -0.35, thick: 0.035 },
+  { line: [[0.5, 0.39, 0.1], [0.46, 0.44, -0.06], [0.34, 0.475, -0.19], [0.215, 0.452, -0.27]], half: [0.05, 0.085, 0.07, 0], face: [0.5, 0.35, -0.75], tint: CUFF, cup: -0.25, thick: 0.03 },
+  { line: [[0.43, 0.71, -0.03], [0.435, 0.655, -0.13], [0.37, 0.575, -0.215], [0.225, 0.452, -0.295]], half: [0.05, 0.1, 0.09, 0], face: [0.5, 0.4, -0.75], tint: FOLD, cup: -0.35, thick: 0.035 },
 );
 const dressing = () => once('dressing', () => bunch([
   ...[...CREST, ...FEET].map(petal),
   // the near side, as the picture shows it: a big blossom for an ear, another half hidden under it
-  bloom([0.712, 0.298, 0.03], [0.75, 0.15, -0.6], 0.265, 1.15),
-  bloom([0.37, -0.09, 0.36], [0.75, -0.15, -0.5], 0.3, 0.75, DEEP, 9),
+  bloom([0.668, 0.272, 0.13], [0.77, 0.15, -0.57], 0.27, 1.15),
+  bloom([0.37, -0.09, 0.36], [0.75, -0.15, -0.5], 0.3, 0.75, DEEP, 7),
   // the far side: two at the foot of the horn, and the ear's own
-  bloom([-0.49, 0.545, -0.03], [-0.15, 0.25, -0.9], 0.235, 0.35),
-  bloom([-0.42, 0.665, 0.12], [-0.1, 0.4, -0.9], 0.18, 0.7, PALE, 9),
-  bloom([-0.6, 0.18, 0.1], [-0.85, 0, -0.4], 0.26, 0.5),
+  bloom([-0.43, 0.58, -0.15], [-0.15, 0.25, -0.9], 0.235, 0.35),
+  bloom([-0.42, 0.665, 0.12], [-0.1, 0.4, -0.9], 0.18, 0.7, PALE, 7),
+  bloom([-0.55, 0.18, 0.1], [-0.85, 0, -0.4], 0.26, 0.5),
 ]));
 
 function Head({ low }: { low: boolean }) {
@@ -99,8 +99,8 @@ const dusk = (m: THREE.MeshStandardMaterial, body: boolean) => {
     own.call(m, s, r);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float skyward = dot(normal, viewMatrix[1].xyz); float creamy = smoothstep(0.3, 0.7, diffuseColor.g);
-      diffuseColor.rgb *= mix(mix(vec3(0.72, 0.6, 0.68), vec3(0.62, 0.4, 0.47), creamy), vec3(1.0), smoothstep(-0.6, 0.55, skyward));
-      ${body ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 1.6, 1.45), smoothstep(0.25, 0.9, skyward) * (1.0 - creamy)); // the back pales towards the sky' : ''}`);
+      diffuseColor.rgb *= mix(mix(vec3(0.72, 0.6, 0.68), vec3(0.7, 0.5, 0.58), creamy), vec3(1.0), smoothstep(-0.6, 0.55, skyward));
+      ${body ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 1.6, 1.45), smoothstep(0.25, 0.9, skyward) * (1.0 - creamy)); // the back pales towards the sky' : 'diffuseColor.rgb *= mix(vec3(0.84, 0.72, 0.76), vec3(1.0), smoothstep(-0.95, 0.0, normal.x)); // and the key light stands on the right'}`);
   };
   const key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => `${key}-dusk-${body}`;

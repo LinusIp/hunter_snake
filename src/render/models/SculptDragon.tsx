@@ -195,7 +195,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
       tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (own ? 1.01 : spec.feathers ? 1.11 : 1.03))); // neighbours press together
-      bend.setXYZ(i, k.bx, k.by, k.chest);
+      bend.setXYZ(i, k.bx, k.by, own ? 1.45 - 0.45 * i : k.chest); // an arching body wants to know how near the head's shade is
       B.setMatrixAt(i, tmp.m);
       const shade = i % 2 ? 0.93 : 1;
       tmp.c.setRGB(shade + hit * 0.5 * (Math.floor(t * 14) % 2), shade, shade);

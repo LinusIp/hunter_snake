@@ -447,12 +447,17 @@ export function arched(m: THREE.MeshStandardMaterial): void {
       .replace(/transformed\.y \+= bend\.z[\s\S]*?dot\(bend\.xy, position\.xy\);/, `if (aTurn > 1e-3) {
           vec3 q = position * aSize; float R = aSize.z / aTurn; float d = dot(q.xy, aOut);
           transformed = vec3(q.xy + aOut * ((R + d) * aC - R - d), (R + d) * aS) / aSize;
-        }`);
+        }
+        vUnder = clamp(bend.z - 0.45 * position.z, 0.0, 1.0);`)
+      .replace('#include <common>', '#include <common>\nvarying float vUnder;');
     // and its seam is a soft crease, not a line of light
     s.fragmentShader = s.fragmentShader.replace('float fine = ', 'float fine = 0.0 * ')
       .replace('smoothstep(-0.160, -0.170, vClayP.y)', 'smoothstep(-0.148, -0.188, vClayP.y)')
       .replace('(smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.8)', '(smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.35)')
       .replace('abs(vClayP.y + 0.165)) * 0.85', 'abs(vClayP.y + 0.165)) * 0.0')
+      // the head throws its shade on the throat
+      .replace('#include <common>', '#include <common>\nvarying float vUnder;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.52, 0.34, 0.37), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
       .replace('#include <opaque_fragment>', 'outgoingLight *= mix(mix(vec3(0.66, 0.42, 0.52), vec3(0.8, 0.7, 0.68), gBelly), vec3(1.0), smoothstep(0.4, 0.9, vRegion.a));\n#include <opaque_fragment>')
       .replace('rim * 1.1', 'rim * vRegion.a * vRegion.a');
   };

@@ -75,8 +75,8 @@ export function paint(X, y, z) {
   const over = ss(0.2, 0.33, x) * ss(0.12, 0.26, y) * ss(0.47, 0.33, y) * ss(0.02, -0.12, z);
   const beside2 = 0.55 * ss(0.15, 0.19, x) * ss(0.27, 0.21, x) * ss(0.0, 0.1, y) * ss(0.3, 0.2, y) * ss(-0.1, -0.25, z);
   const temple = ss(0.33, 0.44, x) * ss(-0.2, -0.05, z) * ss(0.5, 0.25, y);
-  const dusk = Math.max(0.62 * over, 0.5 * beside2, 0.52 * temple, 0.4 * ss(0.05, 0.35, z));
-  const shine = Math.max(0.85 * ss(0.3, 0.1, Math.hypot(x * 0.8, y - 0.37, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
+  const dusk = Math.max(0.5 * over, 0.4 * beside2, 0.45 * temple, 0.4 * ss(0.05, 0.35, z));
+  const shine = Math.max(0.85 * ss(0.4, 0.12, Math.hypot(x * 0.8, y - 0.37, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
   return [low, Math.max(deep, dusk), z < -0.2 ? shine : 0];
 }
 

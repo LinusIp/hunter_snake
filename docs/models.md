@@ -129,7 +129,8 @@ Angles without a concept (from behind, as the third-person camera sees the snake
 The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
 else of their own (horns, brows, blossoms, gold, card pose) in `kin/`. Sakura also has its own head and body sculpts
 (`sakura-head`, `sakura-body`) and its own petals for wings, crest and tail (`kin/sakura-*.ts`); its card's camera is in
-`kin/sakura-pose.ts`.
+`kin/sakura-pose.ts`. Its blocks (`kin.own`) arch into pieces of a ring from joint to joint (`arcs` in `SculptDragon.tsx`,
+`arched` in `plumage.ts`), so they meet face to face round any turn.
 
 ## Dragon proportions and palette
 

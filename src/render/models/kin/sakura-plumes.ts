@@ -42,7 +42,7 @@ const FEATHERS: Feather[] = [
 ];
 const ARM_LINE: [number, number][] = [[75, 108.5], [70, 105.5], [64, 99], [60, 92.3], [57.9, 85.5], [55.3, 77.7], [51.2, 70.8], [46, 65.5]];
 export const sakuraWing = () => once('wing', () => bunch([
-  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03 * WIDE), face: [0, 0, -1], tint, thick: 0.036 * WIDE, cup: 0.04, rows: 12 })),
+  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03 * WIDE), face: [0, 0, -1], tint, thick: 0.036 * WIDE, cup: 0.04, rows: 10 })),
   petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [3.4, 4.2, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT * WIDE), face: [0, 0, -1], tint: ARM, thick: 0.085 * WIDE, cup: 0, rows: 20 }),
 ]));
 /** the middle of the shining petal, for its halo */
@@ -51,7 +51,7 @@ export const GLOW_AT = wing(48.3, 61.5, -0.03);
 // ------------------------------------------------------------------ the tail
 const UNDER: Tint = { run: [[0, '#d27a94'], [0.5, '#eaaab4'], [1, '#f9d6d2']], rim: '#fbe2da' };
 const TIP: Tint = { run: [[0, '#d0487e'], [0.5, '#e2689a'], [0.72, '#f4a2c2'], [1, '#fff2f4']], rim: '#ffe2ec' };
-const CREAM: Tint = { run: [[0, '#e2689a'], [0.4, '#f8c4d2'], [1, '#fff6f4']], rim: '#fff8f6' };
+const CREAM: Tint = { run: [[0, '#dc6698'], [0.35, '#ea88b0'], [0.6, '#f8ccd8'], [1, '#fff6f4']], rim: '#fff8f6' };
 const CORAL: Tint = { run: [[0, '#d54c80'], [0.45, '#ec6c80'], [1, '#ff9690']], rim: '#ffb8ac' };
 /** the quill runs back and bows up */
 const quill = (t: number): V3 => [0, -0.01 + 0.25 * Math.sin(t * 2.5), t * 0.92];
@@ -62,16 +62,16 @@ const TUFTS: [number, number, number][] = [
 ];
 /** The plume's down: one soft body of round tufts that swell into each other. */
 function down(): THREE.BufferGeometry {
-  const [N, M] = [34, 28];
+  const [N, M] = [30, 24];
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
-  const [deep, mid, soft, pale] = ['#b83a72', '#d95f93', '#ee8fb6', '#f3c3c4'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [deep, mid, soft, pale] = ['#a82e62', '#cc4c82', '#e67caa', '#f3c3c4'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const col = new THREE.Color();
   for (let i = 0; i <= N; i++) {
     const u = i / N;
     const c = quill(u * 0.92 - 0.14);
-    const body = Math.sqrt(Math.min(1, 0.8 + u * 2)) * Math.sqrt(Math.min(1, 0.06 + (1 - u) * 2.4)) * (0.14 + 0.04 * Math.sin(u * 2.8));
+    const body = Math.sqrt(Math.min(1, 0.8 + u * 2)) * Math.sqrt(Math.min(1, 0.02 + (1 - u) * 1.7)) * (0.14 + 0.04 * Math.sin(u * 2.8));
     for (let j = 0; j <= M; j++) {
       const a = (j / M) * Math.PI * 2;
       let puff = 0;
@@ -103,9 +103,9 @@ export const sakuraPlume = () => once('plume', () => {
   const end = quill(0.72);
   const from = (x: number, y: number, z: number): V3 => [end[0] + x, end[1] + y, end[2] + z];
   parts.push(
-    { line: [from(0, -0.03, -0.14), from(0, -0.14, 0.14), from(0, -0.1, 0.34), from(0, 0.08, 0.5)], half: [0.11, 0.17, 0.115, 0], face: [0.5, 1, 0.2], tint: TIP, thick: 0.045, rows: 12 },
-    { line: [from(0.05, 0.02, -0.1), from(0.14, 0, 0.14), from(0.17, 0.08, 0.34)], half: [0.08, 0.12, 0], face: [0.5, 1, 0.1], tint: CREAM, thick: 0.04 },
-    { line: [from(-0.05, 0.02, -0.1), from(-0.14, 0, 0.14), from(-0.17, 0.08, 0.34)], half: [0.08, 0.12, 0], face: [-0.5, 1, 0.1], tint: CREAM, thick: 0.04 },
+    { line: [from(0, 0.0, -0.24), from(0, -0.13, 0.1), from(0, -0.1, 0.34), from(0, 0.08, 0.5)], half: [0.13, 0.18, 0.12, 0], face: [0.5, 1, 0.2], tint: TIP, thick: 0.045, rows: 12 },
+    { line: [from(0.05, 0.05, -0.2), from(0.14, 0, 0.14), from(0.17, 0.08, 0.34)], half: [0.08, 0.12, 0], face: [0.5, 1, 0.1], tint: CREAM, thick: 0.04 },
+    { line: [from(-0.05, 0.05, -0.2), from(-0.12, 0, 0.08), from(-0.13, 0.05, 0.22)], half: [0.08, 0.12, 0], face: [-0.5, 1, 0.1], tint: CREAM, thick: 0.04 },
     // the long coral ribbon that waves up from the end
     { line: [from(0, 0.06, -0.1), from(0.03, 0.15, 0.06), from(0.01, 0.24, 0.12), from(0.04, 0.34, 0.2), from(0.02, 0.44, 0.24), from(0, 0.56, 0.33)], half: [0.05, 0.075, 0.05, 0.06, 0.05, 0], face: [0.75, 0.45, -0.45], tint: CORAL, thick: 0.045, rows: 16 },
   );
