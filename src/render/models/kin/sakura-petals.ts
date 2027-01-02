@@ -69,7 +69,7 @@ export function petal(p: Petal, low = false): THREE.BufferGeometry {
       const [t1, c1] = stops[Math.min(k + 1, stops.length - 1)]!;
       col.copy(c0).lerp(c1, t1 > t0 ? THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1) : 0);
       col.lerp(rim, Math.max(smooth(a, 0.6, 1) * smooth(t, 0.15, 0.6) * 0.75, smooth(t, 0.9, 1) * 0.5));
-      if (edge && a > 0.8) col.lerp(edge, a === 1 ? 0.95 : 0.3);
+      if (edge && a > 0.8) col.lerp(edge, (a === 1 ? 0.95 : 0.3) * smooth(t, 0.1, 0.5));
       col.multiplyScalar((1 - (p.tint.rib ?? 0.14) * rib * smooth(t, 0.02, 0.2)) * (1 - (a === 0.5 && up > 0 ? (p.tint.streak ?? 0) * (1 - smooth(t, 0.5, 1)) : 0)) * (up < 0 ? 0.9 : 1) * (1 + (p.tint.lit ?? 0)));
       C.push(col.r, col.g, col.b);
     }

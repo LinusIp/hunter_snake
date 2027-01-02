@@ -5,7 +5,7 @@ import { clamp, mix, ss } from './sdf.mjs';
 
 const SEAM = -0.165; // where back and belly meet, as the clay paints it
 const ROLL = 0.1; // how far each end rolls over along the block...
-const DROP = 0.055; // ...and how deep
+const DROP = 0.063; // ...and how deep
 const bar = (x, y) => {
   const r = y > 0 ? 0.37 : 0.33;
   const a = Math.abs(x) - 0.488 + r, b = Math.abs(y) - 0.495 + r;
