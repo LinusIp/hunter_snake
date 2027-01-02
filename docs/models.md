@@ -100,7 +100,8 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 
 - `scripts/sculpt/`: each part is a smooth blend of shapes (a signed distance field) built to coordinates
   measured off the concept. `node scripts/sculpt/build.mjs [part]` meshes it, bakes its ambient shading and
-  writes `public/models/sculpt/*.glb`. Edit the numbers in `crimson-head.mjs`, `phoenix-head.mjs` or `body.mjs`.
+  writes `public/models/sculpt/*.glb`. Edit the numbers in `crimson-head.mjs`, `phoenix-head.mjs`,
+  `phoenix-body.mjs` or `body.mjs`.
 - `src/render/models/dragons.ts`: colours, eyes and options per dragon. Meshes carry region weights, not
   colours, so one sculpt serves several skins.
 - `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
@@ -113,15 +114,23 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
   leaves. `node scripts/cost.mjs [skin ...]` counts triangles and draw calls for both qualities.
 - `mane` in `plumage.ts` closes the feathered heads' flame from behind. The crest stands up straighter in play
   (`raised`) than in the poses, which match the concept.
-- The Phoenix's crest and ear leaves carry the concept's own brushwork: `leafpaint.ts` holds it as a small grid of tone
-  and light per leaf. Its clay, leaves, gem and gilding (`STUDIO` in `plumage.ts`) add the concept's key light and
-  window in view space, so edges keep their highlight under any sun. In a strong light the tone mapping hides changes
-  of brightness: grain and shading there have to change the hue.
 - The bat wing's struts (`body.mjs`) and the wings of the sheet poses (`poses.ts`) were solved together from the outlines
   in the sheet's three views, to about a pixel; `bends.ts` repeats the struts for folding. Change them together.
 - Crimson's and Glacier's body blocks: `chest` in `poses.ts` raises the belly's seam up the flank, `slim` narrows the belly.
   The sheet's three views do not agree about the seam, so the turned pose and the lab's front view have their own.
   `splay` turns Glacier's far ice horn clear of its crest in the three-quarter pose.
+- The Phoenix is painted (`paint.ts`, `public/models/sculpt/phoenix-paint.webp`): its face, crest and ear leaves take
+  their colours from the concept itself, and the scene's light only leans on them. `python3 scripts/sculpt/phoenix-paint.py`
+  lays the picture on the face again; run it after changing `phoenix-head.mjs` or the head's place in `POSE`. The leaves'
+  tiles were projected once, leaf by leaf, and are only carried over.
+- The Phoenix's blocks are two pillows each, a red back and a gilded belly (`pillows` in `phoenix-body.mjs`,
+  `phoenix-pillows.glb`). The board draws both as one `block`; in `POSE` every pillow has its own place, size and wedge
+  (`Spine.pillows`), fitted to their outlines traced off the concept. `gild` in `plumage.ts` shades them by which way the
+  clay faces the camera, so the picture's light stays on them under any sun. Its relatives keep the older block,
+  `phoenix-body.glb`. `STUDIO` adds the concept's key light and fine grain to the gem and the relatives' gilding. In a
+  strong light the tone mapping hides changes of brightness: grain and shading there have to change the hue.
+- The haze and the embers round its tail are points in `FloatCloud.tsx`; none on low quality.
+- `SHUT` in `SculptDragon.tsx` says how folded wings lie: the Phoenix's down its flanks, its relatives' on the back.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):

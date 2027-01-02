@@ -320,7 +320,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       for (let i = 0; i < count; i++) {
         const k = links[i]!;
         const near = Math.max(0, 1 - (k.p.y + 0.5 - k.w * 0.5) * 2.2);
-        const wide = k.w * (cushions ? 2.1 : 1.5) * near;
+        const wide = k.w * (cushions ? 2.1 * (i < 12 ? 1 : 0) : 1.5) * near;
         contact.current.setMatrixAt(i, tmp.m.makeScale(wide, 1, wide).setPosition(k.p.x, -0.485, k.p.z));
       }
       contact.current.count = count;
@@ -542,7 +542,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
 }
 /** Where the plume's own light hangs: how far along it, how wide, how strong. */
 const PLUME_HAZE = [[0.05, 0.75, 0.65], [0.35, 1.15, 0.4], [0.75, 1.3, 0.36]] as const;
-const SNUG = 1.03; // the pillows give a little where they press together
+const SNUG = 1.0; // the pillows give a little where they press together
 /** The pillows of one side of the posed blocks, as an instanced mesh, tinted along the body. */
 function cushion(src: THREE.BufferGeometry, side: number, mat: THREE.Material, list: Pillow[]): THREE.InstancedMesh {
   const n = list.length;
@@ -555,7 +555,7 @@ function cushion(src: THREE.BufferGeometry, side: number, mat: THREE.Material, l
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const near = THREE.MathUtils.smoothstep(i, 8.5, 12); // the tail's own fire lights the last blocks
-    const under = side ? [0.55, 0.6, 0.25][i] ?? 0 : [0.8, 0.3, 0][i] ?? 0; // and the first lie in the head's shade
+    const under = side ? [0.55, 0.6, 0.45][i] ?? 0 : [0.8, 0.3, 0][i] ?? 0; // and the first lie in the head's shade
     if (side) c.setRGB(1 - 0.16 * under, 1 - 0.56 * under, 1 - 0.9 * under);
     else c.setRGB(1 + 0.1 * near - 0.2 * under, 1 + 0.4 * near - 0.42 * under, 1 + 0.5 * near);
     m.setColorAt(i, c);

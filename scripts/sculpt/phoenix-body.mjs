@@ -28,7 +28,7 @@ export const BLOCK_BOX = { min: [-0.6, -0.6, -0.6], max: [0.6, 0.6, 0.6] };
 // `block`. Region paint: r = belly, g = how near the other pillow (0 far side .. 1 touching).
 const TRUE = { back: [1, 0.72, 0.72], belly: [1, 0.3, 0.82] };
 const R = 0.2; // the rolled edge, in widths
-const soft = ([w, h, l]) => (x, y, z) => pillow(x, y, z, w / 2, h / 2, l / 2, Math.min(R, h / 2 - 0.004), 0.014, 2);
+const soft = ([w, h, l]) => (x, y, z) => pillow(x, y, z, w / 2, h / 2, l / 2, Math.min(R, h / 2 - 0.004), 0.034, 2);
 /** one pillow, one unit each way; `from`, `to` = where its bottom and top lie in the block */
 function unit(name, from, to, flat, bend) {
   const S = TRUE[name];
