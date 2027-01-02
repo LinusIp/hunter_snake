@@ -2,25 +2,30 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { eyeBall, eyeTexture, loadSculpt, sculptClay } from './sculpt.ts';
+import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
 import { SculptDragon, useDragonParts } from './SculptDragon.tsx';
 import { COIL, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './ShopPose.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
 
-/** view -> [yaw from the front, pitch, centre, world height of the frame] */
-export const FRAMES: Record<string, [number, number, [number, number, number], number]> = {
-  front: [0, 0, [0, 0.228, 0], 1.645],
-  side: [-Math.PI / 2, 0, [0, 0.2125, -0.255], 1.75],
-  three: [0.66, 0.02, [0.12, 0.33, -0.2], 1.86],
+/** view -> [yaw from the front, pitch, centre, world height of the frame, field of view in degrees] */
+export const FRAMES: Record<string, [number, number, [number, number, number], number, number?]> = {
+  // the head crops' cameras, solved together from ten landmarks seen in all of them (scripts/sculpt/crimson-head.mjs)
+  front: [0, 0.06, [0, 0.228, -0.239], 1.645, 8],
+  side: [-1.379, -0.035, [-0.007, 0.218, -0.245], 1.729, 8],
+  three: [0.553, 0.168, [0.141, 0.341, -0.105], 1.957, 8],
+  close: [0.649, 0.206, [0.004, 0.037, -0.264], 1.329, 12],
+  // not in the concept: to check the far sides
+  top: [0, 1.45, [0, 0, -0.1], 2.4],
+  back: [2.5, 0.35, [0, 0.2, -0.1], 2.4],
 };
 export function FitCam({ view }: { view: string }) {
   const { camera } = useThree();
   useEffect(() => {
-    const [yaw, pitch, at, h] = FRAMES[view] ?? FRAMES.front!;
+    const [yaw, pitch, at, h, fov = 20] = FRAMES[view] ?? FRAMES.front!;
     const c = camera as THREE.PerspectiveCamera;
-    c.fov = 20;
-    const d = h / 2 / Math.tan((10 * Math.PI) / 180);
+    c.fov = fov;
+    const d = h / 2 / Math.tan((fov * Math.PI) / 360);
     c.position.set(at[0] + Math.sin(yaw) * Math.cos(pitch) * d, at[1] + Math.sin(pitch) * d, at[2] - Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(...at);
     c.updateProjectionMatrix();
@@ -31,8 +36,8 @@ export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
   const mat = useMemo(() => sculptClay(CRIMSON.clay), []);
-  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42 }), []);
-  const eye = useMemo(() => new THREE.MeshPhysicalMaterial({ map: eyeTexture(CRIMSON.eye), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#ffffff', emissiveMap: eyeTexture(CRIMSON.eye), emissiveIntensity: 0.18 }), []);
+  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, sheen: 0.05 }), []);
+  const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
   useFrame(() => {
     if (geo && ++n > 4) (window as unknown as { __ready: boolean }).__ready = true;
@@ -45,7 +50,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
       {[1, -1].map((s) => (
         <group key={s} scale={[s, 1, 1]}>
           {geo.horn && <mesh geometry={geo.horn} material={horn} castShadow receiveShadow />}
-          <mesh geometry={eyeBall()} material={eye} position={E.p} scale={E.r} rotation={[0, E.yaw, 0]} receiveShadow />
+          <mesh geometry={eyeBall(!!CRIMSON.eye.iris2)} material={eye} position={E.p} scale={E.r} rotation={[0, E.yaw, 0]} receiveShadow />
         </group>
       ))}
     </group>

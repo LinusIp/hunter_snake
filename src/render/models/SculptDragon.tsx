@@ -16,7 +16,7 @@ import { damp, shared } from './clay.ts';
 import { softDot } from './sprites.ts';
 import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
-import { eyeBall, eyeTexture, loadSculpt, sculptClay } from './sculpt.ts';
+import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
 
 type Geos = Record<string, THREE.BufferGeometry>;
@@ -83,17 +83,16 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     const clay = sculptClay(spec.clay, { low });
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
-    const tex = eyeTexture(spec.eye);
     const web = sculptClay(spec.web, { low, roughness: spec.ice ? 0.35 : 0.7, map: spec.ice ? frostTexture() : undefined });
     web.side = THREE.DoubleSide;
     return {
       feather: featherClay(spec.feathers ?? ['#fff', '#fff', '#fff'], spec.particles === 'embers' ? 0.2 : 0.08, low),
       arm: featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low),
       clay, chain, lid, web,
-      horn: sculptClay(spec.horn, { low, roughness: 0.42 }),
-      plate: sculptClay(spec.plate, { low, roughness: 0.32, metalness: 0.6, sheen: 0 }),
+      horn: sculptClay(spec.horn, { low, roughness: 0.42, sheen: 0.05 }),
+      plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
       bone: sculptClay(spec.bone, { low }),
-      eye: new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.18 }),
+      eye: eyeMaterial(spec.eye),
     };
   }, [spec, low]);
   useEffect(() => () => Object.values(M).forEach((m) => m.dispose()), [M]);
@@ -219,7 +218,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         inf[1] = -r.mood;
       }
       lids.current.forEach((l) => {
-        if (l) l.rotation.x = 1.25 + Math.min(0, r.mood) * 0.3 - r.blink * 2.7;
+        if (l) l.rotation.x = LID_OPEN - r.blink * 2.9;
       });
     }
 
@@ -274,12 +273,14 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       <mesh ref={spike} geometry={spec.feathers ? tailPlume() : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow />
       <group ref={headRef}>
         <mesh ref={(m) => { skull.current = m; m?.updateMorphTargets(); }} geometry={parts.head.head} material={M.clay} castShadow receiveShadow />
+        {parts.head.lids && <mesh geometry={parts.head.lids} material={M.clay} />}
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             {parts.head.horn && (!spec.feathers || spec.horned) && <mesh geometry={spec.ice ? iceHorn() : parts.head.horn} material={spec.ice ? iceMat() : M.horn} position={spec.horned ? [0.02, -0.02, -0.06] : [0, 0, 0]} rotation={spec.horned ? [-0.32, 0, -0.06] : [0, 0, 0]} scale={spec.horned ? 1.2 : 1} castShadow receiveShadow />}
-            <mesh geometry={eyeBall()} material={M.eye} position={E.p} scale={E.r} rotation={[0, E.yaw, 0]} receiveShadow />
-            <group position={E.p} scale={[E.r[0] * 1.05, E.r[1] * 1.05, E.r[2] * 1.05]}>
-              <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[1.25, 0, 0]}>
+            {/* the eye and its lid share the lens's own axes, so a closed lid lies on it */}
+            <group position={E.p} scale={E.r} rotation={[0, E.yaw, 0]}>
+              <mesh geometry={eyeBall(!!spec.eye.iris2)} material={M.eye} receiveShadow />
+              <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[LID_OPEN, 0, 0]} scale={1.05}>
                 <mesh geometry={LID} material={M.lid} />
               </group>
             </group>
@@ -329,7 +330,9 @@ function bendBlocks(links: Link[], n: number, T: Tmp, traced?: SpineBlock[]): vo
     if (w !== undefined) k.by = (-2 * k.w * Math.tan(w)) / k.l;
   }
 }
+/** half a shell: open, it cups the back of the eyeball inside the skull, where no side shows it */
 const LID = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+const LID_OPEN = Math.PI / 2 + 0.08;
 
 interface Tmp { v: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3; z: THREE.Vector3; m: THREE.Matrix4; q: THREE.Quaternion; e: THREE.Euler; px: Float32Array; pz: Float32Array }
 

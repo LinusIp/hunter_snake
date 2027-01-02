@@ -27,13 +27,13 @@ export interface DragonSpec {
 }
 export const CRIMSON: DragonSpec = {
   head: 'crimson-head',
-  clay: { top: '#c04c40', under: '#572328', cavity: '#3a0b0c' },
-  horn: { top: '#7d5435', under: '#9c4230', cavity: '#3d2417', accent: '#9a7146' },
-  plate: { top: '#a07846', under: '#a07846', cavity: '#5a3d1e' },
-  bone: { top: '#c9a286', under: '#c05548', cavity: '#7c5a44' },
-  web: { top: '#7a2a2a', under: '#7a2a2a', cavity: '#4a1212' },
-  eye: { ball: ['#ffd98a', '#d88a2c'], iris: ['#f2921c', '#a9480c'], rim: '#5e2206', pupil: '#1d0903', slit: true, size: 0.245 },
-  eyeAt: { p: [0.36, 0.09, -0.275], r: [0.165, 0.18, 0.165], yaw: -0.1 },
+  clay: { top: '#bb4d43', under: '#63272a', cavity: '#3a0b0c' },
+  horn: { top: '#7a4f2e', under: '#ad4530', cavity: '#3d1d12', accent: '#80542e' },
+  plate: { top: '#a87a45', under: '#a87a45', cavity: '#5a3d1e' },
+  bone: { top: '#c9a07e', under: '#c05545', cavity: '#7c5a44' },
+  web: { top: '#7c2420', under: '#7c2420', cavity: '#4a1212' },
+  eye: { ball: ['#ffd47c', '#bd6a28'], iris: ['#dc7a1c', '#8f4010'], rim: '#4a1a08', pupil: '#1d0703', iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
+  eyeAt: { p: [0.3355, 0.088, -0.288], r: [0.24, 0.205, 0.12], yaw: -0.715 },
   breath: ['#fff6b8', '#ffc233', '#ff7a1a', '#d8361a', '#6b2a1a'],
 };
 /** docs/concepts/12-skin-glacier-sheet.webp: the same sculpt in white clay and ice. */
@@ -42,7 +42,7 @@ export const GLACIER: DragonSpec = {
   clay: { top: '#e9edf8', under: '#8fb1dc', cavity: '#3c4a66' },
   bone: { top: '#d8e2f4', under: '#cdd9f0', cavity: '#9db8e2', accent: '#8fb6ea' },
   web: { top: '#ffffff', under: '#ffffff', cavity: '#8fb0e0' },
-  eye: { ball: ['#f4f8ff', '#a9c2e6'], iris: ['#4fb6ff', '#1453b8'], rim: '#0b2c6b', pupil: '#061433', slit: true, size: 0.3 },
+  eye: { ball: ['#f4f8ff', '#a9c2e6'], iris: ['#4fb6ff', '#1453b8'], rim: '#0b2c6b', pupil: '#061433', iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
   breath: ['#ffffff', '#dff2ff', '#9fd4ff', '#5f9fe6'],
   ice: true,
   particles: 'snow',
