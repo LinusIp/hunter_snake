@@ -7,6 +7,8 @@ import * as B from './body.mjs';
 import * as F from './phoenix-head.mjs';
 import * as FB from './phoenix-body.mjs';
 import * as E from './ember.mjs';
+import * as SH from './sakura-head.mjs';
+import * as SB from './sakura-body.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -86,6 +88,14 @@ PARTS['phoenix-head'] = async () => writeGlb(`${OUT}/phoenix-head.glb`, {
 });
 PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
   block: { ...mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint }), keep: 0.13, error: 0.003 },
+});
+// the sakura dragon (docs/concepts/09-shop-screen-v2.webp)
+PARTS['sakura-head'] = async () => writeGlb(`${OUT}/sakura-head.glb`, {
+  head: await thinPainted(jawed(mesh(SH.head, { ...SH.BOX, cell: CELL * 0.8, paint: SH.paint, aoGain: 0.45 }), SH), 0.24, 0.004),
+  ink: await thinPainted(browed(SH.lines().reduce(joined, mesh(SH.ink, { ...SH.BOX, cell: CELL / 2, paint: SH.inkPaint })), SH), 0.4, 0.002),
+});
+PARTS['sakura-body'] = () => writeGlb(`${OUT}/sakura-body.glb`, {
+  block: { ...mesh(SB.block, { ...SB.BLOCK_BOX, cell: 0.026, paint: SB.blockPaint }), keep: 0.13, error: 0.003 },
 });
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });

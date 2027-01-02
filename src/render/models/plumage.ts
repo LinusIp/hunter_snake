@@ -432,3 +432,22 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
   m.customProgramCacheKey = () => `${key}-gilded`;
   return m;
 }
+
+/** Body clay whose blocks bend into true pieces of a ring (`bend` holds the angles), instead of leaning into wedges. */
+export function arched(m: THREE.MeshStandardMaterial): void {
+  const own = m.onBeforeCompile;
+  const SIZE = 'vec3 aSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); float aTurn = length(bend.xy); vec2 aOut = aTurn > 1e-3 ? bend.xy / aTurn : vec2(0.0, 1.0); float aC = cos(position.z * aTurn); float aS = sin(position.z * aTurn);';
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    s.vertexShader = s.vertexShader
+      .replace(/float seamT =[\s\S]*?objectNormal\.z \/ wedge\)\);/, `${SIZE}
+        vec3 aN = objectNormal / aSize; float aU = dot(aN.xy, aOut);
+        objectNormal = vec3(aN.xy + aOut * (aU * (aC - 1.0) - aN.z * aS), aU * aS + aN.z * aC) * aSize;`)
+      .replace(/transformed\.y \+= bend\.z[\s\S]*?dot\(bend\.xy, position\.xy\);/, `if (aTurn > 1e-3) {
+          vec3 q = position * aSize; float R = aSize.z / aTurn; float d = dot(q.xy, aOut);
+          transformed = vec3(q.xy + aOut * ((R + d) * aC - R - d), (R + d) * aS) / aSize;
+        }`);
+  };
+  const key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => `${key}-arched`;
+}

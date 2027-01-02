@@ -15,6 +15,9 @@ export interface Kin {
   /** the crest and the ear fans, when they are not the shared ones; drawn in the spec's `crest` colours (leafClay) */
   crest?(): THREE.BufferGeometry;
   ears?(): THREE.BufferGeometry;
+  /** feathers and plume of its own shape, in one material of their own; its head then wears only what
+   *  `Head` draws. Its blocks bend into true pieces of a ring, so that they meet face to face round any turn (`arched`) */
+  own?: { wing(far: boolean): THREE.BufferGeometry; plume(): THREE.BufferGeometry; material(low: boolean): THREE.Material };
   /** whatever else the head wears: brows, blossoms, gold. Drawn inside the head's group. */
   Head?: React.FC<{ low: boolean }>;
   /** an ornament on body blocks, in the block's own unit space (x across, +y its back, -y its belly, +z the tail) */
