@@ -6,7 +6,7 @@ import { softDot } from '../sprites.ts';
 import { Air, DRIFT } from './sakura-air.tsx';
 import { SAKURA_POSE } from './sakura-pose.ts';
 import { bloom, bunch, once, PALE, petal, petalClay, PINK, type Petal, type Tint, type V3 } from './sakura-petals.ts';
-import { GLOW_AT, sakuraPlume, sakuraWing } from './sakura-plumes.ts';
+import { GLOW_AT, sakuraPlume, sakuraWing, WIDE } from './sakura-plumes.ts';
 
 // ------------------------------------------------------------------ the horns
 /** up out of the brow, swept far back and turned up at the tip; placed from both horns in the picture */
@@ -64,7 +64,7 @@ const CREST: Petal[] = [
     { line: [[0.09, 0.4, 0.06], [0.16, 0.55, 0.24], [0.2, 0.68, 0.42], [0.2, 0.76, 0.58]], half: [0.05, 0.11, 0.09, 0], face: [0.5, 0.7, 0.2], tint: BACK },
   ),
   { line: [[0, 0.44, -0.1], [0, 0.64, 0.06], [0, 0.83, 0.26], [0, 0.985, 0.44]], half: [0.1, 0.155, 0.125, 0], face: [0, 0.7, -0.6], tint: LEAF, rows: 12 },
-  { line: [[0, 0.36, 0.14], [0, 0.54, 0.32], [0, 0.62, 0.5], [0, 0.63, 0.66]], half: [0.06, 0.12, 0.1, 0], face: [0, 0.8, 0.5], tint: BACK },
+  { line: [[0, 0.34, 0.12], [0, 0.54, 0.23], [0, 0.7, 0.38], [0, 0.82, 0.56]], half: [0.07, 0.13, 0.11, 0], face: [0, 0.5, 0.8], tint: BACK },
 ];
 /** a leaf folded round the foot of each horn, pointing in along the brow */
 const FEET = both(
@@ -87,13 +87,13 @@ function Head({ low }: { low: boolean }) {
 }
 
 /** the light round the shining petal at each wing's tip */
-const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff6fae', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff6fae', transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
 
 export const sakura: Kin = {
   horn,
   hornMaterial,
-  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.5, material: shine } },
+  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.5 * WIDE, material: shine } },
   Head,
   Air,
-  pose: { ...SAKURA_POSE, embers: DRIFT },
+  pose: { ...SAKURA_POSE, embers: DRIFT, hung: SAKURA_POSE.hung!.map(([at, turn]) => [at, turn, 1 / WIDE]) },
 };

@@ -8,10 +8,12 @@ import { UNIT } from './sakura-pose.ts';
 
 /** how far the near wing is swept away from the picture's plane there */
 export const SWEEP = 0.35;
+/** the wing is made larger than the card's, for the board; the pose hangs it at its card size */
+export const WIDE = 1.3;
 /** a pixel of the card in the wing's own plane: x out from the shoulder, y up, h towards its face (-z) */
 const wing = (px: number, py: number, h: number): V3 => {
   const x = ((68 - px) * UNIT) / Math.cos(SWEEP);
-  return [x, ((105 - py) * UNIT) / 0.98 - 0.117 * Math.sin(SWEEP) * x, -h];
+  return [x * WIDE, (((105 - py) * UNIT) / 0.98 - 0.117 * Math.sin(SWEEP) * x) * WIDE, -h * WIDE];
 };
 const OUTER: Tint = { run: [[0, '#d63a7a'], [0.35, '#ea689c'], [0.7, '#fbaacb'], [1, '#ffe6f0']], rim: '#fff4f8' };
 const FIRST: Tint = { run: [[0, '#f08aac'], [0.4, '#ee6f9b'], [0.8, '#e6588c'], [1, '#f07aa4']], rim: '#ffc6d8' };
@@ -39,8 +41,8 @@ const FEATHERS: Feather[] = [
 ];
 const ARM_LINE: [number, number][] = [[70, 105.5], [64, 99], [60, 92.3], [57.9, 85.5], [55.3, 77.7], [51.2, 70.8], [46, 65.5]];
 export const sakuraWing = () => once('wing', () => bunch([
-  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03), face: [0, 0, -1], tint, thick: 0.036, cup: 0.04, rows: 12 })),
-  petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [4.4, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT), face: [0, 0, -1], tint: ARM, thick: 0.085, cup: 0, rows: 20 }),
+  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03 * WIDE), face: [0, 0, -1], tint, thick: 0.036 * WIDE, cup: 0.04, rows: 12 })),
+  petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [4.4, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT * WIDE), face: [0, 0, -1], tint: ARM, thick: 0.085 * WIDE, cup: 0, rows: 20 }),
 ]));
 /** the middle of the shining petal, for its halo */
 export const GLOW_AT = wing(48.3, 61.5, -0.03);
