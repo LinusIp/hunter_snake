@@ -115,7 +115,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       gem: new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, specularIntensity: 0.5, emissive: '#ff8a1a', emissiveIntensity: 0.05 }),
     };
     if (spec.ice) {
-      snowClay(mats.clay, undefined, 0.2);
+      snowClay(mats.clay, undefined, 0.26);
       snowClay(mats.chain);
       snowClay(mats.bone, spec.clay.under);
       mats.lid.color.set('#ccd5ec');

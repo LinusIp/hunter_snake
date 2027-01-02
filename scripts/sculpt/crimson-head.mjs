@@ -77,7 +77,7 @@ function muzzle(x, y, z) {
 /** the head as one closed lump of clay: no mouth, no nostrils, no eye sockets */
 function lump(x, y, z) {
   // the skull: a soft-edged block whose sides bulge, cut by the slopes of the face
-  let d = smax(x - 0.685 + 0.1 * (z - 0.12) ** 2 + 0.06 * (y + 0.1) ** 2, 0.928 * x + 0.371 * y - 0.683, 0.05); // side, and its slope up to the crown
+  let d = smax(x - 0.685 + 0.1 * (z - 0.12) ** 2 + 0.06 * (y + 0.1) ** 2, 0.928 * x + 0.371 * y - 0.674, 0.03); // side, and its slope up to the crown
   d = smax(d, 0.64 * x + 0.658 * y + 0.395 * z - 0.657, 0.07); // the upper back corner
   d = smax(d, 0.462 * x - 0.887 * y - 0.617, 0.1); // under the cheek
   const dip = 0.04 * ss(0.08, 0.25, x) * ss(0.46, 0.3, x) * ss(0.1, -0.05, z) * ss(-0.45, -0.25, z); // the hollow in front of the horn
@@ -92,15 +92,15 @@ function lump(x, y, z) {
   const eyeWall = mix(0.615, 0.515, ss(-0.24, -0.0, y));
   d = smax(d, SY * x - CY * z - eyeWall, 0.1);
   // the muzzle, flowing into the cheeks at its sides; over the bridge the turn up to the forehead is tighter
-  d = smin(d, muzzle(x, y, z), mix(0.03, 0.14, ss(0.1, 0.3, x)));
+  d = smin(d, muzzle(x, y, z), mix(0.03, 0.17, ss(0.1, 0.3, x)));
   d = smin(d, ellipsoid(x - 0.25, y + 0.145, z + 0.9, 0.108, 0.102, 0.12), 0.16); // the nostrils' soft bulbs
   // the rim of bone behind the eye, running from the brow down into the cheek
   d = smin(d, chain(x, y, z, [[0.49, 0.28, -0.14, 0.07], [0.545, 0.1, -0.145, 0.06], [0.545, -0.1, -0.155, 0.055]], 0.05), 0.14);
   // the heavy brow, one piece with the forehead
-  return smin(d, chain(x, y, z, brow, 0.03), mix(0.025, 0.1, ss(0.3, 0.5, x)));
+  return smin(d, chain(x, y, z, brow, 0.03), mix(0.036, 0.1, ss(0.3, 0.5, x)));
 }
 // the nostril: a slanted oval funnel that faces outward
-const NOS = { c: [0.222, -0.172, -0.975], yaw: 0.7 };
+const NOS = { c: [0.214, -0.174, -0.978], yaw: 0.68 };
 function nostril(x, y, z) {
   const [a, b, c] = [x - NOS.c[0], y - NOS.c[1], z - NOS.c[2]];
   const u = Math.cos(NOS.yaw) * a + Math.sin(NOS.yaw) * c;
@@ -150,7 +150,7 @@ export function head(X, y, z) {
   if (l > -0.06 && z < 0 && y < 0) {
     d += crease(x, y, z);
   }
-  return smax(d, -mouth(x, y, z, l), 0.012);
+  return smax(d, -mouth(x, y, z, l), 0.015);
 }
 /** region weights: r = underside colour (the jaw's and cheeks' undersides, half way), g = cavity (nostrils, mouth, sockets) */
 export function paint(X, y, z, n) {
@@ -210,13 +210,13 @@ const join = (a, b) => {
 };
 
 // ---------------------------------------------------------------- the line of the closed lips
-/** A hair-thin dark ribbon along the groove, from the dimple round to the middle of the nose: finer than the clay's
+/** A hair-thin dark ribbon along the groove, from the dimple round onto the nose, where it fades: finer than the clay's
  *  own mesh can draw. It stays with the upper lip when the mouth opens. */
 function smileLine() {
   const f = (x, y, z) => lump(x, y, z) + crease(x, y, z);
   const path = SMILE.filter((p) => p[1] > -0.8).map((p) => [p[0], p[1], 0]);
   const side = path.length;
-  for (let i = 1; i <= 30; i++) path.push([0, 0, (i / 30) * Math.PI * 0.5]);
+  for (let i = 1; i <= 18; i++) path.push([0, 0, (i / 30) * Math.PI * 0.5]);
   const rows = [[], [], [], [], []];
   const color = [[], [], [], [], []];
   const N = [[], [], [], [], []];
@@ -249,7 +249,7 @@ function smileLine() {
       const [P, n] = cast([-tz * k * w, ty * k * w]);
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0, Math.abs(k) > 2 ? 0 : mix(0.34, 0.45, ss(6, 30, i)) * (a ? ss(0.9, 0.2, a) : 1), 0, 0.75]);
+      color[j].push([0, Math.abs(k) > 2 ? 0 : mix(0.42, 0.55, ss(6, 30, i)) * (a ? ss(0.9, 0.2, a) : 1), 0, 0.75]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);
@@ -345,7 +345,7 @@ export function horn() {
     const near = ss(0.12, 0.02, lump(Math.abs(p[0]), p[1], p[2]));
     m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.25, 0.95, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.34 * front) * (1 - lip * 0.6));
     m.color[i * 4 + 3] = 255 * mix(0.3, 1, ss(-1, 0.4, q[1] - 0.25 * q[2])); // its own shade below
-    m.color[i * 4 + 2] = 255 * clamp(Math.max(lip * 0.9, 0.25 * front, 0.5 * ss(0.8, 0.95, s)));
+    m.color[i * 4 + 2] = 255 * clamp(Math.max(lip * 0.6, 0.25 * front, 0.5 * ss(0.8, 0.95, s)));
   }
   return m;
 }
