@@ -377,7 +377,7 @@ export const mane = (horned: boolean, low = false, play = false) => geo(`plumage
       // a pose is seen from the front: nothing may stick out round the face that the concept does not show
       : [lock(24, 54, [0.22, 0.08, 0.74], 0.33, 0.5, 0.04, 0.06), lock(46, 46, [0.36, 0.1, 0.62], 0.32, 0.42, 0.02, 0.04)]),
     // the corners under them, beside the neck
-    ...both(play || horned ? [lock(42, 12, [0.4, -0.22, 0.56], 0.34, 0.3, 0, 0.1), lock(70, 10, [0.58, -0.16, 0.34], 0.3, 0.3, 0, 0.1)] : [lock(38, 12, [0.3, -0.2, 0.58], 0.34, 0.3, 0, 0.04), lock(70, 8, [0.5, 0.05, 0.42], 0.4, 0.25, 0.05, 0)]),
+    ...both(play || horned ? [lock(42, 12, [0.4, -0.22, 0.56], 0.34, 0.3, 0, 0.1), lock(70, 10, [0.58, -0.16, 0.34], 0.3, 0.3, 0, 0.1)] : [lock(38, 12, [0.3, -0.2, 0.58], 0.34, 0.3, 0, 0.04), lock(62, 4, [0.49, 0.06, 0.52], 0.34, 0.2, 0.05, 0.04)]),
   ];
   // the nape, which the first block hides in play
   if (!play) list.push(lock(0, -4, [0, -0.44, 0.54], 0.34, 0.3, 0, 0), ...both([lock(18, 14, [0.16, -0.24, 0.66], 0.36, 0.34, 0, 0.08)]));
@@ -669,7 +669,7 @@ function gild(s: { vertexShader: string; fragmentShader: string }): void {
         ink *= mix(vec3(1.0), mix(vec3(0.85, 0.55, 0.22), vec3(0.9, 0.62, 0.3), lies), smoothstep(0.55, 1.0, near));
         ink = mix(ink, sRgb(255.0, 214.0, 90.0), 0.9 * lies * smoothstep(0.83, 0.97, near));
         ink = mix(ink, sRgb(255.0, 206.0, 96.0), min(1.0, rim * 1.5));
-        ink *= 1.0 + fine * vec3(0.2, 0.34, 0.95);
+        ink *= 1.0 + fine * vec3(0.16, 0.26, 0.7);
         ink += sRgb(150.0, 140.0, 95.0) * smoothstep(0.8, 0.96, sNoise(vGrain * 1.35 + 9.0)) * sNear(vGrain * 1.3);
       }
       ink *= vColor.rgb;

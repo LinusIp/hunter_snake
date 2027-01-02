@@ -201,11 +201,12 @@ export function lines() {
     return [x, y, z];
   };
   // even steps along the mouth, which runs steeply back where the muzzle meets the cheek
-  const fine = Array.from({ length: 1501 }, (_, i) => at((i / 750 - 1) * LIP));
+  // the concept's far corner is the merest tick: there the line stops short
+  const fine = Array.from({ length: 1501 }, (_, i) => at(mix(-0.258, LIP, i / 1500)));
   const run = [0];
   for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(...fine[i].map((c, k) => c - fine[i - 1][k])));
   const N = 110;
-  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0045, 14)];
+  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0045, 16)];
   for (const side of [1, -1]) {
     const under = Array.from({ length: 49 }, (_, i) => {
       const w = mix(0.05, -Math.PI - 0.35, i / 48);
