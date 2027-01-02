@@ -376,13 +376,14 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         {!low && <Burst frame={() => S.current.f} at={spec.feathers ? [0, -0.22, -0.66] : [0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
         {children}
       </group>
-      {spec.particles && !low && <FloatCloud pose={cloud} kind={spec.particles} />}
+      {kin?.Air ? !low && <kin.Air pose={cloud} /> : spec.particles && !low && <FloatCloud pose={cloud} kind={spec.particles} />}
       <group ref={wings}>
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={spec.feathers ? 0.94 : spine ? 1 : 0.85}>
               {!own && <mesh geometry={spec.feathers ? wingArm(i > 0) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} castShadow receiveShadow />}
               <mesh geometry={own ? own.wing(i > 0) : spec.feathers ? featherWing(i > 0) : parts.wing.membrane} material={own ? own.material(!!low) : spec.feathers ? M.feather : M.web} castShadow receiveShadow />
+              {own?.shine && !low && <sprite position={own.shine.at} scale={own.shine.size} material={own.shine.material()} />}
               {spec.feathers && !own && !low && <mesh geometry={wingHalo(i > 0)} material={M.halo} renderOrder={2} />}
             </group>
           </group>

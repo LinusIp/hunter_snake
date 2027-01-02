@@ -8,7 +8,7 @@ export const EYE = [0.338, 0.1, -0.312];
 export const EYE_OUT = 0.55;
 export const EYE_R = [0.142, 0.167];
 /** the smile, seen from the front: level in the middle, then one sweep up to the corners */
-const SMILE = [[-0.085, -0.214], [0, -0.215], [0.085, -0.214], [0.17, -0.205], [0.25, -0.18], [0.32, -0.145], [0.385, -0.122]];
+const SMILE = [[-0.085, -0.222], [0, -0.223], [0.085, -0.222], [0.17, -0.22], [0.25, -0.208], [0.32, -0.181], [0.385, -0.148]];
 const smile = (x) => {
   const i = Math.max(1, SMILE.findIndex((k) => x < k[0]) - 1);
   const [a, b, c, d] = [SMILE[i - 1], SMILE[i], SMILE[Math.min(i + 1, 6)], SMILE[Math.min(i + 2, 6)]];
@@ -18,7 +18,7 @@ const smile = (x) => {
   const m1 = ((d[1] - b[1]) / (d[0] - b[0] || 1)) * w;
   return (2 * t ** 3 - 3 * t * t + 1) * b[1] + (t ** 3 - 2 * t * t + t) * m0 + (3 * t * t - 2 * t ** 3) * c[1] + (t ** 3 - t * t) * m1;
 };
-const LIP = 0.352;
+const LIP = 0.342;
 
 /** the block before the eyes, mouth and nostrils are cut */
 function lump(x, y, z) {
@@ -34,8 +34,8 @@ function lump(x, y, z) {
   // the bridge: a flat ridge from the forehead down to the tip of the nose
   d = smin(d, roundBox(x, y - 0.13, z + 0.34 - 0.4 * (y - 0.27), mix(0.15, 0.185, ss(0, 0.35, y)), 0.28, 0.13, 0.055), 0.055);
   // the muzzle: its front falls back to a small chin
-  const hw = mix(0.155, 0.135, ss(-0.06, -0.24, y));
-  d = smin(d, roundBox(x * (0.24 / hw), y + 0.195, z + 0.4 - 0.2 * Math.max(0, -0.12 - y), 0.24, 0.14, 0.215, 0.075), 0.14);
+  const hw = 0.165;
+  d = smin(d, roundBox(x * (0.24 / hw), y + 0.2, z + 0.405 - 0.25 * Math.max(0, -0.16 - y), 0.24, 0.145, 0.215, 0.125), 0.16);
   // and the lips between muzzle and cheek
   return smin(d, ellipsoid(x - 0.19, y + 0.18, z + 0.38, 0.14, 0.15, 0.14), 0.13);
 }
@@ -53,7 +53,7 @@ const socket = (x, y, z) => { const [a, b, c] = eyeSpace(x, y, z); return Math.m
 const gape = (x) => ss(0.285, 0.04, x);
 const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape(x)) - SLOT * 0.5 * gape(x), x - 0.28, z + 0.25, -l - mix(0.03, 0.2, gape(x)));
 /** a nostril's own axes: it leans outward as it rises */
-const nostril = (x, y, z) => ellipsoid((x - 0.1) * 0.74 - (y + 0.108) * 0.67, (y + 0.108) * 0.74 + (x - 0.1) * 0.67, z + 0.61, 0.0105, 0.0225, 0.035);
+const nostril = (x, y, z) => ellipsoid((x - 0.1) * 0.74 - (y + 0.108) * 0.67, (y + 0.108) * 0.74 + (x - 0.1) * 0.67, z + 0.61, 0.016, 0.029, 0.035);
 export function head(X, y, z) {
   const x = Math.abs(X);
   const l = lump(x, y, z);
@@ -67,15 +67,16 @@ export function paint(X, y, z) {
   const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
   // the pink runs down the bridge to just above the nostrils; beside it the cream climbs round the eyes and cheeks
   const beside = ss(0.13, 0.2, x);
-  const line = mix(-0.035, 0.1 + 0.07 * ss(-0.25, 0.1, z), beside);
+  const line = mix(-0.035, mix(0.17, 0.05, ss(-0.15, 0.25, z)), beside);
   const soft = mix(0.022, 0.13, beside);
   const low = ss(line + soft, line - soft, y);
-  const shine = Math.max(0.8 * ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.3, (z + 0.45) * 0.5)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
-  return [low, deep, z < -0.2 ? shine : 0];
+  const dusk = 0.3 * ss(0.24, 0.36, x) * ss(0.12, 0.28, y) * ss(0.5, 0.36, y); // rose over the eyes
+  const shine = Math.max(ss(0.34, 0.1, Math.hypot(x * 0.75, y - 0.4, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
+  return [low, Math.max(deep, dusk), z < -0.2 ? shine : 0];
 }
 
 // ------------------------------------------------------------------ the ink: lashes, brow dashes, lips, nostrils
-/** [distance, which] of the drawn lines, laid on the clay as thin slips: 0 lash, 1 brow dash, 3 nostril */
+/** [distance, which] of the drawn lines, laid on the clay as thin slips: 0 lash, 1 brow dash, 3 nostril (in the lips' colour; the hairline under the eye has the cavity's) */
 export function inkAt(X, y, z) {
   const x = Math.abs(X);
   const l = lump(x, y, z);
@@ -88,16 +89,17 @@ export function inkAt(X, y, z) {
   const lid = smax(Math.max(-0.002 - 0.027 * heavy - e, e - 0.005 * heavy, -c - 0.07), l - 0.007, 0.006) + (heavy < 0.04 ? 1 : 0);
   const fl = (p, q, r0) => limb(a, b, 0, [...p, 0], [...q, 0], r0, 0.002);
   const flick = smax(fl([0.1, 0.104], [0.146, 0.142], 0.021), on, 0.006) + (z > 0 ? 1 : 0);
-  const dash = smax(Math.max(ellipsoid(...turn(x - 0.237, y - 0.288, 0.52), 0, 0.0195, 0.05, 1)), on, 0.006) + (z > 0 ? 1 : 0);
+  // two short dabs of the brush, the lower one fuller
+  const dash = smax(smin(ellipsoid(...turn(x - 0.226, y - 0.27, 0.45), 0, 0.022, 0.034, 1), ellipsoid(...turn(x - 0.252, y - 0.308, 0.9), 0, 0.017, 0.028, 1), 0.012), on, 0.006) + (z > 0 ? 1 : 0);
   const nose = smax(nostril(x, y, z + 0.0) - 0.002, Math.abs(l + 0.012) - 0.006, 0.004);
   return [[Math.min(lid, flick), 0], [dash, 1], [nose, 3]].reduce((m, d) => (d[0] < m[0] ? d : m));
 }
 const turn = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 export const ink = (x, y, z) => inkAt(x, y, z)[0];
-export const inkPaint = (x, y, z) => { const k = inkAt(x, y, z)[1]; return [0, k === 3 ? 1 : 0, k === 1 ? 1 : 0]; };
+export const inkPaint = (x, y, z) => { const k = inkAt(x, y, z)[1]; return [k === 3 ? 1 : 0, 0, k === 1 ? 1 : 0]; };
 
 /** sweeps a fine round line of radius r along points on the clay, tapering at the ends; region r */
-function sweep(line, r0, taper) {
+function sweep(line, r0, taper, paint = [255, 0, 0, 255]) {
   const N = line.length - 1;
   const M = 6;
   const position = [];
@@ -119,7 +121,7 @@ function sweep(line, r0, taper) {
       const d = [0, 1, 2].map((c) => s[c] * Math.cos(w) + n[c] * Math.sin(w));
       position.push(...p.map((c, h) => c + d[h] * r + n[h] * 0.001));
       normal.push(...d);
-      color.push(255, 0, 0, 255);
+      color.push(...paint);
       if (i < N) { const q = i * M + k; const k1 = i * M + ((k + 1) % M); index.push(q, q + M, k1, k1, q + M, k1 + M); }
     }
   }
@@ -150,7 +152,7 @@ export function lines() {
       const [x, y, z] = p(c - 0.002);
       return [x * side, y, z];
     });
-    out.push(sweep(under, 0.0026, 10));
+    out.push(sweep(under, 0.003, 10, [0, 255, 0, 255]));
   }
   return out;
 }

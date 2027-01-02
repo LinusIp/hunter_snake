@@ -118,6 +118,8 @@ export interface EyePaint {
   iris2?: { at: [number, number]; r: [number, number] };
   /** the phoenix family's big round eye (`roundEye`): where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
   look?: [number, number];
+  /** ...with a pupil this wide (a part of the iris, 0.64) and two white lights instead of the Phoenix's amber one */
+  wide?: number;
 }
 const eyeTex = new Map<string, THREE.CanvasTexture>();
 /** The eye as painted in the concept: a luminous ball, a ringed iris with a soft lower glow, pupil, catch lights. */
@@ -292,7 +294,7 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   pool.addColorStop(1, `${p.iris[0]}00`);
   oval(X, Y, R, H, pool, 0);
   g.restore();
-  oval(X + R * 0.05, Y - H * 0.02, R * 0.64, H * 0.67, p.pupil, 3);
+  oval(X + R * 0.05, Y - H * 0.02, R * (p.wide ?? 0.64), H * ((p.wide ?? 0.64) + 0.03), p.pupil, 3);
   // the brow's shade over the top of the eye
   const shade = g.createLinearGradient(0, S * 0.24, 0, S * 0.5);
   shade.addColorStop(0, p.rim);
@@ -302,8 +304,11 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   g.filter = 'none';
   g.fillRect(0, 0, S, S * 0.5);
   g.globalAlpha = 1;
-  oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * 0.3, R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
-  if (side > 0) {
+  if (p.wide) {
+    oval(X + side * R * 0.46, Y - H * 0.28, R * 0.2, H * 0.2, '#fffaf6', 2, side * 0.2);
+    oval(X - side * R * 0.44, Y - H * 0.5, R * 0.17, H * 0.15, '#fff6f2', 2, side * 0.4);
+  } else oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * 0.3, R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
+  if (side > 0 && !p.wide) {
     g.globalAlpha = 0.75;
     oval(X - R * 0.46, Y - H * 0.48, R * 0.19, H * 0.15, '#e39452', 2);
     g.globalAlpha = 1;

@@ -4,6 +4,7 @@
  */
 import type * as THREE from 'three';
 import type { Spine } from '../SculptDragon.tsx';
+import type { CloudPose } from '../FloatCloud.tsx';
 import { shadow } from './shadow.tsx';
 import { sakura } from './sakura.tsx';
 import { jade } from './jade.tsx';
@@ -17,7 +18,9 @@ export interface Kin {
   ears?(): THREE.BufferGeometry;
   /** feathers and plume of its own shape, in one material of their own; its head then wears only what
    *  `Head` draws. Its blocks bend into true pieces of a ring, so that they meet face to face round any turn (`arched`) */
-  own?: { wing(far: boolean): THREE.BufferGeometry; plume(): THREE.BufferGeometry; material(low: boolean): THREE.Material };
+  own?: { wing(far: boolean): THREE.BufferGeometry; plume(): THREE.BufferGeometry; material(low: boolean): THREE.Material; /** a soft light somewhere on each wing */ shine?: { at: [number, number, number]; size: number; material(): THREE.SpriteMaterial } };
+  /** what drifts round the body, instead of the shared particles */
+  Air?: React.FC<{ pose: React.RefObject<CloudPose> }>;
   /** whatever else the head wears: brows, blossoms, gold. Drawn inside the head's group. */
   Head?: React.FC<{ low: boolean }>;
   /** an ornament on body blocks, in the block's own unit space (x across, +y its back, -y its belly, +z the tail) */

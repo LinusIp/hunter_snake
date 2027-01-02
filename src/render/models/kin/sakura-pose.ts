@@ -21,19 +21,27 @@ export function card(px: number, py: number, d: number): THREE.Vector3 {
 /** a direction by its parts to the right, up and towards the viewer */
 const dir = (r: number, u: number, t: number) => new THREE.Vector3().addScaledVector(RIGHT, r).addScaledVector(UPWARDS, u).addScaledVector(TOWARDS, t).normalize();
 
-/** joints: x, y and depth, the body's width there (pixels), and where its back faces (right, up, towards) */
-const JOINTS: [number, number, number, number, V3][] = [
-  [92, 82, -0.05, 21, [-0.8, 0.2, -0.6]], [85.5, 95.5, 0, 25, [-0.8, 0.1, -0.6]], [83.2, 108.7, 0, 29, [-0.77, 0, -0.64]], [86.5, 123, 0.08, 30, [-0.77, 0.1, -0.64]],
-  [94, 137, 0.18, 32, [-0.77, 0.2, -0.64]], [96, 152, 0.25, 33.5, [-0.72, 0.35, -0.55]], [73, 163, 0.2, 29, [0, 1, -0.15]], [58, 160, -0.05, 27.5, [0.05, 1, -0.1]], [49.5, 151.5, -0.5, 25, [0.1, 1, 0]],
-  [50, 142, -0.95, 22, [0.1, 1, 0]], [56.5, 138, -1.2, 19, [0, 1, 0]], [64, 138, -1.35, 17, [0, 1, 0]], [67.5, 135.5, -1.62, 16, [0, 1, 0]], [62.5, 131, -1.85, 15, [0, 1, 0]], [55, 128, -1.85, 13, [0, 1, 0]],
+/** joints: x, y and depth, the body's width there (pixels), where its back faces (right, up, towards), and which way the
+ *  spine crosses it (degrees in the picture, 270 down), where the neighbours do not tell */
+const JOINTS: [number, number, number, number, V3, number?][] = [
+  [92, 82, -0.05, 20, [-0.8, 0.2, -0.6]], [85.5, 95.5, 0, 24, [-0.8, 0.1, -0.6], 252], [83, 108.7, 0, 27.5, [-0.77, 0, -0.64], 268], [86, 123, 0.08, 28, [-0.77, 0.1, -0.64], 300],
+  [93.8, 137, 0.18, 29.5, [-0.77, 0.2, -0.64], 290], [94.3, 151, 0.25, 31, [-0.75, 0.25, -0.6], 257], [74.5, 161.8, 0.2, 28, [0, 1, 0], 171], [60.5, 159.5, -0.05, 26.5, [0.05, 1, 0], 158], [55, 150.5, -0.5, 23.5, [-0.25, 1, 0.3]],
+  [55, 143, -0.95, 21, [-0.3, 1, 0.3]], [59, 139.5, -1.2, 19, [0, 1, 0]], [65.5, 139, -1.35, 17, [0, 1, 0]], [68, 136, -1.6, 15.5, [0, 1, 0]], [63, 131.5, -1.8, 14.5, [0, 1, 0]], [55.5, 128.5, -1.8, 13, [0, 1, 0]],
 ];
 const P = JOINTS.map(([x, y, d]) => card(x, y, d));
 const SPINE = new THREE.CatmullRomCurve3(P, false, 'centripetal');
+const CROSS = JOINTS.map(([, , , , , deg], i) => {
+  const t = SPINE.getTangent(i / (JOINTS.length - 1));
+  if (deg === undefined) return t;
+  const depth = t.dot(TOWARDS);
+  const a = (deg * Math.PI) / 180;
+  return new THREE.Vector3().addScaledVector(RIGHT, Math.cos(a)).addScaledVector(UPWARDS, Math.sin(a)).multiplyScalar(Math.sqrt(1 - depth * depth)).addScaledVector(TOWARDS, depth);
+});
 const TURNS: [number, number][] = [];
 /** each block is a piece of a ring that leaves one joint and meets the next squarely */
 const placed = P.slice(1).map((b, i): NonNullable<Spine['placed']>[number] => {
   const a = P[i]!;
-  const [ta, tb] = [SPINE.getTangent(i / (P.length - 1)), SPINE.getTangent((i + 1) / (P.length - 1))];
+  const [ta, tb] = [CROSS[i]!, CROSS[i + 1]!];
   const along = ta.clone().add(tb).normalize();
   const turn = ta.angleTo(tb);
   const out = ta.clone().sub(tb).normalize();
@@ -57,5 +65,5 @@ export const SAKURA_POSE: Spine = {
   turns: TURNS,
   big: 1.2,
   hung: [[card(68, 105, -0.1).toArray(), [0, -0.85, 0], 1], [card(80, 104, -0.45).toArray(), [0, 1.245, 0], 1]],
-  plume: { at: card(54, 127.8, -1.85).toArray(), q: [0, Math.sin(0.55), 0, Math.cos(0.55)], size: 1 },
+  plume: { at: card(54.5, 128.2, -1.8).toArray(), q: [0, Math.sin(0.55), 0, Math.cos(0.55)], size: 1 },
 };

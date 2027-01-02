@@ -9,7 +9,7 @@ export type Tint = { run: [number, string][]; rim?: string; rib?: number; /** li
 export interface Petal {
   /** the middle line from root to tip */
   line: V3[];
-  /** half its width along that line; the last one may stay open for a broad tip */
+  /** half its width along that line */
   half: number[];
   /** where its face looks */
   face: V3;
@@ -17,9 +17,10 @@ export interface Petal {
   thick?: number;
   /** how far the rims curl up towards the face, as a part of the width */
   cup?: number;
-  /** how far the middle of the tip is pinched in, and how far its corners are rounded off (lengths) */
+  /** how far the middle of the tip is pinched in */
   notch?: number;
-  round?: number;
+  /** from here on the sides close in a full round curve instead of running to a point */
+  blunt?: number;
   rows?: number;
 }
 const smooth = THREE.MathUtils.smoothstep;
@@ -36,25 +37,25 @@ export function petal(p: Petal): THREE.BufferGeometry {
   const rim = new THREE.Color(p.tint.rim ?? p.tint.run.at(-1)![1]);
   const size = Math.max(...p.half);
   const thick = Math.min(p.thick ?? 0.03, size * 0.45);
-  const open = p.half.at(-1)! > 0;
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
   const [c, t3, w, n, v] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   const col = new THREE.Color();
   for (let u = 0; u <= N; u++) {
-    const t = 1 - (1 - u / N) ** 1.5; // rows crowd towards the tip, where the outline turns
+    const t = 1 - (1 - u / N) ** (p.blunt ? 2.1 : 1.5); // rows crowd towards the tip, where the outline turns
     line.getPoint(t, c);
     line.getTangent(t, t3);
     w.crossVectors(t3, face).normalize();
     n.crossVectors(w, t3).normalize();
-    const wide = Math.max(0, half.getPoint(t).y) * (u === N && !open ? 0 : 1);
-    const h = Math.min(thick, wide * 0.6 + 0.002) * (open ? Math.sqrt(Math.max(0, 1 - t ** 8)) : 1);
+    const cap = p.blunt && t > p.blunt ? Math.sqrt(Math.max(0, 1 - ((t - p.blunt) / (1 - p.blunt)) ** 2)) : 1;
+    const wide = Math.max(0, half.getPoint(p.blunt ? Math.min(t, p.blunt) : t).y) * cap * (u === N ? 0 : 1);
+    const h = Math.min(thick, wide * 0.6 + 0.002) * (u === N ? 0 : 1);
     for (const [s, up] of ACROSS) {
       const a = Math.abs(s);
       const rib = a < 0.05 && up > 0 ? 1 - smooth(t, 0.7, 0.95) : 0;
       v.copy(c).addScaledVector(w, s * wide).addScaledVector(n, h * (up > 0 ? up + (1 - 0.72) * (a < 0.05 ? 1 - rib : 0) : up) + (p.cup ?? 0.15) * wide * s * s);
-      v.addScaledVector(t3, -smooth(t, 0.45, 1) * ((p.round ?? 0) * a ** 2.4 + (p.notch ?? 0) * Math.exp(-((s / 0.3) ** 2))));
+      v.addScaledVector(t3, -smooth(t, 0.6, 1) * (p.notch ?? 0) * Math.exp(-(((s * wide) / size / 0.28) ** 2)));
       P.push(v.x, v.y, v.z);
       let k = 0;
       while (k < stops.length - 2 && t > stops[k + 1]![0]) k++;
@@ -91,17 +92,17 @@ export function bead(at: V3, r: V3, color: string, fine = 8): THREE.BufferGeomet
 }
 export const bunch = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts)!;
 
-export const PINK: Tint = { run: [[0, '#d8345c'], [0.2, '#f2638a'], [0.5, '#ff9dba'], [1, '#ffc0d2']], rim: '#ffe3ea' };
-export const PALE: Tint = { run: [[0, '#e0506f'], [0.16, '#f58da4'], [0.42, '#ffc2cd'], [1, '#ffdfe2']], rim: '#fff0ee' };
+export const PINK: Tint = { run: [[0, '#d8345c'], [0.2, '#f4689a'], [0.5, '#ff98bf'], [1, '#ffbcd8']], rim: '#ffe6f2' };
+export const PALE: Tint = { run: [[0, '#e0506f'], [0.16, '#f78fb0'], [0.42, '#ffc0d4'], [1, '#ffdfe8']], rim: '#fff2f4' };
 /** One cherry blossom of radius 1, facing +y: five notched petals round a deep pink heart. */
-export function blossom(tint = PINK, rows = 8, stamens = true): THREE.BufferGeometry {
+export function blossom(tint = PINK, rows = 12, stamens = true): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     const at = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     // every other petal lies a little higher, so that they overlap without fighting
     const y = [0, 0.035, 0.01, 0.045, 0.02][i]!;
-    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.09, 0.27, 0.345, 0.2], face: [0, 1, 0], tint, thick: 0.05, cup: 0.3, notch: 0.13, round: 0.14, rows }));
+    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.09, 0.22, 0.32, 0.35, 0.3], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.11, blunt: 0.62, rows }));
   }
   parts.push(bead([0, 0.05, 0], [0.13, 0.07, 0.13], '#a81c3e', 10));
   if (stamens) for (let i = 0; i < 5; i++) {
@@ -111,7 +112,7 @@ export function blossom(tint = PINK, rows = 8, stamens = true): THREE.BufferGeom
   return bunch(parts);
 }
 /** ...set somewhere: its middle, where it looks, its radius and its turn. */
-export function bloom(at: V3, look: V3, r: number, turn = 0, tint = PINK, rows = 8): THREE.BufferGeometry {
+export function bloom(at: V3, look: V3, r: number, turn = 0, tint = PINK, rows = 12): THREE.BufferGeometry {
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...look).normalize());
   return blossom(tint, rows).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn)), new THREE.Vector3(r, r, r)));
 }
@@ -121,7 +122,7 @@ export const petalClay = (low = false): THREE.Material => shared(`sakura-petal-$
   const m = low ? new THREE.MeshStandardMaterial({ vertexColors: true }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, sheen: 0.2, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffdce6'), specularIntensity: 0.5 });
   m.roughness = 0.5;
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * (0.1 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * (0.2 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
   };
   m.customProgramCacheKey = () => 'sakura-petal';
   return m;

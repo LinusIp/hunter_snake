@@ -3,7 +3,6 @@
  * pink inwards, short rose ones laid over them, a smooth deep pink arm with a shining petal at its tip; and a tail of
  * layered petals, pink above and pale below.
  */
-import type * as THREE from 'three';
 import { bunch, once, petal, type Petal, type Tint, type V3 } from './sakura-petals.ts';
 import { UNIT } from './sakura-pose.ts';
 
@@ -14,16 +13,16 @@ const wing = (px: number, py: number, h: number): V3 => {
   const x = ((68 - px) * UNIT) / Math.cos(SWEEP);
   return [x, ((105 - py) * UNIT) / 0.98 - 0.117 * Math.sin(SWEEP) * x, -h];
 };
-const OUTER: Tint = { run: [[0, '#d63a72'], [0.35, '#e8638f'], [0.7, '#f9a6c0'], [1, '#ffe2ea']], rim: '#fff0f3' };
+const OUTER: Tint = { run: [[0, '#d63a7a'], [0.35, '#ea689c'], [0.7, '#fbaacb'], [1, '#ffe6f0']], rim: '#fff4f8' };
 const FIRST: Tint = { run: [[0, '#f08aac'], [0.4, '#ee6f9b'], [0.8, '#e6588c'], [1, '#f07aa4']], rim: '#ffc6d8' };
 const INNER: Tint = { run: [[0, '#d8487c'], [0.5, '#e4608e'], [1, '#f08cae']], rim: '#f7a9c2' };
-const COVER: Tint = { run: [[0, '#c02e62'], [0.6, '#d83e70'], [1, '#e2547f']], rim: '#e8688e' };
+const COVER: Tint = { run: [[0, '#bb2e68'], [0.6, '#d8437c'], [1, '#e45a8c']], rim: '#ee77a0' };
 const ARM: Tint = { run: [[0, '#c83a70'], [0.5, '#d2487e'], [1, '#e0608f']], rim: '#e37aa2', rib: 0 };
 const GLOW: Tint = { run: [[0, '#ffd9e0'], [1, '#fff4ee']], rim: '#ffffff', rib: 0.05, lit: 0.5 };
 /** root to tip in pixels, half widths in pixels, height of root and tip over the wing's plane, colours */
 type Feather = [line: [number, number][], half: number[], h: [number, number], tint: Tint];
 const FEATHERS: Feather[] = [
-  [[[49.5, 71], [48.6, 62], [46, 53]], [3, 5, 0], [-0.03, -0.03], GLOW],
+  [[[50, 73], [48.9, 65], [47.8, 59], [45.3, 52.5]], [3, 4.8, 4.2, 0], [-0.03, -0.03], GLOW],
   [[[50, 82], [41, 69.5], [32.5, 59.5], [27.2, 47.5]], [3.5, 5, 4.4, 0], [0, 0.02], FIRST],
   [[[50, 90], [39, 82.5], [30.5, 77.5], [24, 71]], [3.5, 5, 4.2, 0], [0.015, 0.035], OUTER],
   [[[52, 98], [42, 93], [34, 90.8], [27.2, 88]], [3.5, 4.6, 3.6, 0], [0.03, 0.05], OUTER],
@@ -38,13 +37,13 @@ const FEATHERS: Feather[] = [
   [[[63, 104], [56.5, 101.5], [51.5, 100.5], [47.5, 99.5]], [3.2, 4.2, 3.4, 1], [0.095, 0.11], COVER],
   [[[67, 107], [61, 107], [57, 107.5], [53.5, 108]], [3, 3.8, 3, 1], [0.11, 0.12], COVER],
 ];
-const ARM_LINE: [number, number][] = [[69.5, 106], [63, 99.5], [58.8, 93], [56.6, 86], [54, 78], [50, 71.5], [45.5, 66.5]];
+const ARM_LINE: [number, number][] = [[70, 105.5], [64, 99], [60, 92.3], [57.9, 85.5], [55.3, 77.7], [51.2, 70.8], [46, 65.5]];
 export const sakuraWing = () => once('wing', () => bunch([
-  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03), face: [0, 0, -1], tint, thick: 0.028, cup: 0.06, rows: 12 })),
-  petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.1)), half: [4, 3.3, 3, 3.3, 3.5, 2.7, 0.8].map((v) => v * UNIT), face: [0, 0, -1], tint: ARM, thick: 0.085, cup: 0, rows: 20 }),
+  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03), face: [0, 0, -1], tint, thick: 0.036, cup: 0.04, rows: 12 })),
+  petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [4.4, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT), face: [0, 0, -1], tint: ARM, thick: 0.085, cup: 0, rows: 20 }),
 ]));
 /** the middle of the shining petal, for its halo */
-export const GLOW_AT = wing(48, 61.5, -0.03);
+export const GLOW_AT = wing(48.3, 61.5, -0.03);
 
 // ------------------------------------------------------------------ the tail
 const TOP: Tint = { run: [[0, '#c23268'], [0.5, '#d8487c'], [1, '#ec7aa2']], rim: '#f7a6c2' };
@@ -81,4 +80,3 @@ export const sakuraPlume = () => once('plume', () => {
   );
   return bunch(parts.map(petal));
 });
-export type Plumage = { wing: () => THREE.BufferGeometry; plume: () => THREE.BufferGeometry };

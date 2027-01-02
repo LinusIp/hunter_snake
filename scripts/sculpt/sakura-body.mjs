@@ -10,8 +10,8 @@ const bar = (x, y, z, hx, hy, hz, r, e) => {
   return Math.hypot(Math.max(s + e, 0), Math.max(c + e, 0)) + Math.min(Math.max(s, c) + e, 0) - e;
 };
 const swell = (z) => 0.018 * (1 - Math.min(1, (z / 0.5) ** 2));
-const back = (x, y, z) => bar(x, y - 0.155, z, 0.475, 0.335, 0.487, 0.25, 0.07) - swell(z);
-const belly = (x, y, z) => bar(x, y + 0.31, z, 0.475, 0.175, 0.487, 0.17, 0.07) - swell(z);
+const back = (x, y, z) => bar(x, y - 0.155, z, 0.475, 0.335, 0.487, 0.3, 0.06) - swell(z);
+const belly = (x, y, z) => bar(x, y + 0.31, z, 0.475, 0.175, 0.487, 0.174, 0.06) - swell(z);
 export const block = (x, y, z) => smin(back(x, y, z), belly(x, y, z), 0.05);
 /** r = belly, g = the seam between the two, b = the rolled edges (the clay draws r and g crisply, from y = SEAM) */
 export const blockPaint = (x, y, z, n) => {
