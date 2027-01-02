@@ -83,14 +83,39 @@ const SHEET_VIEWS: typeof FRAMES = {
   row: [-Math.PI / 2, 0.19, [0, 0.0, 3.13], 8.75],
 };
 Object.assign(FRAMES, SHEET_VIEWS);
+const S_BEND = [[1, 1], [1, 2], [0, 2], [0, 3], [1, 3], [2, 3], [2, 4], [2, 5], [1, 5], [0, 5], [0, 6], [0, 7], [0, 8], [0, 9], [0, 10]].map(([x, z]) => ({ x: x!, z: z! }));
+/** &walk=1: round and round a loop of corners, as in the game, to watch it move. */
+const LOOP = (['UP', 'UP', 'RIGHT', 'UP', 'RIGHT', 'RIGHT', 'DOWN', 'RIGHT', 'DOWN', 'DOWN', 'LEFT', 'LEFT', 'DOWN', 'LEFT', 'LEFT', 'UP'] as const);
+function walk(f: SnakeFrame, s: number, n: number): SnakeFrame {
+  const k = s * (f.fast ? 9 : 5);
+  const at = (i: number) => {
+    const c = { x: -2, z: 2 };
+    const m = ((i % LOOP.length) + LOOP.length) % LOOP.length;
+    for (let j = 0; j < m; j++) { const d = LOOP[j]; if (d === 'UP') c.z--; else if (d === 'DOWN') c.z++; else if (d === 'LEFT') c.x--; else c.x++; }
+    return c;
+  };
+  const i = Math.floor(k);
+  f.segments = Array.from({ length: n }, (_, j) => at(i + 1 - j));
+  f.prev = Array.from({ length: n }, (_, j) => at(i - j));
+  f.t = k - i;
+  f.dir = LOOP[((i % LOOP.length) + LOOP.length) % LOOP.length]!;
+  f.eatAge = s % 4;
+  return f;
+}
 const FRONT: Spine = { ...STANCE, look: [0, 0, 0], wings: WINGS_LOW };
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';
   const spec = DRAGONS[skin] ?? CRIMSON;
   const parts = useDragonParts(spec);
   const frame = useMemo(() => {
-    const segs = Array.from({ length: Number(q.get('n') ?? 8) }, (_, i) => (q.get('turn') === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : { x: 0, z: i }));
-    const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: q.get('live') !== '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
+    // &turn=1 bends the body twice, &turn=2 is a tight S; &t=0..1 is how far into the next step, &fast=1, &eaten=seconds since a meal
+    const n = Number(q.get('n') ?? 8);
+    const turn = q.get('turn');
+    const path = Array.from({ length: n + 1 }, (_, i) => (turn === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : turn === '2' && i > 1 ? S_BEND[Math.min(i, S_BEND.length + 1) - 2]! : { x: 0, z: i }));
+    const t = Number(q.get('t') ?? 1);
+    const at = performance.now() / 1000;
+    const f: SnakeFrame = { segments: path.slice(0, n), prev: t < 1 ? path.slice(1) : path.slice(0, n), t, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: q.get('dead') !== '1', eatAge: Number(q.get('eaten') ?? 99), hitAge: 99, powerAge: 99, fast: q.get('fast') === '1', still: q.get('live') !== '1', low: q.get('low') === '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
+    if (q.get('walk') === '1') return () => walk(f, performance.now() / 1000 - at, n);
     return () => f;
   }, [q]);
   let n = 0;
@@ -101,7 +126,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
         : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
-  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
+  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} low={q.get('low') === '1'} spine={spine} />;
 }
 
 // ------------------------------------------------------------------ Ember, in the poses of the hatchling sheet

@@ -416,15 +416,14 @@ export const iceMat = () => shared('ice', () => {
 /** The pale blue light that hangs round the ice: brightest against the crystal, fading out to nothing. */
 export const haloMat = () => shared('ice-halo', () => new THREE.ShaderMaterial({
   uniforms: { c: { value: new THREE.Color('#cbe8ff') } },
-  vertexShader: `varying float vF;
+  vertexShader: `#include <common>
+    varying float vF;
     void main() {
-      mat4 m = modelViewMatrix;
-      #ifdef USE_INSTANCING
-        m = m * instanceMatrix;
-      #endif
-      vec4 p = m * vec4(position, 1.0);
-      vF = abs(dot(normalize(mat3(m) * normal), normalize(p.xyz)));
-      gl_Position = projectionMatrix * p;
+      #include <beginnormal_vertex>
+      #include <defaultnormal_vertex>
+      #include <begin_vertex>
+      #include <project_vertex>
+      vF = abs(dot(normalize(transformedNormal), normalize(mvPosition.xyz)));
     }`,
   fragmentShader: `uniform vec3 c; varying float vF;
     void main() { float a = smoothstep(0.05, 0.75, vF); gl_FragColor = vec4(c, a * a * 0.85);
