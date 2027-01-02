@@ -1,12 +1,12 @@
 /** What the shadow dragon has of its own (its shop card in docs/concepts/09-shop-screen-v2.webp). */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kin, View } from './index.ts';
 import { Both } from './Both.tsx';
 import { gilt } from './gilt.ts';
 import { geo, shared } from '../clay.ts';
-import { leafClay, mane, raised } from '../plumage.ts';
 import { softDot } from '../sprites.ts';
 import { arm, feathers, plume, plumeHalo, wingHalo } from './shadow-feathers.ts';
 import { coilGeo, coilMat } from './shadow-coil.ts';
@@ -31,8 +31,10 @@ const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.17], [0.325, 0.42, -0.155
 /** where one ring of horn ends and the next one starts, as fractions of its length */
 const RINGS = [0.19, 0.32, 0.455, 0.6];
 const DEEP = [0.6, 1, 1, 0.3];
-const horn = (low: boolean) => geo(`shadow-horn-${low}`, () => {
-  const line = new THREE.CatmullRomCurve3(HORN.map(v), false, 'centripetal');
+/** On the board they lie back along the neck: from behind, nothing of them may stand before the squares straight ahead. */
+const laid = ([x, y, z, r]: [...V, number]): [...V, number] => { const up = Math.max(0, y - 0.38); return [0.285 + (x - 0.285) * 0.85, y - 0.32 * up, z + 0.3 * up, r]; };
+const horn = (low: boolean, play: boolean) => geo(`shadow-horn-${low}-${play}`, () => {
+  const line = new THREE.CatmullRomCurve3((play ? HORN.map(laid) : HORN).map(v), false, 'centripetal');
   const wide = new THREE.CatmullRomCurve3(HORN.map((h, i) => new THREE.Vector3(i, h[3], 0)), false, 'centripetal');
   const ts = Array.from({ length: low ? 13 : 33 }, (_, i) => i / (low ? 12 : 32)).filter((t) => RINGS.every((r) => Math.abs(r - t) > 0.016));
   for (const r of RINGS) ts.push(...(low ? [-0.01, 0.001, 0.012] : [-0.014, -0.007, -0.0025, 0.001, 0.005, 0.014]).map((d) => r + d));
@@ -70,6 +72,11 @@ const horn = (low: boolean) => geo(`shadow-horn-${low}`, () => {
       if (i < ts.length - 1 && j < M) { const b = i * (M + 1) + j; I.push(b, b + 1, b + M + 1, b + 1, b + M + 2, b + M + 1); }
     }
   });
+  // its blunt tip
+  const last = (ts.length - 1) * (M + 1);
+  P.push(...line.getPoint(1.0).add(line.getTangent(1, t3).multiplyScalar(0.006)).toArray());
+  C.push(body.r, body.g, body.b);
+  for (let j = 0; j < M; j++) I.push(last + j, last + j + 1, last + M + 1);
   return mesh(P, C, I);
 });
 
@@ -79,7 +86,7 @@ type Station = [...V, half: number];
 const BLADE: Station[] = [[0, 0.29, -0.5, 0.006], [0, 0.36, -0.462, 0.055], [0, 0.45, -0.405, 0.112], [0, 0.56, -0.315, 0.155], [0, 0.69, -0.165, 0.15], [0, 0.81, -0.005, 0.095], [0, 0.945, 0.17, 0.003]];
 const OUTER: V[] = [[0.004, 0.285, -0.5], [0.07, 0.386, -0.475], [0.13, 0.463, -0.41], [0.19, 0.536, -0.28], [0.23, 0.61, -0.125], [0.25, 0.707, 0.011]];
 const INNER: V[] = [[0, 0.3, -0.505], [0.045, 0.4, -0.465], [0.07, 0.498, -0.395], [0.13, 0.631, -0.215], [0.182, 0.722, -0.1], [0.25, 0.712, 0.011]];
-const crest = () => geo('shadow-crest', () => {
+const crest = (even = false) => geo(`shadow-crest-${even}`, () => {
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const c = new THREE.Color();
   /** a leaf between two edges, folded along its middle towards `n`; `tone`: outer edge, outer face, ridge, inner face, inner edge */
@@ -116,8 +123,8 @@ const crest = () => geo('shadow-crest', () => {
   }, 14, n, (t) => [mix('#7414e0', '#6f86ff', (t - 0.55) * 3), mix('#9422ee', '#9fb0ff', (t - 0.58) * 2.8), mix('#e88cff', '#ffffff', (t - 0.45) * 2), mix('#b53cf4', '#cdb0ff', (t - 0.6) * 2.6), mix('#8a22ea', '#b49cff', (t - 0.62) * 3)]);
   for (const s of [1, -1]) {
     const [o, i] = [OUTER, INNER].map((e) => new THREE.CatmullRomCurve3(e.map(([x, y, z]) => new THREE.Vector3(x * s, y, z)), false, 'centripetal')) as [THREE.CatmullRomCurve3, THREE.CatmullRomCurve3];
-    const long = s > 0 ? 1 : 0.74; // the far one stays behind the blade
-    leaf((t) => [o.getPoint(t * long), i.getPoint(t * long).lerp(o.getPoint(t * long), s > 0 ? 0 : t ** 3)], 10, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#5c10d2', '#7a70ff', (t - 0.72) * 3), mix('#7416ea', '#8478ff', (t - 0.75) * 3), mix('#9c38f4', '#9c8cff', (t - 0.6) * 2.4), mix('#9630f0', '#9484ff', (t - 0.7) * 3), mix('#8426e6', '#9086ff', (t - 0.7) * 3)]);
+    const long = s > 0 || even ? 1 : 0.74; // the far one stays behind the blade
+    leaf((t) => [o.getPoint(t * long), i.getPoint(t * long).lerp(o.getPoint(t * long), s > 0 || even ? 0 : t ** 3)], 10, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#5c10d2', '#7a70ff', (t - 0.72) * 3), mix('#7416ea', '#8478ff', (t - 0.75) * 3), mix('#9c38f4', '#9c8cff', (t - 0.6) * 2.4), mix('#9630f0', '#9484ff', (t - 0.7) * 3), mix('#8426e6', '#9086ff', (t - 0.7) * 3)]);
   }
   return mesh(P, C, I);
 });
@@ -160,17 +167,49 @@ const glowMat = (kind: 'add' | 'dye' | 'core') => shared(`shadow-glow-${kind}`, 
 });
 
 const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.5, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45)));
-/** the back of its head, which only the player sees: dark leaves with violet tips, like its wings */
-const maneMat = (low: boolean) => shared(`shadow-mane-${low}`, () => leafClay(['#8a34ea', '#38294f', '#4a3470'], 0.08, low));
-/** horns and crest; its ears are in the head's sculpt */
-const Head = ({ low, play }: View) => (
-  <>
-    <Both><mesh geometry={horn(low)} material={hornMat(low)} castShadow receiveShadow /></Both>
-    <mesh geometry={play ? geo('shadow-crest-play', () => raised(crest())) : crest()} material={crestMat(low)} castShadow />
-    {play && <mesh geometry={mane(true, low, true)} material={maneMat(low)} castShadow receiveShadow />}
-    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.04, 0.9, 0.17], 0.72, '#5146ff']])} material={glowMat('dye')} frustumCulled={false} />}
-  </>
-);
+/** On the board the crest lies flat over the crown, and two smaller ones run on down the nape: seen from behind, a violet
+ *  flame between the horns that hides nothing in front of the head. */
+const laidCrest = () => geo('shadow-crest-laid', () => {
+  const flat = crest(true).clone();
+  const p = flat.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const up = Math.max(0, p.getY(i) - 0.43);
+    p.setXYZ(i, p.getX(i) * (1 + 0.15 * Math.min(1, up / 0.1)), p.getY(i) - 0.76 * up, p.getZ(i) + 0.3 * up);
+  }
+  const next = (size: number, y: number, z: number, dip: number) => flat.clone().translate(0, -0.42, 0.45).scale(size, size, size).rotateX(dip).translate(0, y, z);
+  const g = mergeGeometries([flat, next(0.72, 0.47, 0.04, 0.35), next(0.5, 0.29, 0.36, 0.3)])!;
+  g.computeVertexNormals();
+  return g;
+});
+/** horns and crest; its ears are in the head's sculpt, and fold back on the board (`folding`) */
+const Head = ({ low, play }: View) => {
+  const ref = useRef<THREE.Mesh>(null);
+  useEffect(() => {
+    const skull = ref.current?.parent?.children.find((m) => m instanceof THREE.Mesh && m.material.userData.fold) as THREE.Mesh<THREE.BufferGeometry, THREE.Material> | undefined;
+    if (skull) skull.material.userData.fold.value = play ? 1 : 0;
+  });
+  return (
+    <>
+      <Both><mesh geometry={horn(low, play)} material={hornMat(low)} castShadow receiveShadow /></Both>
+      <mesh ref={ref} geometry={play ? laidCrest() : crest()} material={crestMat(low)} castShadow />
+      {!low && !play && <mesh geometry={glows('shadow-crest-glow', [[[0.04, 0.9, 0.17], 0.72, '#5146ff']])} material={glowMat('dye')} frustumCulled={false} />}
+    </>
+  );
+};
+/** lets the ears lie back: `userData.fold` 0..1 turns what stands out of the head's sides towards the tail */
+function folding(m: THREE.MeshStandardMaterial): void {
+  const own = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  const fold = (m.userData.fold = { value: 0 });
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    s.uniforms.fold = fold;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float fold;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      float earOut = max(0.0, abs(position.x) - 0.43) * smoothstep(0.0, 0.1, position.y) * fold;
+      transformed.x -= sign(position.x) * earOut * 0.45; transformed.z += earOut * 0.8; transformed.y -= earOut * 0.25;`);
+  };
+  m.customProgramCacheKey = () => `${key}-folding`;
+}
 
 /** What hangs in the air on the card: a bright shard behind the cheek, a star below it, one more out front, and sparks.
  *  [middle, half length, half width, lean (radians, as the card sees it), heart and rim colours] */
@@ -235,7 +274,10 @@ export const shadow: Kin = {
   Head,
   feathers: { wing: feathers, arm, plume, halo: { wing: wingHalo, plume: plumeHalo } },
   finish: (clay, m, low) => {
-    if (clay === 'head') rimmed(m, low ? 0 : 0.4);
+    if (clay === 'head') {
+      rimmed(m, low ? 0 : 0.4);
+      folding(m);
+    }
     else if (clay === 'body') {
       gilt(m, 0.15, '#9a58ff');
       rimmed(m, low ? 0 : 0.35);
