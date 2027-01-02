@@ -21,7 +21,7 @@ function reach(c, s) {
 const angles = (low) => {
   const seam = Math.atan2(SEAM, 0.48);
   const half = [];
-  for (let i = 0; i <= (low ? 4 : 11); i++) half.push(mix(Math.PI / 2, seam + 0.12, i / (low ? 4 : 11)));
+  for (let i = 0; i <= (low ? 6 : 11); i++) half.push(mix(Math.PI / 2, seam + 0.12, i / (low ? 6 : 11)));
   half.push(...(low ? [seam] : [seam + 0.055, seam, seam - 0.055]));
   for (let i = 0; i <= (low ? 2 : 7); i++) half.push(mix(seam - 0.12, -Math.PI / 2, i / (low ? 2 : 7)));
   return [...half, ...half.slice(1, -1).reverse().map((a) => Math.PI - a)];

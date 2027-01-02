@@ -63,6 +63,7 @@ const WHITE: Tint = { run: [[0, '#c9cfc6'], [0.5, '#e4e8e0'], [1, '#ffffff']], r
 const PALER: Tint = { run: [[0, '#a9b4a8'], [0.5, '#c9d1c6'], [1, '#faf6f6']], rim: '#fbfaf8', rib: 0.24, streak: 0.3 };
 const GREY: Tint = { run: [[0, '#a9b3a6'], [0.45, '#c2cbc0'], [1, '#f2efee']], rim: '#f6f5f2', rib: 0.26, streak: 0.34 };
 const LEAF: Tint = { run: [[0, '#d9557f'], [0.35, '#ec7ea6'], [0.75, '#f9a9c8'], [1, '#ffdbe8']], rim: '#fff0f5', rib: 0.1 };
+const ROSE: Tint = { run: [[0, '#bb3a6c'], [0.4, '#dc648f'], [0.8, '#f297ba'], [1, '#ffcfe0']], rim: '#ffd6e5', rib: 0.1 };
 const CUFF: Tint = { run: [[0, '#a82c56'], [0.5, '#d04a76'], [1, '#e66a94']], rim: '#e06a92', rib: 0.2 };
 const FOLD: Tint = { run: [[0, '#f7b4cf'], [0.4, '#ff9ecb'], [0.8, '#fb82b2'], [1, '#f07aa6']], rim: '#ffc4dc', rib: 0.16 };
 const flip = ([x, y, z]: V3): V3 => [-x, y, z];
@@ -84,26 +85,26 @@ const FEET = both(
 );
 /** In play the camera looks along its back: there the crest lies down over the crown, tips to the nape, and hides nothing of the way ahead. */
 const LYING: Petal[] = [
-  { line: [[0, 0.36, -0.46], [0, 0.45, -0.3], [0, 0.5, -0.1], [0, 0.505, 0.1]], half: [0, 0.1, 0.1, 0], face: [0, 1, -0.2], tint: WHITE, cup: -0.2 },
+  { line: [[0, 0.36, -0.46], [0, 0.475, -0.3], [0, 0.52, -0.1], [0, 0.535, 0.1]], half: [0, 0.1, 0.1, 0], face: [0, 1, -0.2], tint: WHITE, cup: -0.2 },
   ...both(
-    { line: [[0.02, 0.36, -0.45], [0.1, 0.44, -0.3], [0.16, 0.475, -0.12], [0.18, 0.48, 0.06]], half: [0, 0.09, 0.1, 0], face: [0.3, 1, -0.2], tint: GREY, cup: -0.2 },
-    { line: [[0.14, 0.42, -0.2], [0.24, 0.47, 0.0], [0.29, 0.475, 0.2], [0.28, 0.43, 0.4]], half: [0.05, 0.12, 0.11, 0], face: [0.4, 1, 0], tint: LEAF },
+    { line: [[0.02, 0.37, -0.45], [0.1, 0.465, -0.3], [0.155, 0.505, -0.12], [0.18, 0.52, 0.06]], half: [0, 0.085, 0.095, 0], face: [0.1, 1, -0.2], tint: GREY, cup: -0.2 },
+    { line: [[0.15, 0.47, -0.2], [0.23, 0.505, 0.0], [0.28, 0.5, 0.2], [0.28, 0.44, 0.4]], half: [0.05, 0.11, 0.11, 0], face: [0.15, 1, 0], tint: LEAF },
   ),
-  { line: [[0, 0.43, -0.1], [0, 0.5, 0.1], [0, 0.51, 0.32], [0, 0.44, 0.54]], half: [0.08, 0.15, 0.14, 0], face: [0, 1, 0.1], tint: LEAF },
+  { line: [[0, 0.43, -0.1], [0, 0.52, 0.1], [0, 0.53, 0.32], [0, 0.45, 0.56]], half: [0.08, 0.15, 0.14, 0], face: [0, 1, 0.1], tint: ROSE },
 ];
 /** ...and petals cover the back of its head in three rows, deep at the root and pale at the tip, each row over the next one's roots. */
 const NAPE: Petal[] = [
-  // how high a row starts and ends (degrees), how far its tips stand off the head, its petals' half width, and how far round each one sits
-  [12, -34, 1.26, 0.15, [0, 29, 57, 84]], [48, 2, 1.2, 0.15, [15, 44, 72]], [82, 34, 1.13, 0.13, [0, 34, 66]],
+  // how high a row starts and ends (degrees), how far its tips flare out, its petals' half width, and how far round each one sits
+  [12, -34, 0.2, 0.15, [0, 29, 57, 84]], [48, 2, 0.16, 0.15, [15, 44, 72]], [82, 34, 0.12, 0.13, [31, 66]],
 ].flatMap(([from, to, off, wide, turns]) => (turns as number[]).flatMap((turn) => (turn ? [turn, -turn] : [0]).map((deg): Petal => {
   const on = (k: number): V3 => {
     const e = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(from as number, to as number, k));
     const a = THREE.MathUtils.degToRad(deg);
-    const r = 1.09 + ((off as number) - 1.09) * k * k;
+    const r = 0.9 + 0.3 * THREE.MathUtils.smoothstep(Math.abs(deg), 0, 55) + (off as number) * k * k; // the skull is squarish: further out at its corners
     return [0.49 * Math.sin(a) * Math.cos(e) ** 0.6 * r, 0.07 + 0.4 * Math.sin(e) * r, 0.03 + 0.47 * Math.cos(a) * Math.cos(e) ** 0.6 * r];
   };
   const [x, y, z] = on(0.5);
-  return { line: [on(0), on(0.35), on(0.7), on(1)], half: [0.06, wide as number, (wide as number) * 0.92, 0], face: [x, (y - 0.07) * 1.2 + 0.1, z], tint: LEAF, cup: -0.12, thick: 0.035, rows: 9 };
+  return { line: [on(0), on(0.35), on(0.7), on(1)], half: [0.06, wide as number, (wide as number) * 0.92, 0], face: [x, (y - 0.07) * 1.2 + 0.1, z], tint: ROSE, cup: -0.12, thick: 0.035, rows: 9 };
 })));
 const dressing = (low: boolean, play: boolean) => once(`dressing-${low}-${play}`, () => bunch([
   ...(play ? [...LYING, ...NAPE] : [...CREST, ...FEET]).map((p) => petal(p, low)),
@@ -137,7 +138,7 @@ const Head = ({ low, play }: View) => (
 );
 
 /** the light round the shining petal at each wing's tip */
-const shine = () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff3f86', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+const shine = () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff3f86', transparent: true, opacity: 0.6, depthWrite: false });
 
 /** The card's light falls from above: under cheek, chin and neck the cream goes to a dusky rose, and the pink deepens. */
 const dusk = (m: THREE.MeshStandardMaterial, body: boolean) => {
@@ -169,13 +170,13 @@ function throat(m: THREE.MeshStandardMaterial): void {
       .replace('abs(vClayP.y + 0.165)) * 0.85', 'abs(vClayP.y + 0.165)) * 0.0')
       .replace('#include <common>', '#include <common>\nvarying float vUnder; varying float vCurl; varying float vCoral; varying float vAlong;')
       .replaceAll('gBelly', '(gBelly * (1.0 - vCoral))').replaceAll('#define (gBelly * (1.0 - vCoral))', '#define gBelly')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.9, 0.86, 0.95) * (1.0 + 0.045 * sin(atan(vClayP.y, vClayP.x) * 23.0) + 0.04 * sin(atan(vClayP.y, vClayP.x) * 9.0 + 2.0)), vCurl * (1.0 - gBelly));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.44, 0.47), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.9, 0.86, 0.95) * (1.0 + 0.045 * sin(atan(vClayP.y, vClayP.x) * 23.0) + 0.04 * sin(atan(vClayP.y, vClayP.x) * 9.0 + 2.0)), vCurl * (1.0 - gBelly));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.1, 0.13), 0.75 * vCoral * smoothstep(1.0, 0.5, length(vec2((vAlong - 10.15) / 0.58, (normal.y - 0.05) / 0.66))) * step(0.0, normal.z));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.44, 0.47), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
       .replace('#include <opaque_fragment>', 'outgoingLight *= mix(mix(vec3(0.76, 0.54, 0.63), vec3(0.8, 0.7, 0.68), gBelly), vec3(1.0), max(vCurl * 0.85, smoothstep(0.4, 0.9, vRegion.a)));\n#include <opaque_fragment>')
       .replace('vRegion.b * vec3(0.22, 0.3, 0.26)', 'vRegion.b * (1.0 - vCurl) * mix(vec3(0.24, 0.55, 0.45), vec3(0.1), gBelly)')
-      .replace('rim * 1.1)', 'rim * vRegion.a * vRegion.a) + vec3(0.4, 0.07, 0.08) * vCoral * smoothstep(1.0, 0.55, length(vec2((vAlong - 10.15) / 0.56, (normal.y - 0.05) / 0.62))) * step(0.0, normal.z)');
+      .replace('rim * 1.1)', 'rim * vRegion.a * vRegion.a)');
   };
   const key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => `${key}-throat6`;
+  m.customProgramCacheKey = () => `${key}-throat8`;
 }
 
 export const sakura: Kin = {
