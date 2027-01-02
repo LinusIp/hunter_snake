@@ -131,6 +131,9 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
   change the hue.
 - The haze and the embers round its tail are points in `FloatCloud.tsx`; none on low quality.
 - `SHUT` in `SculptDragon.tsx` says how folded wings lie: the Phoenix's down its flanks, its relatives' on the back.
+- Closed eyes: `lids.ts`. The lid takes the face's colours (`lid` in `dragons.ts`) with a lash line, and the open eye's
+  outline goes while it is shut. `&shut=1` in the lab holds the eyes closed. A shader that fails to compile only hides its
+  mesh, so compare open eyes too; `look.mjs` prints such errors.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):
