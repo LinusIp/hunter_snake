@@ -7,6 +7,12 @@ import * as B from './body.mjs';
 import * as F from './phoenix-head.mjs';
 import * as FB from './phoenix-body.mjs';
 import * as E from './ember.mjs';
+import * as S from './shadow-head.mjs';
+import * as SB from './shadow-body.mjs';
+import * as SH from './sakura-head.mjs';
+import * as SKB from './sakura-body.mjs';
+import * as J from './jade-head.mjs';
+import * as JB from './jade-body.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -34,7 +40,7 @@ function jawed(m, H) {
   return m;
 }
 const joined = (a, b) => ({
-  ...Object.fromEntries([['position', Float32Array], ['normal', Float32Array], ['color', Uint8Array]].map(([k, T]) => [k, T.from([...a[k], ...b[k]])])),
+  ...Object.fromEntries([['position', Float32Array], ['normal', Float32Array], ['color', Uint8Array], ['morph', Float32Array], ['morph2', Float32Array]].filter(([k]) => a[k]).map(([k, T]) => [k, T.from([...a[k], ...b[k]])])),
   index: Uint32Array.from([...a.index, ...[...b.index].map((i) => i + a.position.length / 3)]),
 });
 /** Lines drawn on the clay: they stay with the upper lip, and move with the brows. */
@@ -102,11 +108,27 @@ PARTS['phoenix-head'] = async () => {
     'ink-low': thin(ink, 1500),
   });
 };
-PARTS['phoenix-body'] = () => {
-  const block = mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.022, paint: FB.blockPaint });
-  return writeGlb(`${OUT}/phoenix-body.glb`, { block: { ...block, keep: 0.1, error: 0.002 }, 'block-low': thin(block, 340) });
-};
 PARTS['phoenix-pillows'] = () => writeGlb(`${OUT}/phoenix-pillows.glb`, Object.fromEntries(Object.entries(FB.pillows()).map(([k, m]) => [k, { ...m, raw: true, keep: 1 }])));
+// ------------------------------------------------------------------ the Phoenix's relatives (docs/concepts/09-shop-screen-v2.webp)
+/** A relative's head, and the lines drawn on it. */
+const relative = async (name, H, aoGain, keep, lines = [0.4, 0.002], more = []) => {
+  const full = jawed(mesh(H.head, { ...H.BOX, cell: CELL * 0.8, paint: H.paint, aoGain }), H);
+  const ink = [browed(H.lines().reduce(joined, mesh(H.ink, { ...H.BOX, cell: CELL / 2, paint: H.inkPaint })), H), ...more].reduce(joined);
+  await writeGlb(`${OUT}/${name}.glb`, { head: await thinPainted(full, keep, 0.004), 'head-low': thin(full, LOW), ink: await thinPainted(ink, ...lines), 'ink-low': thin(ink, 1500) });
+};
+PARTS['shadow-head'] = () => relative('shadow-head', S, 0.8, 0.26);
+PARTS['shadow-body'] = () => {
+  const block = SB.lit(mesh(SB.block, { ...SB.BLOCK_BOX, cell: 0.026, paint: SB.blockPaint }));
+  return writeGlb(`${OUT}/shadow-body.glb`, { block: { ...block, keep: 0.16, error: 0.003 }, 'block-low': thin(block, 340) });
+};
+PARTS['sakura-head'] = () => relative('sakura-head', SH, 0.75, 0.24);
+PARTS['sakura-body'] = () => writeGlb(`${OUT}/sakura-body.glb`, { block: { ...SKB.blockMesh(), keep: 1, raw: true }, 'block-low': { ...SKB.blockMesh(true), keep: 1, raw: true } });
+PARTS['jade-head'] = () => relative('jade-head', J, 0.55, 0.24, [0.3, 0.001], [browed(mesh(J.brow, { ...J.BOX, cell: CELL * 0.6, paint: J.browPaint, aoGain: 0.2 }), { browMove: J.padMove })]);
+PARTS['jade-body'] = async () => {
+  const { block, light, chest, leaves, hem } = JB.parts();
+  const ruff = joined(await thinPainted(leaves, 0.045, 0.03, 0.1), hem);
+  await writeGlb(`${OUT}/jade-body.glb`, { block: { ...block, keep: 1 }, 'block-low': { ...light, keep: 1 }, chest, ruff, 'ruff-low': thin(joined(leaves, hem), 320) });
+};
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });
 const clad = (g, s) => E.clad(mesh(g, { ...E.BLOCK_BOX, cell: 0.03 }), mesh(s, { ...E.BLOCK_BOX, cell: 0.03 }));

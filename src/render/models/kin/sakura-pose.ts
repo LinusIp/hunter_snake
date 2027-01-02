@@ -1,0 +1,81 @@
+/**
+ * The sakura dragon's pose, traced off its shop card: every joint between two blocks where the picture shows it, in
+ * the card's own pixels (from its crop's corner at 633, 540), with a guessed depth towards the viewer. To compare:
+ * CARD=1,1 Q="skin=x_sakura&bg=5e1a4e" node scripts/fit.mjs out.png sheet-card
+ */
+import * as THREE from 'three';
+import type { Spine } from '../SculptDragon.tsx';
+import { shot } from './shot.ts';
+
+type V3 = [number, number, number];
+export const CARD = { look: 1.6, tall: 3.9 };
+export const { px: UNIT, right: RIGHT, towards: TOWARDS, up: UPWARDS, at: card, dir } = shot(CARD);
+
+/** joints: x, y and depth, the body's width there (pixels), where its back faces (right, up, towards), and which way the
+ *  spine crosses it (degrees in the picture, 270 down), where the neighbours do not tell */
+const JOINTS: [number, number, number, number, V3, number?][] = [
+  [98, 80, 0.12, 20, [-0.8, 0.2, -0.6]], [86.5, 95, 0, 25.5, [-0.8, 0.1, -0.6], 252], [81.5, 109, 0, 26.5, [-0.77, 0, -0.64], 270], [87.5, 123, 0.08, 28, [-0.77, 0.1, -0.64], 297],
+  [94, 136.5, 0.18, 30, [-0.77, 0.2, -0.64], 290], [95.5, 153, 0.25, 30.5, [-0.74, 0.3, -0.5], 259], [74.5, 161.5, 0.2, 26.8, [0, 1, 0.0], 186], [58.5, 160.5, -0.05, 24.3, [-0.05, 1, 0.22], 168], [50.7, 150.5, -0.5, 21, [0.3, 0.9, 0.35], 132],
+  [51.3, 143, -0.9, 18.5, [0.2, 0.9, 0.5]], [57.5, 139.3, -1.2, 17, [0.15, 0.4, 0.9]], [64.5, 139.3, -1.4, 16.5, [0.5, 0, 0.85]], [66.2, 136.5, -1.65, 14.5, [0.4, 0.5, 0.7]], [62.5, 133, -1.7, 11, [0, 1, 0.3]], [57, 130.5, -1.5, 7, [0, 1, 0]],
+];
+const SEEN = JOINTS.map(([x, y, d]) => card(x, y, d));
+const P = SEEN.map((p) => p.clone());
+const SPINE = new THREE.CatmullRomCurve3(P, false, 'centripetal');
+const CROSS = JOINTS.map(([, , , , , deg], i) => {
+  const t = SPINE.getTangent(i / (JOINTS.length - 1));
+  if (deg === undefined) return t;
+  const depth = t.dot(TOWARDS);
+  const a = (deg * Math.PI) / 180;
+  return new THREE.Vector3().addScaledVector(RIGHT, Math.cos(a)).addScaledVector(UPWARDS, Math.sin(a)).multiplyScalar(Math.sqrt(1 - depth * depth)).addScaledVector(TOWARDS, depth);
+});
+// a ring leaves one joint at the same angle to the straight line as it meets the next: nudge directions and joints until
+// they all nearly do, or the blocks would meet in steps
+const WANT = CROSS.map((t) => t.clone());
+for (let round = 0; round < 300; round++) for (let i = 1; i < P.length; i++) {
+  const [a, b, ta, tb] = [P[i - 1]!, P[i]!, CROSS[i - 1]!, CROSS[i]!];
+  const line = b.clone().sub(a);
+  const long = line.length();
+  line.divideScalar(long);
+  const mirrored = (t: THREE.Vector3) => line.clone().multiplyScalar(2 * t.dot(line)).sub(t);
+  const [na, nb] = [mirrored(tb), mirrored(ta)];
+  ta.addScaledVector(na, 0.12).normalize();
+  tb.addScaledVector(nb, 0.12).normalize();
+  if (JOINTS[i]![5] !== undefined) tb.lerp(WANT[i]!, 0.2).normalize();
+  const off = ta.clone().add(tb).normalize().multiplyScalar(long).add(a).sub(b).multiplyScalar(0.1);
+  a.sub(off).lerp(SEEN[i - 1]!, 0.05);
+  b.add(off).lerp(SEEN[i]!, 0.05);
+}
+const TURNS: [number, number][] = [];
+let [lastBack, lastAlong] = [dir(...JOINTS[0]![4]), CROSS[0]!];
+const bent = new THREE.Quaternion();
+/** each block is a piece of a ring that leaves one joint and meets the next squarely */
+const placed = P.slice(1).map((b, i): NonNullable<Spine['placed']>[number] => {
+  const a = P[i]!;
+  const [ta, tb] = [CROSS[i]!, CROSS[i + 1]!];
+  const along = ta.clone().add(tb).normalize();
+  const turn = ta.angleTo(tb);
+  const out = ta.clone().sub(tb).normalize();
+  const chord = a.distanceTo(b);
+  const R = chord / 2 / Math.max(1e-4, Math.sin(turn / 2));
+  const mid = a.clone().add(b).multiplyScalar(0.5).addScaledVector(out, R * (1 - Math.cos(turn / 2)));
+  // the back follows the bends, and turns to where the picture has it over a few blocks, not in steps
+  const back = lastBack.clone().applyQuaternion(bent.setFromUnitVectors(lastAlong, along)).lerp(dir(...JOINTS[i]![4]).add(dir(...JOINTS[i + 1]![4])).normalize(), i ? 0.35 : 1).normalize();
+  [lastBack, lastAlong] = [back, along];
+  const x = new THREE.Vector3().crossVectors(back, along).normalize();
+  const y = new THREE.Vector3().crossVectors(along, x);
+  TURNS.push([out.dot(x) * turn, out.dot(y) * turn]);
+  const w = ((JOINTS[i]![3] + JOINTS[i + 1]![3]) / 2) * 1.045 * UNIT;
+  return [mid.toArray(), back.toArray(), along.toArray(), w, w, R * turn];
+});
+
+export const SAKURA_POSE: Spine = {
+  head: card(106, 76, 0.35).toArray(),
+  look: [-0.11, -0.12, 0.13],
+  curve: SPINE,
+  back: [0, 0, 1],
+  placed,
+  turns: TURNS,
+  big: 1.2,
+  hung: [[card(68, 105, -0.1).toArray(), [0, -0.85, 0], 1], [card(80, 104, -0.45).toArray(), [0, 1.245, 0], 1]],
+  plume: { at: card(57, 129, -1.5).toArray(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.02, 1.1, 0, 'YXZ')).toArray(), size: 1 },
+};

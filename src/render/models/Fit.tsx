@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { eyeBall, eyeMaterial, loadSculpt, OWN, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
+import { KIN } from './kin/index.ts';
 import { SculptDragon, useDragonParts, type Spine } from './SculptDragon.tsx';
 import { POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './poses.ts';
 import { standing } from './ShopPose.tsx';
@@ -30,7 +31,9 @@ export function FitCam({ view }: { view: string }) {
   useEffect(() => {
     // &cam=yaw,pitch,x,y,z,height looks from anywhere else: the top, the back, a close-up
     const free = new URLSearchParams(location.search).get('cam')?.split(',').map(Number);
-    const [yaw, pitch, at, h, fov = 20]: (typeof FRAMES)[string] = free ? [free[0]!, free[1]!, [free[2]!, free[3]!, free[4]!], free[5]!] : (FRAMES[view] ?? FRAMES.front!);
+    // a relative of the Phoenix was traced through its card's own camera
+    const card = view === 'sheet-card' && DRAGONS[new URLSearchParams(location.search).get('skin') ?? '']?.kin;
+    const [yaw, pitch, at, h, fov = 20]: (typeof FRAMES)[string] = free ? [free[0]!, free[1]!, [free[2]!, free[3]!, free[4]!], free[5]!] : card ? [0.5, 0.19, [0, KIN[card].card.look, 0], KIN[card].card.tall] : (FRAMES[view] ?? FRAMES.front!);
     const c = camera as THREE.PerspectiveCamera;
     c.fov = fov;
     const d = h / 2 / Math.tan((fov * Math.PI) / 360);

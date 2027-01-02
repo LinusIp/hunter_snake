@@ -30,6 +30,8 @@ export interface DragonSpec {
   crest?: [string, string, string];
   /** a relative of the Phoenix with horns and dressing of its own (kin/) */
   kin?: KinName;
+  /** warm light bounced into the feathered head's shade (0.26) */
+  glow?: number;
   /** wing arm colours, root and tip */
   arm?: [string, string];
   particles?: Look['particles'];
@@ -76,43 +78,51 @@ export const PHOENIX: DragonSpec = {
 };
 export const SHADOW: DragonSpec = {
   ...PHOENIX,
-  block: 'phoenix-body',
-  clay: { top: '#35323d', under: '#35323d', cavity: '#121016' },
-  ink: { top: '#121016', under: '#121016', cavity: '#121016', accent: '#121016' },
-  crest: undefined,
-  body: { top: '#34313c', under: '#8a35c8', cavity: '#15121a' },
+  head: 'shadow-head',
+  block: 'shadow-body',
+  clay: { top: '#403f54', under: '#4d2070', cavity: '#14121b', accent: '#9193ae' },
+  body: { top: '#332f4e', under: '#a63ff3', cavity: '#9a58ff' },
+  ink: { top: '#0b090f', under: '#1a0c24', cavity: '#0b090f' },
   horn: { top: '#3a3641', under: '#2c2933', cavity: '#121016', accent: '#4a4553' },
-  eye: { ball: ['#f3e2ff', '#b98ad0'], iris: ['#ff5fe0', '#8a1fae'], rim: '#3a0850', pupil: '#16041f', size: 0.36 },
-  feathers: ['#2c2935', '#7a2fc0', '#d68aff'],
-  arm: ['#33303b', '#211e28'],
+  eye: { ball: ['#dc9cf0', '#9050c4'], iris: ['#f23cb4', '#6a0a5a'], rim: '#1e0320', pupil: '#0a0309', size: 0.205, look: [0.115, 0.03],
+    plain: { look2: [0.145, 0.03], glints: [[[-0.4, 0.3, 0.2, 0.217, '#fff4fb', 0.35], [0.48, 0.1, 0.19, 0.206, '#fff4fb', 0.35]], [[-0.46, 0.22, 0.2, 0.217, '#fff4fb', -0.35]]] } },
+  eyeAt: { p: [0.29, 0.1, -0.225], r: [0.182, 0.225, 0.1], yaw: -0.55 },
+  feathers: ['#38294f', '#7c26ea', '#c44ff8'],
+  arm: ['#332b47', '#2e2742'],
   breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
   kin: 'shadow',
   particles: 'wisps',
 };
 export const SAKURA: DragonSpec = {
   ...PHOENIX,
-  block: 'phoenix-body',
-  clay: { top: '#f3a3bd', under: '#fbe9e6', cavity: '#7a2c44' },
-  ink: { top: '#3a1020', under: '#7a2c44', cavity: '#b04a66', accent: '#a82848' },
-  crest: undefined,
-  body: { top: '#e27aa0', under: '#f6e6e4', cavity: '#9a4464' },
-  horn: { top: '#eda4b4', under: '#e58fa6', cavity: '#b8607a', accent: '#d9788f' },
+  head: 'sakura-head',
+  block: 'sakura-body',
+  clay: { top: '#ffbcd9', under: '#fbebec', cavity: '#d4286a', accent: '#ffeaf0' },
+  ink: { top: '#21090f', under: '#4c2629', cavity: '#cfa3a3', accent: '#a81a38' },
+  eye: { ball: ['#ecdad6', '#b98c8c'], iris: ['#f07e5e', '#a83c2a'], rim: '#2c0b08', pupil: '#120405', size: 0.2, look: [0.075, 0.03],
+    plain: { look2: [-0.02, 0.05], pupil: [0.72, 0.1, -0.1], glints: [[[0.46, 0.28, 0.2, 0.2, '#fffaf6', 0.2], [-0.44, 0.5, 0.17, 0.15, '#fff6f2', 0.4]], [[-0.46, 0.28, 0.2, 0.2, '#fffaf6', -0.2], [0.44, 0.5, 0.17, 0.15, '#fff6f2', -0.4]]] } },
+  eyeAt: { p: [0.29, 0.1, -0.225], r: [0.195, 0.235, 0.1], yaw: -0.55 },
+  body: { top: '#cb4e7f', under: '#f4e7e5', cavity: '#c9587f' },
   feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
-  arm: ['#e688a8', '#d4608a'],
   breath: ['#ffffff', '#ffe0ea', '#ff9fc0', '#e0608f'],
   kin: 'sakura',
-  particles: 'petals',
+  glow: 0.1,
+  particles: undefined, // its blossom falls in kin/sakura-air.tsx
 };
 export const JADE: DragonSpec = {
   ...PHOENIX,
-  block: 'phoenix-body',
-  clay: { top: '#2aa070', under: '#c3bd5a', cavity: '#123c26' },
-  ink: { top: '#0e2a1a', under: '#123c26', cavity: '#3c6a34', accent: '#d9a63e' },
-  crest: undefined,
-  body: { top: '#1f8a5c', under: '#6cc98a', cavity: '#b98a30' },
+  head: 'jade-head',
+  block: 'jade-body',
+  clay: { top: '#17a875', under: '#c4bc60', cavity: '#0b4a34', accent: '#5fedb8' },
+  ink: { top: '#07120c', under: '#ffe25a', cavity: '#16170a', accent: '#cfae3e' },
+  crest: ['#0a7a56', '#12b98a', '#4fe6b6'],
+  body: { top: '#00824f', under: '#78dd94', cavity: '#9c8a3c' },
   horn: { top: '#d09a3e', under: '#c08a32', cavity: '#7a5218', accent: '#e6b85a' },
-  feathers: ['#1d8a5c', '#3fb878', '#b8dc7a'],
-  arm: ['#2a9a68', '#1f7a50'],
+  eye: { ball: ['#c9f2d4', '#5fae8c'], iris: ['#e8864a', '#7a2c10'], rim: '#2a0b04', pupil: '#0a0302', size: 0.2, look: [0.06, 0.012],
+    plain: { pupil: [0.68, 0.05, -0.02], shade: [0.66, 0.95], glints: [[[0.4, 0.2, 0.17, 0.18, '#fff6ea', 0.15], [-0.46, 0.36, 0.19, 0.2, '#ffe9c4f2']], [[-0.02, 0.2, 0.17, 0.18, '#fff6ea', -0.15]]] } },
+  eyeAt: { p: [0.29, 0.1, -0.225], r: [0.195, 0.235, 0.1], yaw: -0.55 },
+  feathers: ['#0e6a42', '#45a354', '#a4e090'],
+  arm: ['#0c6e4a', '#9c9440'],
   breath: ['#ffffff', '#e8ffb0', '#7fdc7a', '#2a9a68'],
   kin: 'jade',
   particles: 'leaves',

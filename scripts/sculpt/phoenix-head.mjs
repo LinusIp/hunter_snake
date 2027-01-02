@@ -1,4 +1,4 @@
-// The softer baby-dragon head of docs/concepts/03-phoenix.webp, shared by Phoenix, Shadow, Sakura and Jade:
+// The softer baby-dragon head of docs/concepts/03-phoenix.webp, the Phoenix's (its relatives' own heads started from it):
 // a soft-cornered clay box with a flat bridge stepping out into a broad short muzzle; upright oval eyes set into angled planes.
 import { clamp, curve, ellipsoid, mix, smax, smin, ss } from './sdf.mjs';
 
