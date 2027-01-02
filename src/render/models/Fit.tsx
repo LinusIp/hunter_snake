@@ -53,7 +53,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
   const E = CRIMSON.eyeAt;
   return (
     <group>
-      {Object.entries(geo).filter(([k]) => k !== 'horn').map(([k, g]) => <mesh key={k} geometry={g} material={mat} castShadow receiveShadow ref={(m) => { m?.updateMorphTargets(); if (m?.morphTargetInfluences) m.morphTargetInfluences[0] = open; }} />)}
+      {Object.entries(geo).filter(([k]) => !/^horn|-low$/.test(k)).map(([k, g]) => <mesh key={k} geometry={g} material={mat} castShadow receiveShadow ref={(m) => { m?.updateMorphTargets(); if (m?.morphTargetInfluences) m.morphTargetInfluences[0] = open; }} />)}
       {[1, -1].map((s) => (
         <group key={s} scale={[s, 1, 1]}>
           {geo.horn && <mesh geometry={geo.horn} material={horn} castShadow receiveShadow />}

@@ -148,9 +148,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     return [g, withTurns(kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate!, turns), spec.ice && !low ? withTurns(iceHalo('plate', icePlate, 0.04), turns) : null, turns];
   }, [parts, kin, spec, low]);
   // the crest and the mane behind it, as one mesh
-  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}-${!!low}-${!spine && !kin}`, () => {
+  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}-${!!low}-${!spine && !kin?.crest}`, () => {
     const g = mergeGeometries([kin?.crest?.() ?? crest(!!kin, low), mane(!!kin, low)]);
-    return spine || kin ? g : raised(g);
+    return spine || kin?.crest ? g : raised(g);
   }) : null, [spec, kin, low, spine]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
@@ -421,10 +421,10 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
             {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
-        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow receiveShadow />}
+        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow={!low} receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
-            <mesh geometry={make()} material={iceMat()} castShadow />
+            <mesh geometry={make()} material={iceMat()} castShadow={!low} />
             {!low && <mesh geometry={iceHalo(key, make, 0.028)} material={iceHaloMat()} />}
           </group>
         )))}
@@ -436,7 +436,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={spec.feathers ? 0.94 : spine ? 1 : 0.85}>
-              <mesh geometry={spec.feathers ? wingArm(i > 0, low) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} customDepthMaterial={M.wingShade} castShadow receiveShadow />
+              <mesh geometry={spec.feathers ? wingArm(i > 0, low) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} customDepthMaterial={M.wingShade} castShadow={!low} receiveShadow />
               <mesh geometry={spec.feathers ? featherWing(i > 0, low) : parts.wing.membrane} material={spec.feathers ? M.quill : M.web} customDepthMaterial={M.wingShade} castShadow receiveShadow />
               {spec.feathers && !low && <mesh geometry={wingHalo(i > 0)} material={M.wingHalo} renderOrder={2} />}
             </group>
