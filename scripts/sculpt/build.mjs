@@ -10,6 +10,8 @@ import * as E from './ember.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
+/** low quality draws `name-low` instead of `name` where a file has one: a head's triangles there */
+const LOW = 6000;
 /** Adds the jaw morph, and presses the lips together at rest. */
 function jawed(m, H) {
   const P = m.position;
@@ -60,33 +62,49 @@ function thin(m, tris) {
   const n = m.position.length / 3;
   const A = new Float32Array(n * 5);
   for (let i = 0; i < n; i++) A.set([m.normal[i * 3], m.normal[i * 3 + 1], m.normal[i * 3 + 2], m.color[i * 4 + 1] / 255, m.color[i * 4 + 3] / 255], i * 5);
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(m.index, m.position, 3, A, 5, [0.35, 0.35, 0.35, 0.3, 0.3], null, tris * 3, 1, []);
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(m.index), Float32Array.from(m.position), 3, A, 5, [0.35, 0.35, 0.35, 0.3, 0.3], null, tris * 3, 1, []);
   const map = new Map();
   for (const i of index) if (!map.has(i)) map.set(i, map.size);
   const pick = (a, k) => { const o = new a.constructor(map.size * k); for (const [i, j] of map) for (let c = 0; c < k; c++) o[j * k + c] = a[i * k + c]; return o; };
-  return { ...m, raw: true, index: Uint32Array.from(index, (i) => map.get(i)), position: pick(m.position, 3), normal: pick(m.normal, 3), color: pick(m.color, 4), morph: pick(m.morph, 3), morph2: pick(m.morph2, 3) };
+  return { ...m, raw: true, index: Uint32Array.from(index, (i) => map.get(i)), position: pick(m.position, 3), normal: pick(m.normal, 3), color: pick(m.color, 4), ...Object.fromEntries(['morph', 'morph2'].filter((k) => m[k]).map((k) => [k, pick(m[k], 3)])) };
 }
 await MeshoptSimplifier.ready;
 const PARTS = {
-  'crimson-head': () => writeGlb(`${OUT}/crimson-head.glb`, { head: thin(jawed(mesh(C.head, { ...C.BOX, cell: CELL * 0.8, paint: C.paint, ao: 0.28 }), C), 30000), horn: C.horn(), lids: C.lids() }),
+  'crimson-head': () => {
+    const full = jawed(mesh(C.head, { ...C.BOX, cell: CELL * 0.8, paint: C.paint, ao: 0.28 }), C);
+    return writeGlb(`${OUT}/crimson-head.glb`, { head: thin(full, 30000), 'head-low': thin(full, LOW), horn: C.horn(), 'horn-low': C.horn(true), lids: C.lids(), 'lids-low': thin(C.lids(), 900) });
+  },
 };
 PARTS.body = () => writeGlb(`${OUT}/body.glb`, {
   block: { ...B.block(), keep: 1 },
+  'block-low': { ...B.block(true), raw: true },
   plate: B.plate(),
+  'plate-low': { ...B.plate(true), raw: true },
   spike: B.spike(),
 });
-PARTS['bat-wing'] = () => writeGlb(`${OUT}/bat-wing.glb`, {
-  bones: { ...mesh(B.bones, { ...B.WING_BOX, cell: 0.012, paint: B.bonePaint }), keep: 0.25, error: 0.0012 },
-  membrane: B.membrane(),
-});
-PARTS['phoenix-head'] = async () => writeGlb(`${OUT}/phoenix-head.glb`, {
-  head: await thinPainted(jawed(mesh(F.head, { ...F.BOX, cell: CELL * 0.8, paint: F.paint, aoGain: 0.55 }), F), 0.24, 0.004),
-  ink: await thinPainted(browed(F.lines().reduce(joined, mesh(F.ink, { ...F.BOX, cell: CELL / 2, paint: F.inkPaint })), F), 0.4, 0.002),
-  horn: C.horn(),
-});
-PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
-  block: { ...mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint }), keep: 0.13, error: 0.003 },
-});
+PARTS['bat-wing'] = () => {
+  const bones = mesh(B.bones, { ...B.WING_BOX, cell: 0.012, paint: B.bonePaint });
+  return writeGlb(`${OUT}/bat-wing.glb`, {
+    bones: { ...bones, keep: 0.25, error: 0.0012 },
+    'bones-low': thin(bones, 900),
+    membrane: B.membrane(),
+    'membrane-low': { ...B.membrane(12, 8), raw: true },
+  });
+};
+PARTS['phoenix-head'] = async () => {
+  const full = jawed(mesh(F.head, { ...F.BOX, cell: CELL * 0.8, paint: F.paint, aoGain: 0.55 }), F);
+  const ink = browed(F.lines().reduce(joined, mesh(F.ink, { ...F.BOX, cell: CELL / 2, paint: F.inkPaint })), F);
+  return writeGlb(`${OUT}/phoenix-head.glb`, {
+    head: await thinPainted(full, 0.24, 0.004),
+    'head-low': { ...thin(full, LOW), raw: true },
+    ink: await thinPainted(ink, 0.4, 0.002),
+    'ink-low': thin(ink, 1500),
+  });
+};
+PARTS['phoenix-body'] = () => {
+  const block = mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint });
+  return writeGlb(`${OUT}/phoenix-body.glb`, { block: { ...block, keep: 0.13, error: 0.003 }, 'block-low': thin(block, 340) });
+};
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });
 const clad = (g, s) => E.clad(mesh(g, { ...E.BLOCK_BOX, cell: 0.03 }), mesh(s, { ...E.BLOCK_BOX, cell: 0.03 }));

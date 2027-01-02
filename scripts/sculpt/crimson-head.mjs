@@ -1,7 +1,7 @@
 // The Crimson head, sculpted to coordinates measured off docs/concepts/dragon-parts and the sheet's close-up. The
 // four pictures were solved together for their cameras (the views front, side, three and close in Fit.tsx), so the
 // numbers here are triangulated from all of them: 1 unit = one grid cell, looking down -z, nose at z = -1.05.
-import { chain, clamp, curve, ellipsoid, mix, smax, smin, spline, ss } from './sdf.mjs';
+import { chain, clamp, curve, ellipsoid, limb, mix, smax, smin, spline, ss } from './sdf.mjs';
 
 // ---------------------------------------------------------------- the eye: a shallow lens set in the slant of the face
 /** centre and half axes (across, up, out) of the eyeball, and the way it faces: 41 degrees outward */
@@ -58,15 +58,27 @@ const snoutBot = flow([[-1.06, -0.45], [-0.94, -0.475], [-0.86, -0.495], [-0.78,
 
 /** a box whose edges are rounded inside as well as out, so that what it blends with stays free of creases */
 const softBox = (x, y, z, hx, hy, hz, k) => smax(smax(Math.abs(x) - hx, Math.abs(y) - hy, k), Math.abs(z) - hz, k);
+/** the back of the head, which the sheets only show from the side: clay pressed up round the horns' roots, a muscle on
+ *  either side of the plate, and a soft rim where the plate was pushed in */
+function nape(x, y, z, d) {
+  const on = ss(-0.06, 0.14, z);
+  d = smin(d, limb(x, y, z, [0.25, 0.35, -0.06], [0.32, 0.482, 0.045], mix(0.11, 0.17, on), mix(0.12, 0.187, on)), mix(0.03, 0.12, on));
+  d = smin(d, ellipsoid(x - 0.34, y + 0.1, z - 0.34, 0.15, 0.25, 0.125), 0.12);
+  if (z < 0.2) return d;
+  // how far outside the plate's own outline, its corners rounded
+  const [a, b] = [x - 0.15, Math.abs(y + 0.03) - 0.12];
+  const edge = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 0.1;
+  return d + (0.012 * Math.exp(-(((edge - 0.0) / 0.022) ** 2)) - 0.014 * Math.exp(-(((edge - 0.06) / 0.045) ** 2))) * ss(0.2, 0.36, z);
+}
 /** the head as one closed lump of clay: no mouth, no nostrils, no eye sockets */
 function lump(x, y, z) {
   // the skull: a soft-edged block whose sides bulge, cut by the slopes of the face
   let d = smax(x - 0.685 + 0.1 * (z - 0.12) ** 2 + 0.06 * (y + 0.1) ** 2, 0.9 * x + 0.437 * y - 0.672, 0.09); // side, and its slope up to the crown
-  d = smax(d, 0.64 * x + 0.658 * y + 0.395 * z - 0.657, 0.07); // the upper back corner
+  d = smax(d, 0.64 * x + 0.658 * y + 0.395 * z - 0.657, mix(0.07, 0.1, ss(0, 0.2, z))); // the upper back corner
   d = smax(d, 0.462 * x - 0.887 * y - 0.617, 0.1); // under the cheek
   d = smax(d, 0.975 * y + 0.2 * z - 0.54 + 0.25 * x * x, 0.1); // the crown, domed
-  d = smax(d, 0.587 * y + 0.81 * z - 0.416, 0.07); // steeply down the back
-  d = smax(d, z - 0.442, 0.08);
+  d = smax(d, 0.587 * y + 0.81 * z - 0.455 + 0.1 * x * x, 0.1); // steeply down the back
+  d = smax(d, z - 0.466 + 0.2 * x * x + 0.1 * (y + 0.05) ** 2, 0.1); // which is no wall: it swells to the plate
   d = smax(d, -y - 0.392, 0.08);
   d = smax(d, -0.6 * y + 0.8 * z - 0.494, 0.07); // the lower back corner
   d = smax(d, 0.77 * y - 0.637 * z - 0.462 + 0.035 * ss(0.32, 0.12, y) - 0.035 * ss(0.12, 0.34, x), 0.1); // the forehead
@@ -83,6 +95,7 @@ function lump(x, y, z) {
   d = smax(d, -(z + 1.032) + mix(0, 0.11, ss(-0.4, -0.45, y)) + 0.6 * x * x, 0.07); // the nose's rounded front; the chin sits back
   // the rim of bone behind the eye, running from the brow down into the cheek
   d = smin(d, chain(x, y, z, [[0.51, 0.28, -0.14, 0.07], [0.545, 0.1, -0.145, 0.06], [0.545, -0.1, -0.155, 0.055]], 0.05), 0.14);
+  if (z > -0.15) d = nape(x, y, z, d);
   // the heavy brow, one piece with the forehead
   return smin(d, chain(x, y, z, brow, 0.03), mix(0.045, 0.1, ss(0.36, 0.5, x)));
 }
@@ -270,7 +283,7 @@ export function lids() {
 const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.065, 0.172], [0.303, 0.468, 0.02, 0.178], [0.365, 0.572, 0.155, 0.163], [0.406, 0.643, 0.325, 0.137], [0.42, 0.702, 0.505, 0.11], [0.408, 0.795, 0.705, 0.08], [0.392, 0.93, 0.872, 0.034]], 120);
 /** the seams between the horn's segments, as [x, y, z] the seam passes through */
 const RINGS = [0.3, 0.47, 0.63, 0.83];
-export function horn() {
+export function horn(low) {
   const len = [0];
   for (let i = 1; i < HORN.length; i++) len.push(len[i - 1] + Math.hypot(...[0, 1, 2].map((k) => HORN[i][k] - HORN[i - 1][k])));
   const L = len[len.length - 1];
@@ -286,10 +299,10 @@ export function horn() {
   };
   // where the loops go: evenly, and close together at each seam
   const S = [];
-  for (let s = 0; s < 1; s += 0.035) if (!RINGS.some((r) => Math.abs(r - s) < 0.02)) S.push(s);
-  for (const r of RINGS) for (const e of [-0.018, -0.009, -0.004, -0.001, 0.001, 0.005, 0.0085, 0.016]) S.push(r + e);
+  for (let s = 0; s < 1; s += low ? 0.11 : 0.035) if (!RINGS.some((r) => Math.abs(r - s) < 0.02)) S.push(s);
+  for (const r of RINGS) for (const e of low ? [-0.004, 0.003, 0.012] : [-0.018, -0.009, -0.004, -0.001, 0.001, 0.005, 0.0085, 0.016]) S.push(r + e);
   S.sort((a, b) => a - b);
-  const N = 36;
+  const N = low ? 14 : 36;
   const rows = [];
   const color = [];
   const loop = (p, r, v, c) => {
@@ -314,7 +327,7 @@ export function horn() {
     loop(p, p[3] + g, v, [lip, line * 0.85, s, 1]);
   }
   const [p, v] = at(1);
-  for (const a of [0.45, 0.85, 1.2, 1.5]) loop([0, 1, 2].map((k) => p[k] + v[k] * p[3] * Math.sin(a)), p[3] * Math.cos(a), v, [0, 0, 1, 1]);
+  for (const a of low ? [0.85, Math.PI / 2] : [0.45, 0.85, 1.2, Math.PI / 2]) loop([0, 1, 2].map((k) => p[k] + v[k] * p[3] * Math.sin(a)), p[3] * Math.cos(a), v, [0, 0, 1, 1]);
   // the red of the head shines up into the root and the front of the horn
   const m = sheet(rows, color, true);
   for (let i = 0; i < m.position.length / 3; i++) {

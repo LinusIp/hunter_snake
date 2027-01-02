@@ -23,20 +23,20 @@ const belly = (x, y, z) => {
 };
 const one = (x, y, z) => Math.min(red(x, y, z), belly(x, y, z));
 const whole = (x, y, z) => Math.min(one(x, y, z), one(x, y, z - 1) + 0.05, one(x, y, z + 1) + 0.05); // with its neighbours, whose touch darkens the crease
-export const block = () => merge(
-  boxMesh(red, { ...redBox, near: whole, bend: 4 }),
-  boxMesh(belly, { ...bellyBox, near: whole, flat: 2, bend: 5, paint: [1, 0, 0], skip: ['+y'] }),
+export const block = (low) => merge(
+  boxMesh(red, { ...redBox, near: whole, ...(low ? { flat: 2, bend: 1 } : { bend: 4 }) }),
+  boxMesh(belly, { ...bellyBox, near: whole, flat: 2, bend: low ? 1 : 5, paint: [1, 0, 0], skip: ['+y'] }),
 );
 
 // ---- plate: a low gold tile with a faint ridge down the spine, clipped corners and a bright bevelled rim,
 // half sunk in the clay (the clay's surface is at y = 0). In the block's own units.
-export function plate() {
+export function plate(low) {
   const [HX, HZ, CUT] = [0.345, 0.305, 0.09];
-  const line = outline([[HX, -HZ + CUT], [HX, HZ - CUT], [HX - CUT, HZ], [-HX + CUT, HZ], [-HX, HZ - CUT], [-HX, -HZ + CUT], [-HX + CUT, -HZ], [HX - CUT, -HZ]], 0.04, 3);
+  const line = outline([[HX, -HZ + CUT], [HX, HZ - CUT], [HX - CUT, HZ], [-HX + CUT, HZ], [-HX, HZ - CUT], [-HX, -HZ + CUT], [-HX + CUT, -HZ], [HX - CUT, -HZ]], 0.04, low ? 0 : 3);
   const [EDGE, TOP] = [0.062, 0.145];
   // [how far in towards the ridge, height]
   const rings = [[0, -0.2], [0, EDGE - 0.035], [0.007, EDGE - 0.013], [0.026, EDGE + 0.003], [0.055, EDGE + 0.016], [9, TOP]];
-  return loft(rings.map(([inset, y]) => line.map(([x, z]) => {
+  return loft(rings.filter((_, i) => !low || i % 2 || i === 4).map(([inset, y]) => line.map(([x, z]) => {
     const r = [0, clamp(z, -0.23, 0.23)];
     const t = Math.min(1, inset / Math.hypot(x, z - r[1]));
     return [mix(x, r[0], t), y, mix(z, r[1], t)];
@@ -48,7 +48,7 @@ function outline(corners, soft, n) {
   corners.forEach((c, i) => {
     const toward = (q) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]); return [0, 1].map((k) => c[k] + ((q[k] - c[k]) / l) * soft); };
     const [A, B] = [toward(corners.at(i - 1)), toward(corners[(i + 1) % corners.length])];
-    for (let j = 0; j <= n; j++) { const t = j / n; out.push([0, 1].map((k) => (1 - t) ** 2 * A[k] + 2 * t * (1 - t) * c[k] + t * t * B[k])); }
+    for (let j = 0; j <= n; j++) { const t = n ? j / n : 0.5; out.push([0, 1].map((k) => (1 - t) ** 2 * A[k] + 2 * t * (1 - t) * c[k] + t * t * B[k])); }
   });
   return out;
 }
@@ -136,12 +136,10 @@ export const bonePaint = (x, y, z) => {
 export const WING_BOX = { min: [-0.24, -0.46, -0.16], max: [1.5, 0.84, 0.22] };
 
 /** The web: one skin stretched between neighbouring struts, its free edge scalloped and its middle billowing. */
-export function membrane() {
+export function membrane(U = 30, V = 20) {
   const INNER = spline([[...K, 0], [0.37, 0.38, 0.01, 0], [0.235, 0.15, 0, 0], [0.06, 0.0, 0, 0], [-0.03, -0.27, 0.03, 0]], 40);
   const line = (c) => spline(c, 40);
   const fans = [[line(F2), line(F3), 0.15, 0.9], [line(F3), INNER, 0.1, 1]];
-  const U = 30;
-  const V = 20;
   const position = [];
   const shade = [];
   const index = [];

@@ -49,6 +49,9 @@ export function useDragonParts(spec: DragonSpec | undefined): DragonParts | null
   return ready.get(key) ?? null;
 }
 
+/** The same parts with every mesh that has a lighter twin (`name-low`) swapped for it. */
+const light = (p: DragonParts): DragonParts => Object.fromEntries(Object.entries(p).map(([k, g]: [string, Geos]) => [k, Object.fromEntries(Object.keys(g).map((n) => [n, g[`${n}-low`] ?? g[n]!]))])) as unknown as DragonParts;
+
 /** True when a skin draws as it finally will (its sculpted parts are in, or it has none). For one-shot renders. */
 export const modelReady = (skin: string): boolean => !DRAGONS[skin] || ready.has(DRAGONS[skin].head);
 
@@ -94,15 +97,16 @@ type V3 = [number, number, number];
 
 interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** the bare collar in front of the spike */ collar: boolean; /** on the board: how far the path turns to its head end and to its tail end */ a: number; b: number }
 
-export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
+export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
+  const parts = useMemo(() => low ? light(all) : all, [all, low]);
   const M = useMemo(() => {
     const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
-    const web = spec.ice ? frostWeb(parts.wing.membrane!, parts.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
+    const web = spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
     web.side = THREE.DoubleSide;
     const plume = () => featherClay(spec.feathers ?? ['#fff', '#fff', '#fff'], spec.particles === 'embers' ? 0.2 : 0.08, low);
     const shine = () => haloMat(spec.particles === 'embers' ? '#ffd777' : (spec.feathers?.[2] ?? '#fff'), spec.particles === 'embers' ? 0.75 : 0.35);
@@ -133,7 +137,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     turning(mats.plate);
     for (const m of [mats.arm, mats.bone, web]) flapping(m, flap);
     return { ...mats, flap };
-  }, [spec, low, parts]);
+  }, [spec, low, all]);
   useEffect(() => () => Object.values(M).forEach((m) => m instanceof THREE.Material && m.dispose()), [M]);
 
   // the shared block and plate, with this dragon's own bends per block
@@ -144,7 +148,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     return [g, withTurns(kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate!, turns), spec.ice && !low ? withTurns(iceHalo('plate', icePlate, 0.04), turns) : null, turns];
   }, [parts, kin, spec, low]);
   // the crest and the mane behind it, as one mesh
-  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}`, () => mergeGeometries([kin?.crest?.() ?? crest(!!kin), mane(!!kin)])) : null, [spec, kin]);
+  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}-${!!low}`, () => mergeGeometries([kin?.crest?.() ?? crest(!!kin, low), mane(!!kin, low)])) : null, [spec, kin, low]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
     const g = parts.head.head!;
@@ -309,7 +313,9 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       const ink = inked.current?.morphTargetInfluences;
       if (ink) ink[1] = -r.mood;
       lids.current.forEach((l) => {
-        if (l) l.rotation.x = LID_OPEN - r.blink * 2.9;
+        if (!l) return;
+        l.rotation.x = LID_OPEN - r.blink * 2.9;
+        l.visible = r.blink > 0.01; // open, it is hidden inside the skull
       });
     }
 
@@ -383,7 +389,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       <instancedMesh ref={contact} args={[CONTACT, spec.particles === 'embers' ? emberContact() : contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
       {spec.particles === 'embers' && !low && <instancedMesh ref={fire} args={[CONTACT, fireMat(), MAX]} frustumCulled={false} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={calm} />}
-      <mesh ref={spike} geometry={spec.feathers ? tailPlume() : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow>
+      <mesh ref={spike} geometry={spec.feathers ? tailPlume(low) : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow>
         {spec.feathers && !low && <mesh geometry={plumeHalo()} material={M.halo} renderOrder={2} />}
         {spec.ice && !low && <mesh geometry={iceHalo('spike', iceSpike, 0.08)} material={iceHaloMat()} />}
       </mesh>
@@ -396,9 +402,9 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
             {kin ? <mesh geometry={kin.horn()} material={kin.hornMaterial(!!low)} castShadow receiveShadow /> : parts.head.horn && !spec.ice && !spec.feathers && <mesh geometry={parts.head.horn} material={M.horn} castShadow receiveShadow />}
             {/* the eye and its lid share the lens's own axes, so a closed lid lies on it */}
             <group position={E.p} scale={E.r} rotation={[0, E.yaw, 0]}>
-              <mesh geometry={eyeBall(!!spec.eye.iris2)} material={(s < 0 && M.eye2) || M.eye} receiveShadow />
+              <mesh geometry={eyeBall(!!spec.eye.iris2, low)} material={(s < 0 && M.eye2) || M.eye} receiveShadow />
               <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[LID_OPEN, 0, 0]} scale={1.05}>
-                <mesh geometry={LID} material={M.lid} />
+                <mesh geometry={low ? LID_LOW : LID} material={M.lid} />
               </group>
             </group>
           </group>
@@ -406,7 +412,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         {spec.feathers && (
           <>
             <mesh geometry={crestGeo!} material={M.leaf!} castShadow receiveShadow />
-            <mesh geometry={kin?.ears?.() ?? earFans()} material={M.leaf!} castShadow receiveShadow />
+            <mesh geometry={kin?.ears?.() ?? earFans(low)} material={M.leaf!} castShadow receiveShadow />
             {!kin && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
             {kin?.Head && <kin.Head low={!!low} />}
           </>
@@ -426,8 +432,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={spec.feathers ? 0.94 : spine ? 1 : 0.85}>
-              <mesh geometry={spec.feathers ? wingArm(i > 0) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} customDepthMaterial={M.wingShade} castShadow receiveShadow />
-              <mesh geometry={spec.feathers ? featherWing(i > 0) : parts.wing.membrane} material={spec.feathers ? M.quill : M.web} customDepthMaterial={M.wingShade} castShadow receiveShadow />
+              <mesh geometry={spec.feathers ? wingArm(i > 0, low) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} customDepthMaterial={M.wingShade} castShadow receiveShadow />
+              <mesh geometry={spec.feathers ? featherWing(i > 0, low) : parts.wing.membrane} material={spec.feathers ? M.quill : M.web} customDepthMaterial={M.wingShade} castShadow receiveShadow />
               {spec.feathers && !low && <mesh geometry={wingHalo(i > 0)} material={M.wingHalo} renderOrder={2} />}
             </group>
           </group>
@@ -475,6 +481,7 @@ function bendBlocks(links: Link[], n: number, T: Tmp, most: number, traced?: Spi
 }
 /** half a shell: open, it cups the back of the eyeball inside the skull, where no side shows it */
 const LID = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+const LID_LOW = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
 const LID_OPEN = Math.PI / 2 + 0.08;
 
 interface Tmp { v: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3; z: THREE.Vector3; m: THREE.Matrix4; q: THREE.Quaternion; e: THREE.Euler; spots: Record<'p' | 'a' | 'b', Spot> }
