@@ -44,8 +44,8 @@ export function FitCam({ view }: { view: string }) {
 export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
-  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 }), []);
-  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.45 }), []);
+  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.3 }), []);
+  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, metalness: 0.1, sheen: 0, gloss: 0.6, rim: 0.5 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
   useFrame(() => {
@@ -110,7 +110,8 @@ function walk(f: SnakeFrame, s: number, n: number): SnakeFrame {
   f.eatAge = s % 4;
   return f;
 }
-const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW };
+// drawn from the front, the sheet's lowest blocks show more of their red flanks
+const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW, blocks: STANCE.blocks!.map((b, i) => (i === 3 ? { ...b, chest: 0.2 } : i === 4 ? { ...b, p: [b.p[0], b.p[1] - 0.06, b.p[2]] } : b)) };
 const FRONT_ICE: Spine = { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] }; // its sheet has the head a little lower
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';

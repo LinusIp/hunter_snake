@@ -72,7 +72,7 @@ export interface SculptColors {
 // raises the belly's seam up the flank, as on the sheet where the dragon rears up; bend.w narrows the belly. The
 // normals follow.
 const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 - seamT) * (1.0 - 3.0 * seamT);';
-const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
+const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\nvRegion.a = min(1.0, region.a + bend.w * 1.6);\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /**

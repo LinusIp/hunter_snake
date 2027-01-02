@@ -118,7 +118,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       const limb = spec.feathers
         ? featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low) : sculptClay(spec.bone, { low, ...SATIN });
       if (spec.ice) snowClay(limb, spec.clay.under);
-      const skin = spec.feathers ? plume() : spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
+      const skin = spec.feathers ? plume() : spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7, sheen: 0, gloss: 0.5 });
       skin.side = THREE.DoubleSide;
       const [a, b] = spec.feathers ? ['arm', 'fan'] as const : ['bat', 'bat'] as const;
       return { flap, limb: flapping(limb, flap, a), skin: flapping(skin, flap, b), limbShade: flapping(new THREE.MeshDepthMaterial(), flap, a), skinShade: flapping(new THREE.MeshDepthMaterial(), flap, b), halo: flapping(shine(), flap, b) };
@@ -127,9 +127,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       feather: plume(),
       clay, chain, lid,
       halo: shine(),
-      horn: sculptClay(spec.horn, { low, roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.45 }),
-      plate: sculptClay(spec.plate, { low, roughness: 0.4, metalness: 0.6, sheen: 0, rim: 0.45 }),
-      spike: sculptClay(spec.spike ?? spec.plate, { low, roughness: 0.4, metalness: 0.4, sheen: 0, rim: 0.3 }),
+      horn: sculptClay(spec.horn, { low, roughness: 0.42, metalness: 0.1, sheen: 0, gloss: 0.6, rim: 0.5 }),
+      plate: sculptClay(spec.plate, { low, roughness: 0.4, metalness: 0.6, sheen: 0, rim: 0.25 }),
+      spike: sculptClay(spec.spike ?? spec.plate, { low, roughness: 0.4, metalness: 0.2, sheen: 0, rim: 0.3 }),
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
       leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low, spec.particles === 'embers') : null,

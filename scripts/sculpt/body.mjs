@@ -18,8 +18,8 @@ const red = (x, y, z) => {
 const bellyBox = { c: [0, -0.22, 0], h: [0.36, 0.28, 0.49], r: 0.25 };
 const belly = (x, y, z) => {
   // seen from the side its corners are cut back generously; across, it narrows a little to the front
-  const side = edge(Math.abs(y - bellyBox.c[1]) - bellyBox.h[1], Math.abs(z) - 0.49, 0.27);
-  return edge(side, (Math.abs(x) - 0.355 - 0.14 * (y + 0.38)) * 0.99, 0.15);
+  const side = edge(Math.abs(y - bellyBox.c[1]) - bellyBox.h[1] + 0.06 * (z / 0.5) ** 4, Math.abs(z) - 0.49, 0.27);
+  return edge(side, (Math.abs(x) - 0.355 - 0.14 * (y + 0.38)) * 0.99, 0.17);
 };
 const one = (x, y, z) => Math.min(red(x, y, z), belly(x, y, z));
 const whole = (x, y, z) => Math.min(one(x, y, z), one(x, y, z - 1) + 0.05, one(x, y, z + 1) + 0.05); // with its neighbours, whose touch darkens the crease
