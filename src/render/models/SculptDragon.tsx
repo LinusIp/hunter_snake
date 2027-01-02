@@ -56,6 +56,8 @@ const light = (p: DragonParts): DragonParts => Object.fromEntries(Object.entries
 /** True when a skin draws as it finally will (its sculpted parts are in, or it has none). For one-shot renders. */
 export const modelReady = (skin: string): boolean => !DRAGONS[skin] || ready.has(DRAGONS[skin].head);
 
+/** the finish of Crimson's and Glacier's clay, head and body alike: satin, deeper where it turns away */
+const SATIN = { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.3 };
 const MAX = 260;
 const FULL = 0.95;
 /** the head's width on the board, in cells: wide enough to read from high up, narrow enough to clear the walls */
@@ -67,7 +69,7 @@ const TAPER: [number, number][] = [[0, 0.16], [0.09, 0.228], [0.29, 0.305], [0.5
 const DIR_ANGLE: Record<Dir, number> = { UP: 0, RIGHT: -Math.PI / 2, DOWN: Math.PI, LEFT: Math.PI / 2 };
 
 /** One block of a traced pose: its middle, length, height and width, and how far the belly climbs its flank. */
-export interface SpineBlock { p: [number, number, number]; l: number; h: number; w: number; chest: number; /** how far the block's tail end points below level, and the wedge's half angle; worked out from the neighbours when missing */ tilt?: number; wedge?: number }
+export interface SpineBlock { p: [number, number, number]; l: number; h: number; w: number; chest: number; /** how much narrower the belly is than usual (0) */ slim?: number; /** how far the block's tail end points below level, and the wedge's half angle; worked out from the neighbours when missing */ tilt?: number; wedge?: number }
 export interface WingPose { at: [number, number, number]; turn: [number, number, number]; /** 1 */ size?: number }
 /** A posed spine: where the head stands and looks, and the curve the body follows from under it. */
 export interface Spine {
@@ -96,16 +98,16 @@ export interface Spine {
 }
 type V3 = [number, number, number];
 
-interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** the bare collar in front of the spike */ collar: boolean; /** on the board: which way the path runs here, and how far it turns to the block's head end and to its tail end */ yaw: number; a: number; b: number }
+interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** how much narrower it is */ slim: number; /** the bare collar in front of the spike */ collar: boolean; /** on the board: which way the path runs here, and how far it turns to the block's head end and to its tail end */ yaw: number; a: number; b: number }
 
 export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const parts = useMemo(() => low ? light(all) : all, [all, low]);
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, ...SATIN });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     if (spec.particles === 'embers') embered(clay);
-    const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
+    const chain = sculptClay(spec.body ?? spec.clay, spec.feathers ? { low, bend: true } : { low, bend: true, ...SATIN });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity, spec.particles === 'embers');
     const lid = plainClay(spec.clay.top);
     const plume = () => featherClay(spec.feathers ?? ['#fff', '#fff', '#fff'], spec.particles === 'embers' ? 0.2 : 0.08, low);
@@ -114,7 +116,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     const wings = [1, -1].map(() => {
       const flap = spec.feathers ? newFlap([1.11, 1.545], 0.3, 2.3) : newFlap([1, 0], 0.25, 1.45);
       const limb = spec.feathers
-        ? featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low) : sculptClay(spec.bone, { low });
+        ? featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low) : sculptClay(spec.bone, { low, ...SATIN });
       if (spec.ice) snowClay(limb, spec.clay.under);
       const skin = spec.feathers ? plume() : spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
       skin.side = THREE.DoubleSide;
@@ -125,8 +127,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       feather: plume(),
       clay, chain, lid,
       halo: shine(),
-      horn: sculptClay(spec.horn, { low, roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.65 }),
-      plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
+      horn: sculptClay(spec.horn, { low, roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.45 }),
+      plate: sculptClay(spec.plate, { low, roughness: 0.4, metalness: 0.6, sheen: 0, rim: 0.45 }),
+      spike: sculptClay(spec.spike ?? spec.plate, { low, roughness: 0.4, metalness: 0.4, sheen: 0, rim: 0.3 }),
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
       leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low, spec.particles === 'embers') : null,
@@ -149,7 +152,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const [blockGeo, plateGeo, glowGeo, turns] = useMemo(() => {
     const turns = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3);
     const g = withTurns(parts.body.block!, turns);
-    g.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3));
+    g.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4));
     return [g, withTurns(kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate!, turns), spec.ice && !low ? withTurns(iceHalo('plate', icePlate, 0.04), turns) : null, turns];
   }, [parts, kin, spec, low]);
   // the crest and the mane behind it, as one mesh; a relative's own crest closes its back itself
@@ -186,7 +189,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const cloud = useRef<CloudPose>({ x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX), n: 0, t: 0, f: null });
   const R = useRef(newReaction());
   const S = useRef({ yaw: 0, lean: 0, flap: 0, amp: 0.2, rate: 9, up: 1, tail: 0, open: 0, f: null as SnakeFrame | null, first: true });
-  const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, wide: 1, l: 1, bx: 0, by: 0, chest: 0, collar: false, yaw: 0, a: 0, b: 0 })), []);
+  const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, wide: 1, l: 1, bx: 0, by: 0, chest: 0, slim: 0, collar: false, yaw: 0, a: 0, b: 0 })), []);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), m2: new THREE.Matrix4(), v: new THREE.Vector3(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), c: new THREE.Color(), spots: { p: { x: 0, z: 0, yaw: 0 }, a: { x: 0, z: 0, yaw: 0 }, b: { x: 0, z: 0, yaw: 0 } } }), []);
   const path = useMemo(() => new BoardPath(MAX), []);
 
@@ -233,7 +236,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
       tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spine?.placed ? 1.04 : spec.feathers ? 1.11 : 1.03))); // neighbours press together
-      bend.setXYZ(i, k.bx, k.by, k.chest);
+      bend.setXYZW(i, k.bx, k.by, k.chest, k.slim);
       turns.setXYZ(i, k.a, k.b, k.l);
       B.setMatrixAt(i, tmp.m);
       const shade = i % 2 ? 0.93 : 1;
@@ -426,7 +429,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       <instancedMesh ref={contact} args={[CONTACT, spec.particles === 'embers' ? emberContact() : contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
       {spec.particles === 'embers' && !low && <instancedMesh ref={fire} args={[CONTACT, fireMat(), MAX]} frustumCulled={false} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={calm} />}
-      <mesh ref={spike} geometry={spec.feathers ? tailPlume(low) : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow>
+      <mesh ref={spike} geometry={spec.feathers ? tailPlume(low) : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.spike} castShadow receiveShadow>
         {spec.feathers && !low && <mesh geometry={plumeHalo()} material={M.halo} renderOrder={2} />}
         {spec.ice && !low && <mesh geometry={iceHalo('spike', iceSpike, 0.08)} material={iceHaloMat()} />}
       </mesh>
@@ -543,7 +546,7 @@ function layOnSpine(S: Spine, links: Link[], T: Tmp, t: number): number {
       k.w = h;
       k.wide = w / h;
       k.l = l;
-      k.chest = 0;
+      k.chest = k.slim = 0;
       k.collar = false;
       if (t) {
         k.p.addScaledVector(T.x, Math.sin(t * 1.5 - i * 0.45) * 0.0015 * i);
@@ -572,7 +575,7 @@ function layOnSpine(S: Spine, links: Link[], T: Tmp, t: number): number {
     k.l = w * unit;
     k.w = wide * unit;
     k.wide = 1;
-    k.chest = 0;
+    k.chest = k.slim = 0;
     k.collar = false;
     if (t) {
       const sway = Math.sin(t * 1.5 - i * 0.45) * 0.006 * i;
@@ -600,6 +603,7 @@ function layTraced(B: SpineBlock[], end: [number, number, number], links: Link[]
     k.w = b.h;
     k.wide = b.w / b.h;
     k.chest = b.chest;
+    k.slim = b.slim ?? 0;
     k.collar = last;
     if (t) {
       k.p.addScaledVector(T.x, Math.sin(t * 1.5 - i * 0.45) * 0.006 * i);
@@ -654,7 +658,7 @@ function layOnPath(f: SnakeFrame, path: BoardPath, links: Link[], T: Tmp, t: num
     k.w = w;
     k.l = l;
     k.wide = 1.02;
-    k.chest = 0;
+    k.chest = k.slim = 0;
     k.collar = false;
     s += l * 0.99;
     c++;
@@ -665,7 +669,7 @@ function layOnPath(f: SnakeFrame, path: BoardPath, links: Link[], T: Tmp, t: num
     k.w = FULL * 0.11;
     k.l = 0.055;
     k.wide = 1;
-    k.chest = k.a = k.b = 0;
+    k.chest = k.slim = k.a = k.b = 0;
     k.collar = true;
     spot(end + 0.38 * k.l, p);
     k.q.setFromEuler(T.e.set(0, p.yaw, 0));

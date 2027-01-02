@@ -13,6 +13,8 @@ export interface DragonSpec {
   body?: SculptColors;
   horn: SculptColors;
   plate: SculptColors;
+  /** the tail's arrowhead, when it is redder than the plates */
+  spike?: SculptColors;
   bone: SculptColors;
   web: SculptColors;
   /** lines drawn on the softer head: lash (top), lips (under), nostrils (cavity), brow dashes (accent) */
@@ -35,12 +37,13 @@ export interface DragonSpec {
 export const CRIMSON: DragonSpec = {
   head: 'crimson-head',
   /** `accent` is the lash */
-  clay: { top: '#be584c', under: '#63272a', cavity: '#2e0d0c', accent: '#4c312e' },
-  horn: { top: '#7d5339', under: '#a04735', cavity: '#3d1d12', accent: '#b57a4c' },
-  plate: { top: '#a87a45', under: '#a87a45', cavity: '#5a3d1e' },
-  bone: { top: '#c9a07e', under: '#c05545', cavity: '#7c5a44' },
-  web: { top: '#7c2420', under: '#7c2420', cavity: '#4a1212' },
-  eye: { ball: ['#ffcd70', '#c47228'], iris: ['#cf6f22', '#9c4614'], rim: '#471a0a', pupil: '#220b06', iris2: { at: [0.36, 0.0], r: [0.37, 0.62] } },
+  clay: { top: '#bd5654', under: '#5a3132', cavity: '#2e0d0c', accent: '#4c312e' },
+  horn: { top: '#8c5f42', under: '#b0503a', cavity: '#3d1d12', accent: '#c07a48' },
+  plate: { top: '#a87a4c', under: '#a87a4c', cavity: '#5a3d1e' },
+  spike: { top: '#a8693f', under: '#a8693f', cavity: '#5a3d1e' },
+  bone: { top: '#c0997c', under: '#c05545', cavity: '#7c5a44' },
+  web: { top: '#74211f', under: '#74211f', cavity: '#3e0f10' },
+  eye: { ball: ['#ffd07a', '#cf8a3c'], iris: ['#d0702a', '#a04a1a'], rim: '#471a0a', pupil: '#220b06', iris2: { at: [0.36, 0.0], r: [0.37, 0.62] } },
   eyeAt: { p: [0.3355, 0.088, -0.288], r: [0.24, 0.205, 0.12], yaw: -0.715 },
   breath: ['#fff6b8', '#ffc233', '#ff7a1a', '#d8361a', '#6b2a1a'],
 };

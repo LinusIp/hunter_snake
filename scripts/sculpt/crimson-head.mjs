@@ -61,7 +61,7 @@ const snoutBot = flow([[-1.06, -0.507], [-0.84, -0.5], [-0.74, -0.484], [-0.56, 
 function nape(x, y, z, d) {
   const on = ss(-0.06, 0.14, z);
   d = smin(d, limb(x, y, z, [0.25, 0.35, -0.06], [0.32, 0.482, 0.045], mix(0.11, 0.17, on), mix(0.12, 0.187, on)), mix(0.03, 0.12, on));
-  d = smin(d, ellipsoid(x - 0.34, y + 0.1, z - 0.34, 0.15, 0.25, 0.125), 0.12);
+  d = smin(d, ellipsoid(x - 0.34, y + 0.06, z - 0.31, 0.15, 0.25, 0.125), 0.12);
   if (z < 0.2) return d;
   // how far outside the plate's own outline, its corners rounded
   const [a, b] = [x - 0.15, Math.abs(y + 0.03) - 0.12];
@@ -93,7 +93,7 @@ function lump(x, y, z) {
   const dip = 0.04 * ss(0.08, 0.25, x) * ss(0.46, 0.3, x) * ss(0.1, -0.05, z) * ss(-0.45, -0.25, z); // the hollow in front of the horn
   d = smax(d, 0.975 * y + 0.2 * z - 0.54 + 0.25 * x * x + dip, 0.1); // the crown, domed
   d = smax(d, 0.587 * y + 0.81 * z - 0.455 + 0.1 * x * x, 0.1); // steeply down the back
-  d = smax(d, z - 0.466 + 0.2 * x * x + 0.1 * (y + 0.05) ** 2, 0.1); // which is no wall: it swells to the plate
+  d = smax(d, z - 0.44 + 0.2 * x * x + 0.1 * (y + 0.05) ** 2, 0.1); // which is no wall: it swells to the plate
   d = smax(d, -y - mix(0.392, 0.412, ss(-0.1, -0.45, z)), 0.08);
   d = smax(d, -0.6 * y + 0.8 * z - 0.494, 0.07); // the lower back corner
   d = smax(d, 0.82 * y - 0.572 * z - 0.545 + 0.25 * x * x + dip, 0.1); // the forehead, domed
@@ -173,7 +173,7 @@ export function paint(X, y, z, n) {
   const o = outside(u, v) - lash(a);
   // under the brow the whole recess is in shade; elsewhere only what the lids cover
   const socket = h > -0.1 && h < 0.2 ? Math.max(ss(0.006, -0.002, o) * ss(0.11, 0.08, h), ss(0.018, 0.0, o) * ss(0.15, 0.1, h) * ss(0.45, 0.7, Math.sin(a)) * ss(-0.85, -0.55, Math.cos(a))) : 0;
-  const dimple = x > 0.4 ? 0.4 * Math.exp(-(((y + 0.195) / 0.032) ** 2) - ((z + 0.262) / 0.018) ** 2) : 0;
+  const dimple = x > 0.4 ? 0.55 * Math.exp(-(((y + 0.195) / 0.036) ** 2) - ((z + 0.262) / 0.022) ** 2) : 0;
   // the clay darkens softly towards the eye, most on the nose's side
   const near = h > -0.1 && h < 0.25 ? Math.exp(-Math.max(0, o) / 0.03) * mix(0.45, 0.75, ss(0.2, 0.9, Math.cos(a))) : 0;
   return [Math.max(0.3 * ss(-0.25, -0.95, n[1]), near), Math.max(deep, socket, dimple), 0];
@@ -264,7 +264,7 @@ function smileLine() {
       for (let q = 1; q <= 5; q++) { const e = (0.28 * q) / 5; occ += Math.max(0, e - f(P[0] + n[0] * e, P[1] + n[1] * e, P[2] + n[2] * e)) / e / 2 ** (q * 0.35); }
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0.3 * ss(-0.25, -0.95, n[1]), (Math.abs(k) > 1 ? 0.3 : 1) * mix(0.6, 0.5, ss(3, 12, i)) * ss(-1, 4, i) * (a ? ss(0.42, 0, a) : 1), 0, 1 - occ * 0.42 * 0.7]);
+      color[j].push([0.3 * ss(-0.25, -0.95, n[1]), (Math.abs(k) > 1 ? 0.3 : 1) * mix(0.6, 0.22, ss(3, 14, i)) * ss(-1, 4, i) * (a ? ss(0.42, 0, a) : 1), 0, 1 - occ * 0.42 * 0.7]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);
@@ -291,7 +291,8 @@ export function lids() {
       const ball = EYE.r[2] * Math.sqrt(1 - k * k);
       row.push(eyeWorld(r * Math.cos(a), r * Math.sin(a), ball + up * mix(0.35, 1, ss(0.011, 0.04, w))));
       const lit = ss(0.1, 0.45, s) * ss(1.15, 0.8, s); // the lash catches a little light along its middle
-      col.push([0, 1 - lit * mix(0.5, 1, ss(0.01, 0.03, w)), 1, 1]);
+      const fine = ss(0.012, 0.006, w); // the fine line below is soft and warm
+      col.push([0, mix(1 - lit * mix(0.5, 1, ss(0.01, 0.03, w)), 0.5, fine), mix(1, 0.35, fine), 1]);
     }
     rows.push(row);
     color.push(col);
@@ -300,7 +301,7 @@ export function lids() {
 }
 
 // ---------------------------------------------------------------- horns (the right one; mirrored in the game)
-const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.065, 0.172], [0.303, 0.472, 0.01, 0.178], [0.365, 0.586, 0.145, 0.162], [0.406, 0.66, 0.32, 0.135], [0.42, 0.713, 0.505, 0.107], [0.416, 0.795, 0.705, 0.076], [0.386, 0.935, 0.872, 0.034]], 120);
+const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.045, 0.17], [0.303, 0.472, 0.05, 0.172], [0.365, 0.586, 0.2, 0.158], [0.406, 0.66, 0.375, 0.132], [0.42, 0.717, 0.55, 0.104], [0.416, 0.795, 0.725, 0.075], [0.386, 0.935, 0.872, 0.034]], 120);
 /** the seams between the horn's segments, as [x, y, z] the seam passes through */
 const RINGS = [0.3, 0.46, 0.61, 0.8];
 export function horn(low) {
@@ -360,9 +361,9 @@ export function horn(low) {
     const lip = m.color[i * 4] / 255;
     const front = ss(-0.1, 0.5, 0.7 * (q[1] - q[2])) * ss(0.95, 0.25, q[0]) * mix(1, 0.65, ss(-0.2, -0.7, q[0]));
     const near = ss(0.12, 0.02, lump(Math.abs(p[0]), p[1], p[2]));
-    m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.2, 1, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.5 * front) * (1 - lip * 0.6));
+    m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.2, 1, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.62 * front) * (1 - lip * 0.6));
     m.color[i * 4 + 3] = 255 * mix(0.5, 1, ss(-1, 0.4, q[1] - 0.25 * q[2])); // its own shade below
-    m.color[i * 4 + 2] = 255 * clamp(Math.max(lip * 0.6, 0.12 * front, 0.5 * ss(0.8, 0.95, s)));
+    m.color[i * 4 + 2] = 255 * clamp(Math.max(lip * 0.6, 0.5 * front, 0.5 * ss(0.8, 0.95, s)));
   }
   return m;
 }

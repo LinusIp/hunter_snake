@@ -6,16 +6,16 @@ import { EMBERS } from './traced.ts';
 // ------------------------------------------------------------------ the dragons' stance
 const PX = 0.00836; // world units per sheet pixel
 /** A block traced off a side view: its middle (pixels), its length, height and width (pixels), how far the belly
- *  climbs its flank, how far it has swung sideways (world units), and its tilt and wedge (degrees). */
-type Traced = [x: number, y: number, length: number, height: number, width: number, chest?: number, side?: number, tilt?: number, wedge?: number];
+ *  climbs its flank, how far it has swung sideways (world units), its tilt and wedge (degrees), and how much narrower its belly is. */
+type Traced = [x: number, y: number, length: number, height: number, width: number, chest?: number, side?: number, tilt?: number, wedge?: number, slim?: number];
 const traced = (B: Traced[], k: number, at: (x: number, y: number) => [number, number]): SpineBlock[] =>
-  B.map(([x, y, l, h, w, chest = 0, side = 0, tilt, wedge]) => {
+  B.map(([x, y, l, h, w, chest = 0, side = 0, tilt, wedge, slim = 0]) => {
     const [z, up] = at(x, y);
-    return { p: [side, up, z], l: l * k, h: h * k, w: w * k, chest, ...(tilt === undefined ? {} : { tilt: (tilt * Math.PI) / 180, wedge: ((wedge ?? 0) * Math.PI) / 180 }) };
+    return { p: [side, up, z], l: l * k, h: h * k, w: w * k, chest, slim, ...(tilt === undefined ? {} : { tilt: (tilt * Math.PI) / 180, wedge: ((wedge ?? 0) * Math.PI) / 180 }) };
   });
 const sheetAt = (x: number, y: number): [number, number] => [(x - 418) * PX, (455 - y) * PX - 0.5];
 const CHEST: Traced[] = [
-  [401, 197, 72, 83, 97, 0.62, 0, 109, -2], [384, 267, 73, 100, 105, 0.62, 0, 88, 8], [403, 336, 76, 108, 112, 0.62, 0, 66, 11], [457, 393.5, 80, 105, 128, 0.5, 0, 43, 14],
+  [401, 197, 72, 83, 97, 0.62, 0, 109, -2], [384, 267, 73, 100, 105, 0.62, 0, 88, 8, 0.05], [403, 336, 76, 108, 112, 0.62, 0, 66, 11, 0.08], [455, 391, 80, 103, 128, 0.5, 0, 41, 13, 0.19],
 ];
 /**
  * The reared stance of the sheet's top row: lengths and heights traced from its side view, widths from its front
@@ -26,13 +26,13 @@ export const STANCE: Spine = {
   look: [0.275, 0.02, 0],
   big: 0.96,
   blocks: traced([
-    ...CHEST, [526, 412, 62, 78, 134, -0.3, 0, 18, 11], [578, 422, 48, 61, 86, -0.5, 0, 10, 4], [617.5, 430.5, 36, 48, 60, -0.6, 0, 7, 2], [648, 436.5, 25, 36, 42, -0.7], [668, 439, 18, 27, 31, -0.7], [683.5, 440.5, 14, 20, 23, -0.7], [693.5, 440.5, 8, 14, 15],
+    ...CHEST, [526, 412, 62, 80, 134, -0.6, 0, 18, 11], [578, 422, 48, 61, 86, -0.6, 0, 10, 4], [617.5, 430.5, 36, 48, 60, -0.6, 0, 7, 2], [648, 436.5, 25, 36, 42, -0.7], [668, 439, 18, 27, 31, -0.7], [683.5, 440.5, 14, 20, 23, -0.7], [693.5, 440.5, 8, 14, 15],
   ], PX, sheetAt),
   end: [0, ...sheetAt(726, 440).reverse()] as [number, number, number],
-  wings: [{ at: [0.41, 1.55, 0.26], turn: [0.17, -1.07, 0.13] }],
+  wings: [{ at: [0.409, 1.535, 0.283], turn: [0.243, -1.033, 0.222], size: 0.952 }],
 };
 /** The sheet's front view has the same wings let down a little, their knuckles clear of the jaw. */
-export const WINGS_LOW: WingPose[] = [{ at: [0.4, 1.14, 0.15], turn: [-0.02, -0.98, -0.16], size: 1.02 }];
+export const WINGS_LOW: WingPose[] = [{ at: [0.29, 1.109, 0.151], turn: [-0.183, -0.84, -0.015], size: 0.989 }];
 /**
  * The same stance as the sheet draws it three-quarter, and as the shop shows it: the head turned a little further,
  * the far wing swung forward into view, and the tail swung round and curled up with its spike in the air.
@@ -46,7 +46,7 @@ export const STANCE_TURNED: Spine = {
     ...CHEST, [518, 413, 65, 78, 124, 0, 0.25], [563, 418.5, 49, 61, 86, -0.3, 0.44], [601, 416.5, 37, 48, 64, 0, 0.53], [630, 408.6, 27, 37, 48, 0, 0.56], [648, 400.6, 19, 28, 33, 0, 0.58], [660, 390.3, 15, 21, 25, 0, 0.57], [667, 382.5, 9, 14, 15, 0, 0.56],
   ], PX, sheetAt),
   end: [0.58, ...sheetAt(686, 358).reverse()] as [number, number, number],
-  wings: [{ at: [0.44, 1.46, 0.14], turn: [0.06, -1.1, 0.1], size: 1.03 }, { at: [0.43, 1.27, 0.06], turn: [0, -0.3, -0.28], size: 1 }],
+  wings: [{ at: [0.504, 1.494, 0.186], turn: [0.09, -1.313, -0.001], size: 1.186 }, { at: [0.485, 1.217, -0.195], turn: [-0.047, -0.399, -0.109], size: 0.887 }],
 };
 /** The sheet's long row, straight and low: the head lifted a little, the tail rising gently (for comparing). */
 const rowAt = (x: number, y: number): [number, number] => [3.13 + (x / 2 - 514.5) * 0.0085, (144.5 - y / 2) * 0.0085];

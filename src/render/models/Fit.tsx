@@ -45,7 +45,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
   const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 }), []);
-  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.65 }), []);
+  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.45 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
   useFrame(() => {

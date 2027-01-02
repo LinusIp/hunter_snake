@@ -69,9 +69,10 @@ export interface SculptColors {
 }
 
 // A body block in its instance's own shape: bend.xy makes it a wedge, longer on one side, round a turn; bend.z
-// raises the belly's seam up the flank, as on the sheet where the dragon rears up. The normals follow.
+// raises the belly's seam up the flank, as on the sheet where the dragon rears up; bend.w narrows the belly. The
+// normals follow.
 const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 - seamT) * (1.0 - 3.0 * seamT);';
-const BEND = 'transformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
+const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /**
@@ -111,7 +112,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uOwn: OWN });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegion = region; vClayP = position;');
-    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec3 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
+    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec4 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -214,18 +215,27 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   ir.addColorStop(0.9, p.iris[0]);
   blob(iu, iv, ru * 0.95, rv * 0.955, 0, 2, ir);
   blob(iu, iv + rv * 0.1, ru * 0.74, rv * 0.82, 0, 5, `${p.iris[1]}88`);
-  // the slit: wide under the lid, closing to a point below
-  g.filter = 'blur(2px)';
-  g.fillStyle = p.pupil;
-  const top = iv + rv * 0.95;
-  const tip = iv - rv * 0.66;
-  const w = ru * 0.5;
+  // the pupil: a tall soft oval, widest in the middle, a little narrower below
   const pu = iu + ru * 0.06;
-  g.beginPath();
-  g.moveTo(X(pu - w * 1.1), Y(top));
-  g.bezierCurveTo(X(pu - w * 1.1), Y(iv + rv * 0.2), X(pu - w * 0.85), Y(iv - rv * 0.35), X(pu), Y(tip));
-  g.bezierCurveTo(X(pu + w * 0.85), Y(iv - rv * 0.35), X(pu + w * 1.1), Y(iv + rv * 0.2), X(pu + w * 1.1), Y(top));
-  g.fill();
+  const w = ru * 0.5;
+  const top = iv + rv * 1.0;
+  const tip = iv - rv * 0.72;
+  const wide = iv + rv * 0.1;
+  const pupil = (k: number, blur: number, fill: string) => {
+    g.filter = `blur(${blur}px)`;
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(X(pu), Y(tip - (k - 1) * rv * 0.4));
+    for (const q of [1, -1]) {
+      const [from, to] = q > 0 ? [tip, top] : [top, tip];
+      const d = q * w * k;
+      g.bezierCurveTo(X(pu + d * (q > 0 ? 0.42 : 0.6)), Y(from), X(pu + d), Y(wide + (from - wide) * 0.55), X(pu + d), Y(wide));
+      g.bezierCurveTo(X(pu + d), Y(wide + (to - wide) * 0.55), X(pu + d * (q > 0 ? 0.6 : 0.42)), Y(to), X(pu), Y(to));
+    }
+    g.fill();
+  };
+  pupil(1.1, 7, `${p.rim}99`);
+  pupil(1, 2.5, p.pupil);
   // the studio's window in the cornea, its echo across the slit, and a softer one on the ball
   const window_ = (u: number, v: number, a: number, b: number, turn: number, blur: number, fill: string) => {
     g.save();
