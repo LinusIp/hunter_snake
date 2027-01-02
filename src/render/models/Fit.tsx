@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { eyeBall, eyeTexture, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
 import { SculptDragon, useDragonParts } from './SculptDragon.tsx';
-import { COIL, STANCE } from './ShopPose.tsx';
+import { COIL, POSE, STANCE } from './ShopPose.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
 
 /** view -> [yaw from the front, pitch, centre, world height of the frame] */
@@ -58,7 +58,7 @@ const SHEET_VIEWS: Record<string, [number, number, [number, number, number], num
   'sheet-side': [-Math.PI / 2, 0.0, [0, 1.35, 0.7], 4.3],
   'sheet-three': [0.58, 0.04, [-0.17, 1.5, 0.2], 4.42],
   'sheet-card': [0.5, 0.05, [0.42, 1.5, 0.3], 5.0],
-  'sheet-phoenix': [0.42, 0.06, [0.5, 1.55, 0.3], 5.1],
+  'sheet-phoenix': [0.5, 0.2, [0, 1.35, 0], 4.9],
   row: [-Math.PI / 2, 0.0, [0, 0.0, 3.13], 8.75],
 };
 Object.assign(FRAMES, SHEET_VIEWS);
@@ -74,5 +74,5 @@ export function FitDragon({ skin, row, q }: { skin: string; row: boolean; q: URL
   useFrame(() => {
     if (parts && ++n > 6) (window as unknown as { __ready: boolean }).__ready = true;
   });
-  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm spine={row ? undefined : spec.feathers ? COIL : STANCE} />;
+  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm spine={row ? undefined : !spec.feathers ? STANCE : q.get('view') === 'sheet-phoenix' ? POSE : COIL} />;
 }

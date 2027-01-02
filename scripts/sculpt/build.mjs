@@ -4,6 +4,7 @@ import { writeGlb } from './write.mjs';
 import * as C from './crimson-head.mjs';
 import * as B from './body.mjs';
 import * as F from './phoenix-head.mjs';
+import * as FB from './phoenix-body.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -41,6 +42,9 @@ PARTS['bat-wing'] = () => writeGlb(`${OUT}/bat-wing.glb`, {
 PARTS['phoenix-head'] = () => writeGlb(`${OUT}/phoenix-head.glb`, {
   head: { ...jawed(mesh(F.head, { ...F.BOX, cell: CELL, paint: F.paint }), F), keep: 0.28, error: 0.0012 },
   horn: mesh(C.horn, { ...C.HORN_BOX, cell: CELL, paint: C.hornPaint }),
+});
+PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
+  block: { ...mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint }), keep: 0.13, error: 0.003 },
 });
 const want = process.argv.slice(2);
 await Promise.all(Object.entries(PARTS).filter(([k]) => !want.length || want.includes(k)).map(([, f]) => f()));
