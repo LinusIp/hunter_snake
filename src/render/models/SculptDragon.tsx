@@ -363,7 +363,8 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
           g.position.set(K.side, 0, 0);
           // about the body's length it beats, swept back; then it lies down in the air, its leading edge up
           g.quaternion.setFromEuler(tmp.e.set(K.pitch, -K.sweep - (f.alive ? 0 : 0.5) - rising * st.amp * 0.5, K.lift + beat * st.amp - hit * 0.3 - (f.alive ? 0 : 0.35), 'ZYX')).multiply(tmp.q.setFromAxisAngle(FORE, K.turn));
-          g.scale.set(K.size, K.size, K.size * (spec.feathers ? -1 : 1)); // the feathers' painted side up
+          const size = K.size * (calm && spec.feathers ? 1.4 : 1); // in play they stay small, out of the camera's way
+          g.scale.set(size, size, size * (spec.feathers ? -1 : 1)); // the feathers' painted side up
         } else if (hung) {
           // each where the pose puts it, in its own plane, rocking about the shoulder
           const m = i ? -1 : 1;
