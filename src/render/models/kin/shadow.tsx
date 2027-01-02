@@ -166,7 +166,7 @@ const glowMat = (kind: 'add' | 'dye' | 'core') => shared(`shadow-glow-${kind}`, 
   return m;
 });
 
-const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, color: '#c9c2ff' }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.25, sheen: 0.12, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.5)));
+const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, color: '#d6cdf0' }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.25, sheen: 0.12, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.5)));
 /** On the board the crest lies flat over the crown, and two smaller ones run on down the nape: seen from behind, a violet
  *  flame between the horns that hides nothing in front of the head. */
 const laidCrest = () => geo('shadow-crest-laid', () => {
@@ -314,30 +314,29 @@ export const shadow: Kin = {
       rimmed(m, low ? 0 : 0.35);
     } else if (clay === 'arm') rimmed(inky(m), low ? 0 : 0.2);
     else if (clay === 'feather') inky(m);
-    else if (m instanceof THREE.MeshPhysicalMaterial) {
-      if (clay === 'ink') {
-        m.specularIntensity = 0.2;
-        // the line of the mouth ends where the cheek turns away: it never stands out against what is behind
-        const own = m.onBeforeCompile;
-        m.onBeforeCompile = (s, r) => {
-          own.call(m, s, r);
-          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vRegion.r > 0.5 && vViewPosition.z > 0.0 && dot(normalize(vNormal), normalize(vViewPosition)) < 0.5) discard;');
-        };
-      }
+    else if (clay === 'ink') {
+      if (m instanceof THREE.MeshPhysicalMaterial) m.specularIntensity = 0.2;
+      // the line of the mouth ends where the cheek turns away: it never stands out against what is behind
+      const own = m.onBeforeCompile;
+      const key = m.customProgramCacheKey();
+      m.onBeforeCompile = (s, r) => {
+        own.call(m, s, r);
+        s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vRegion.r > 0.5 && vViewPosition.z > 0.0 && dot(normalize(vNormal), normalize(vViewPosition)) < 0.5) discard;');
+      };
+      m.customProgramCacheKey = () => `${key}-shadow-ink`; // without it another dragon's mouth could be drawn by this program
+    } else if (clay === 'eye') {
       // the pupils stay black: the sky they would mirror is painted on already
-      if (clay === 'eye') {
-        Object.assign(m, { specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
-        // the ball ends at the lids: beyond them it would stand out of the temple
-        const own = m.onBeforeCompile;
-        const key = m.customProgramCacheKey();
-        m.onBeforeCompile = (s, r) => {
-          own.call(m, s, r);
-          s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = position.xy;');
-          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBall;').replace('#include <map_fragment>', '#include <map_fragment>\nif (length((vBall + vec2(0.035, 0.0)) / vec2(0.83, 0.84)) > 1.0) discard;');
-        };
-        m.customProgramCacheKey = () => `${key}-lidded`;
-        shadowEye(m.map!, m.map === eyeTexture(DRAGONS.x_shadow!.eye, -1) ? -1 : 1);
-      }
+      Object.assign(m, { specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
+      // the ball ends at the lids: beyond them it would stand out of the temple
+      const own = m.onBeforeCompile;
+      const key = m.customProgramCacheKey();
+      m.onBeforeCompile = (s, r) => {
+        own.call(m, s, r);
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = position.xy;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBall;').replace('#include <map_fragment>', '#include <map_fragment>\nif (length((vBall + vec2(0.035, 0.0)) / vec2(0.83, 0.84)) > 1.0) discard;');
+      };
+      m.customProgramCacheKey = () => `${key}-lidded`;
+      shadowEye(m.map!, m.map === eyeTexture(DRAGONS.x_shadow!.eye, -1) ? -1 : 1);
     }
   },
   pose: POSE,

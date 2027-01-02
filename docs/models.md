@@ -183,6 +183,8 @@ through one interface, `Kin` in `kin/index.ts`:
   to stay under about 24,000 triangles there (`node scripts/cost.mjs`).
 - The wings' materials are made once per wing and patched to fold (`flapping`), so `feathers.clay` has to return a new one
   each time. Clay with its colours on its vertices goes through `keeping` (`sculpt.ts`), so that it keeps them in every land.
+- A `finish` that patches a shader has to give the material a `customProgramCacheKey` of its own; otherwise another dragon
+  with the same clay may be drawn by the patched program, or the patch may not show at all.
 - `gilt` (`kin/gilt.ts`) is the two-coloured body clay of Shadow and Sakura; Jade finishes its own.
 - A pose with `turns` bends its blocks into pieces of a ring (`bend: 'ring'` in `sculptClay`), so they meet face to face. On
   the board `bends.ts` turns the blocks, for all dragons alike.
