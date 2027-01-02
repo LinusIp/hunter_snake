@@ -19,7 +19,8 @@ import { softDot } from './sprites.ts';
 import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
 import { loadPaint } from './paint.ts';
-import { eyeBall, eyeMaterial, loadSculpt, plainClay, sculptClay } from './sculpt.ts';
+import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
+import { LID_OPEN, LID_TURN, lidClay, shutting } from './lids.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
 import { BoardPath, wrap, type Spot } from './path.ts';
 import { fingers, flapping, newFlap, turning, withTurns } from './bends.ts';
@@ -118,7 +119,8 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     if (spec.particles === 'embers') embered(clay);
     const chain = sculptClay(spec.body ?? spec.clay, spec.feathers ? { low, bend: kin?.pose.turns ? 'ring' : true, finished: !!kin } : { low, bend: true, ...SATIN });
     if (spec.feathers && !kin) gilded(chain);
-    const lid = plainClay(spec.clay.top);
+    const shut = { value: 0 };
+    const lid = lidClay(spec.lid ?? [spec.clay.top, spec.clay.top], spec.ink?.top ?? spec.clay.cavity, spec.particles === 'embers');
     const last = <T extends THREE.Material>(part: Clay, m: T): T => { if (m instanceof THREE.MeshStandardMaterial) kin?.finish?.(part, m, !!low); return m; };
     last('head', clay);
     last('body', chain);
@@ -152,11 +154,12 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       snowClay(mats.clay, undefined, 0.34);
       snowClay(mats.lash, undefined, 0.34);
       snowClay(mats.chain);
-      mats.lid.color.set('#ccd5ec');
     }
+    if (spec.feathers) shutting(mats.ink, spec.eyeAt, shut);
+    else shutting(mats.lash, spec.eyeAt, shut, true);
     turning(chain);
     turning(mats.plate);
-    return { ...mats, wings };
+    return { ...mats, wings, shut };
   }, [spec, kin, low, all]);
   useEffect(() => () => [...Object.values(M), ...M.wings.flatMap((w) => Object.values(w))].forEach((m) => m instanceof THREE.Material && m.dispose()), [M]);
   const batGeo = useMemo(() => spec.feathers ? null : { bones: fingers(parts.wing.bones!, false), skin: fingers(parts.wing.membrane!, true) }, [spec, parts]);
@@ -416,9 +419,10 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       }
       const ink = inked.current?.morphTargetInfluences;
       if (ink) ink[1] = -r.mood;
+      M.shut.value = r.blink;
       lids.current.forEach((l) => {
         if (!l) return;
-        l.rotation.x = LID_OPEN - r.blink * 2.9;
+        l.rotation.x = LID_OPEN - r.blink * LID_TURN;
         l.visible = r.blink > 0.01; // open, it is hidden inside the skull
       });
     }
@@ -653,7 +657,6 @@ function bendBlocks(links: Link[], n: number, T: Tmp, most: number, traced?: Spi
 /** half a shell: open, it cups the back of the eyeball inside the skull, where no side shows it */
 const LID = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
 const LID_LOW = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-const LID_OPEN = Math.PI / 2 + 0.08;
 
 interface Tmp { v: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3; z: THREE.Vector3; m: THREE.Matrix4; q: THREE.Quaternion; e: THREE.Euler; spots: Record<'p' | 'a' | 'b', Spot> }
 

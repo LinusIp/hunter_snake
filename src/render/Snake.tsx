@@ -34,6 +34,8 @@ export interface SnakeFrame {
   low?: boolean;
   /** 0..1: how far the jaw should open (food just ahead). */
   mouth?: number;
+  /** the lab only: holds the eyelids, 0 open to 1 shut */
+  shut?: number;
 }
 
 

@@ -35,7 +35,7 @@ export function stepReaction(r: Reaction, f: SnakeFrame | null, t: number, dt: n
   // blink every few seconds (a double blink now and then), and flutter when hit
   const p = (t + r.seed) % 4.3;
   const blinking = !still && (p < 0.12 || (p > 0.3 && p < 0.4 && Math.floor((t + r.seed) / 4.3) % 3 === 0) || (f.hitAge < 0.45 && f.hitAge % 0.2 < 0.1));
-  r.blink = damp(r.blink, blinking ? 1 : 0, 32, dt);
+  r.blink = f.shut ?? damp(r.blink, blinking ? 1 : 0, 32, dt);
   r.angry = f.raging || (!calm && (f.mouth ?? 0) > 0.5);
   r.hurt = f.hitAge < 0.9;
   const mood = f.raging ? -1 : r.hurt ? 0.8 : f.eatAge < 0.7 ? 0.6 : (f.mouth ?? 0) > 0.5 ? -0.55 : 0;

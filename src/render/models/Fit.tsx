@@ -128,7 +128,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
     const path = Array.from({ length: n + 1 }, (_, i) => (turn === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : turn === '2' && i > 1 ? S_BEND[Math.min(i, S_BEND.length + 1) - 2]! : { x: 0, z: i }));
     const t = Number(q.get('t') ?? 1);
     const at = performance.now() / 1000;
-    const f: SnakeFrame = { segments: path.slice(0, n), prev: t < 1 ? path.slice(1) : path.slice(0, n), t, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: q.get('dead') !== '1', eatAge: Number(q.get('eaten') ?? 99), hitAge: 99, powerAge: 99, fast: q.get('fast') === '1', still: q.get('live') !== '1', low: q.get('low') === '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
+    const f: SnakeFrame = { segments: path.slice(0, n), prev: t < 1 ? path.slice(1) : path.slice(0, n), t, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: q.get('dead') !== '1', eatAge: Number(q.get('eaten') ?? 99), hitAge: 99, powerAge: 99, fast: q.get('fast') === '1', still: q.get('live') !== '1', low: q.get('low') === '1', mouth: q.get('mouth') === '1' ? 1 : 0, shut: q.has('shut') ? Number(q.get('shut')) : undefined };
     if (q.get('walk') === '1') return () => walk(f, performance.now() / 1000 - at, n);
     return () => f;
   }, [q]);
