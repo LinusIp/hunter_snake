@@ -118,6 +118,8 @@ export interface EyePaint {
   iris2?: { at: [number, number]; r: [number, number] };
   /** the phoenix family's big round eye (`roundEye`): where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
   look?: [number, number];
+  /** the same for its twin (-x), when the two differ */
+  look2?: [number, number];
   /** its catch lights, when they are not the phoenix's: for the near (+x) eye and its twin, each x (towards the nose), y (up) and size in iris radii */
   glints?: [[number, number, number][], [number, number, number][]];
 }
@@ -257,7 +259,7 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const [lx, ly] = p.look ?? [0, 0];
+  const [lx, ly] = (side < 0 && p.look2) || p.look || [0, 0];
   const R = S * (p.size ?? 0.19);
   // +x on the canvas is towards the nose
   const X = S / 2 + lx * S;

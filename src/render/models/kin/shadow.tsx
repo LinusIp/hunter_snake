@@ -7,6 +7,7 @@ import { geo, shared } from '../clay.ts';
 import { softDot } from '../sprites.ts';
 import { arm, feathers, plume, plumeHalo, wingHalo } from './shadow-feathers.ts';
 import { coilGeo, coilMat } from './shadow-coil.ts';
+import { rimmed } from './shadow-rim.ts';
 import { POSE } from './shadow-pose.ts';
 
 type V = [number, number, number];
@@ -23,15 +24,15 @@ const mesh = (P: number[], C: number[], I?: number[]) => {
 const none = () => geo('shadow-none', () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)));
 
 /** The horn's middle line and thickness in head space, solved from both horns of the card together. */
-const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.15], [0.335, 0.42, -0.16, 0.17], [0.382, 0.51, -0.145, 0.165], [0.43, 0.6, -0.071, 0.145], [0.5, 0.67, 0.106, 0.122], [0.557, 0.735, 0.285, 0.102], [0.585, 0.835, 0.44, 0.075], [0.592, 0.945, 0.527, 0.046], [0.6, 1.065, 0.56, 0.01]];
+const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.17], [0.325, 0.42, -0.155, 0.178], [0.378, 0.515, -0.14, 0.158], [0.43, 0.6, -0.071, 0.138], [0.5, 0.67, 0.106, 0.12], [0.557, 0.735, 0.285, 0.104], [0.585, 0.835, 0.44, 0.075], [0.592, 0.945, 0.527, 0.046], [0.6, 1.065, 0.56, 0.01]];
 /** where one ring of horn ends and the next one starts, as fractions of its length */
-const RINGS = [0.3, 0.43, 0.56, 0.68];
-const DEEP = [1, 1, 0.6, 0.35];
+const RINGS = [0.19, 0.32, 0.455, 0.6];
+const DEEP = [0.6, 1, 1, 0.3];
 const horn = () => geo('shadow-horn', () => {
   const line = new THREE.CatmullRomCurve3(HORN.map(v), false, 'centripetal');
   const wide = new THREE.CatmullRomCurve3(HORN.map((h, i) => new THREE.Vector3(i, h[3], 0)), false, 'centripetal');
-  const ts = Array.from({ length: 33 }, (_, i) => i / 32).filter((t) => RINGS.every((r) => Math.abs(r - t) > 0.018));
-  for (const r of RINGS) ts.push(r - 0.016, r - 0.006, r, r + 0.005, r + 0.016);
+  const ts = Array.from({ length: 33 }, (_, i) => i / 32).filter((t) => RINGS.every((r) => Math.abs(r - t) > 0.016));
+  for (const r of RINGS) ts.push(r - 0.014, r - 0.007, r - 0.0025, r + 0.001, r + 0.005, r + 0.014);
   ts.sort((a, b) => a - b);
   const M = 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
@@ -45,14 +46,15 @@ const horn = () => geo('shadow-horn', () => {
     line.getTangent(t, t3);
     side.set(0, 0, 1).cross(t3).normalize();
     up.crossVectors(t3, side);
-    // each ring flares a little to its end, then the next starts from a groove
+    // cut, not swollen: each ring ends in a lit lip, and the next one starts a step lower behind a fine groove
     const next = RINGS.find((r) => r >= t) ?? 1;
     const last = [...RINGS].reverse().find((r) => r < t) ?? 0;
     const k = (t - last) / (next - last);
-    const ringed = t < RINGS[3]! + 0.02;
-    const groove = RINGS.reduce((m, r, j) => Math.max(m, DEEP[j]! * (1 - Math.abs(r - t) / 0.007)), 0);
-    const r = wide.getPoint(t).y * ((ringed ? 0.98 + 0.03 * k * k : 1) - 0.07 * groove);
-    c.copy(body).lerp(edge, ringed ? 0.55 * k ** 4 : 0).lerp(edge, 0.12 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
+    const ringed = t < RINGS[3]! + 0.01;
+    const deep = DEEP[RINGS.indexOf(next)] ?? 0;
+    const groove = RINGS.reduce((m, r, j) => Math.max(m, DEEP[j]! * (1 - Math.abs(r - t) / 0.006)), 0);
+    const r = wide.getPoint(t).y * ((ringed ? 1 + 0.025 * deep * k ** 3 : 1) - 0.055 * groove);
+    c.copy(body).lerp(edge, ringed ? 0.5 * deep * k ** 6 : 0).lerp(edge, 0.12 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
     for (let j = 0; j <= M; j++) {
       const a = (j / M) * Math.PI * 2;
       const q = p.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
@@ -64,43 +66,51 @@ const horn = () => geo('shadow-horn', () => {
   return mesh(P, C, I);
 });
 
-/** The crest: a pleated flame of glass-like clay, its ridge bright, its tip blue-white, and a smaller leaf each side. */
+/** The crest: a folded flame of glass-like clay, a band of light down its ridge, its tip blue-white; and a leaf each
+ *  side that runs down to the same point on the forehead. */
 type Station = [...V, half: number];
-const BLADE: Station[] = [[0, 0.265, -0.515, 0.004], [0, 0.36, -0.47, 0.05], [0, 0.46, -0.4, 0.115], [0, 0.55, -0.325, 0.16], [0, 0.66, -0.2, 0.158], [0, 0.79, -0.035, 0.1], [0, 0.94, 0.17, 0.002]];
-const LOBE: Station[] = [[0.1, 0.36, -0.33, 0.03], [0.125, 0.46, -0.22, 0.08], [0.155, 0.56, -0.1, 0.085], [0.185, 0.645, 0.01, 0.055], [0.21, 0.715, 0.14, 0.002]];
-type Tone = (t: number) => [edge: string, mid: string, ridge: string];
+const BLADE: Station[] = [[0, 0.29, -0.5, 0.006], [0, 0.36, -0.462, 0.055], [0, 0.45, -0.405, 0.112], [0, 0.56, -0.315, 0.155], [0, 0.69, -0.165, 0.15], [0, 0.81, -0.005, 0.095], [0, 0.945, 0.17, 0.003]];
+const OUTER: V[] = [[0.004, 0.285, -0.5], [0.07, 0.386, -0.475], [0.13, 0.463, -0.41], [0.19, 0.536, -0.28], [0.23, 0.61, -0.125], [0.25, 0.707, 0.011]];
+const INNER: V[] = [[0, 0.3, -0.505], [0.045, 0.4, -0.465], [0.07, 0.498, -0.395], [0.13, 0.631, -0.215], [0.182, 0.722, -0.1], [0.25, 0.712, 0.011]];
 const crest = () => geo('shadow-crest', () => {
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const c = new THREE.Color();
-  /** a leaf folded along its middle, its face towards `n` */
-  const leaf = (st: Station[], steps: number, n: THREE.Vector3, tone: Tone) => {
-    const line = new THREE.CatmullRomCurve3(st.map(v), false, 'centripetal');
-    const half = new THREE.CatmullRomCurve3(st.map((k, i) => new THREE.Vector3(i, k[3], 0)), false, 'centripetal');
+  /** a leaf between two edges, folded along its middle towards `n`; `tone`: outer edge, outer face, ridge, inner face, inner edge */
+  const leaf = (at: (t: number) => [THREE.Vector3, THREE.Vector3], steps: number, n: THREE.Vector3, tone: (t: number) => string[]) => {
     const rows = Array.from({ length: steps + 1 }, (_, i) => {
-      const t = i / steps;
-      const p = line.getPoint(t);
-      const w = Math.max(0.002, half.getPoint(t).y);
-      const across = line.getTangent(t).cross(n).normalize();
-      const at = (s: number, lift: number) => p.clone().addScaledVector(across, s * w).addScaledVector(n, lift);
-      const rise = Math.min(0.06, w * 0.45) + 0.012;
-      return { t, p: [-1, -0.5, 0, 0.5, 1].map((s) => at(s, (1 - Math.abs(s)) * rise + 0.012)), back: at(0, -Math.min(0.05, w * 0.4) - 0.01) };
+      const [a, b] = at(i / steps);
+      const w = a.distanceTo(b) / 2;
+      const rise = Math.min(0.055, w * 0.4) + 0.01;
+      const p = (s: number, lift: number) => a.clone().lerp(b, (1 - s) / 2).addScaledVector(n, lift);
+      return { c: tone(i / steps).map((h) => c.set(h).toArray()), p: [-1, -0.4, -0.07, 0.07, 0.4, 1].map((s) => p(s, (1 - Math.max(0, Math.abs(s) - 0.07) / 0.93) * rise + 0.01)), back: p(0, -Math.min(0.045, w * 0.35) - 0.008) };
     });
+    type Row = (typeof rows)[number];
     // one strip to a pleat: smooth along it, a crease between it and the next
-    const strip = (at: (r: (typeof rows)[number]) => THREE.Vector3, to: (r: (typeof rows)[number]) => THREE.Vector3, ca: number, cb: number) => {
+    const strip = (from: (r: Row) => THREE.Vector3, to: (r: Row) => THREE.Vector3, ca: number, cb: number) => {
       const base = P.length / 3;
       rows.forEach((r, i) => {
-        P.push(...at(r).toArray(), ...to(r).toArray());
-        for (const k of [ca, cb]) C.push(...c.set(tone(r.t)[k]!).toArray());
+        P.push(...from(r).toArray(), ...to(r).toArray());
+        C.push(...r.c[ca]!, ...r.c[cb]!);
         if (i < steps) { const q = base + i * 2; I.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
       });
     };
-    for (let j = 0; j < 4; j++) strip((r) => r.p[j]!, (r) => r.p[j + 1]!, 2 - Math.abs(j - 2), 2 - Math.abs(j - 1));
-    strip((r) => r.p[4]!, (r) => r.back, 0, 1);
-    strip((r) => r.back, (r) => r.p[0]!, 1, 0);
+    for (const [j, ca, cb] of [[0, 0, 1], [1, 1, 2], [2, 2, 2], [3, 2, 3], [4, 3, 4]] as const) strip((r) => r.p[j]!, (r) => r.p[j + 1]!, ca, cb);
+    strip((r) => r.p[5]!, (r) => r.back, 4, 4);
+    strip((r) => r.back, (r) => r.p[0]!, 0, 0);
   };
   const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.smoothstep(t, 0, 1)).getHexString()}`;
-  leaf(BLADE, 14, new THREE.Vector3(0, 0.5, -0.86), (t) => [mix('#6c10d0', '#6f86ff', (t - 0.74) * 3.9), mix('#9426ea', '#a8b8ff', (t - 0.72) * 3.6), mix('#e88af8', '#eceaff', (t - 0.68) * 3.2)]);
-  for (const s of [1, -1]) leaf(LOBE.map(([x, y, z, w]): Station => [x * s, y, z, w]), 9, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#4a10b8', '#6c2ce0', t), mix('#6418d6', '#8444f0', t), mix('#8430e8', '#b070fa', t)]);
+  const line = new THREE.CatmullRomCurve3(BLADE.map(v), false, 'centripetal');
+  const half = new THREE.CatmullRomCurve3(BLADE.map((k, i) => new THREE.Vector3(i, k[3], 0)), false, 'centripetal');
+  const n = new THREE.Vector3(0, 0.5, -0.86);
+  leaf((t) => {
+    const p = line.getPoint(t);
+    const across = line.getTangent(t).cross(n).normalize().multiplyScalar(Math.max(0.002, half.getPoint(t).y));
+    return [p.clone().add(across), p.clone().sub(across)];
+  }, 14, n, (t) => [mix('#8a24ea', '#7f9dff', (t - 0.6) * 3.2), mix('#b540f5', '#b9c8ff', (t - 0.6) * 2.8), mix('#f090f4', '#ffffff', (t - 0.45) * 2), mix('#cf62f6', '#dcc4ff', (t - 0.6) * 2.6), mix('#a638f2', '#c6b4ff', (t - 0.62) * 3)]);
+  for (const s of [1, -1]) {
+    const [o, i] = [OUTER, INNER].map((e) => new THREE.CatmullRomCurve3(e.map(([x, y, z]) => new THREE.Vector3(x * s, y, z)), false, 'centripetal')) as [THREE.CatmullRomCurve3, THREE.CatmullRomCurve3];
+    leaf((t) => [o.getPoint(t), i.getPoint(t)], 10, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#7a1ee6', '#8f86ff', (t - 0.72) * 3), mix('#8c28f4', '#9a8cff', (t - 0.75) * 3), mix('#b452fb', '#b0a0ff', (t - 0.6) * 2.4), mix('#b350f8', '#ab98ff', (t - 0.7) * 3), mix('#a444f2', '#a79aff', (t - 0.7) * 3)]);
+  }
   return mesh(P, C, I);
 });
 const crestMat = (low: boolean) => shared(`shadow-crest-${low}`, () => {
@@ -181,9 +191,17 @@ const Body = ({ low }: { low: boolean }) => <mesh geometry={coilGeo()} material=
 
 export const shadow: Kin = {
   horn,
-  hornMaterial: (low) => shared(`shadow-horn-${low}`, () => (low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.7, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }))),
+  hornMaterial: (low) => shared(`shadow-horn-${low}`, () => rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45)),
   crest: none,
   ears: none,
+  tune: (m, low) => {
+    rimmed(m.clay, low ? 0 : 0.4);
+    rimmed(m.chain, low ? 0 : 0.35);
+    rimmed(m.arm, low ? 0 : 0.5);
+    if (m.ink instanceof THREE.MeshPhysicalMaterial) m.ink.specularIntensity = 0.2;
+    // the pupils stay black: the sky they would mirror is painted on already
+    for (const e of [m.eye, m.eye2]) if (e) { e.specularIntensity = 0.25; e.clearcoat = 0; e.emissiveIntensity = 0.4; }
+  },
   Head,
   Body,
   Air,

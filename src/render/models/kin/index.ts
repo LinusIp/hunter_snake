@@ -18,6 +18,8 @@ export interface Kin {
   /** the feathered wing, its arm and its halo, and the tail's plume, when they are not the shared ones (same frames as in plumage.ts) */
   wing?: { feathers(far: boolean): THREE.BufferGeometry; arm(far: boolean): THREE.BufferGeometry; halo(far: boolean): THREE.BufferGeometry };
   plume?: { feathers(): THREE.BufferGeometry; halo(): THREE.BufferGeometry };
+  /** last touches to the dragon's own materials, before they are first used */
+  tune?(mats: { clay: THREE.MeshStandardMaterial; chain: THREE.MeshStandardMaterial; arm: THREE.MeshStandardMaterial; ink: THREE.MeshStandardMaterial; eye: THREE.MeshPhysicalMaterial; eye2: THREE.MeshPhysicalMaterial | null }, low: boolean): void;
   /** whatever else the head wears: brows, blossoms, gold. Drawn inside the head's group. */
   Head?: React.FC<{ low: boolean }>;
   /** an ornament on body blocks, in the block's own unit space (x across, +y its back, -y its belly, +z the tail) */

@@ -10,7 +10,7 @@ export const EYE_R = [0.146, 0.161];
 const [SN, CS] = [Math.sin(EYE_OUT), Math.cos(EYE_OUT)];
 
 /** the mouth from the front: flat under the nose, up over the cheek, then a small hook down at the corner */
-const LINE = [[-0.1, -0.252], [0, -0.246], [0.1, -0.252], [0.17, -0.238], [0.23, -0.204], [0.28, -0.17], [0.315, -0.158], [0.345, -0.167], [0.365, -0.188], [0.38, -0.215]];
+const LINE = [[-0.1, -0.24], [0, -0.233], [0.1, -0.24], [0.17, -0.23], [0.23, -0.204], [0.28, -0.17], [0.315, -0.158], [0.345, -0.167], [0.365, -0.188], [0.38, -0.215]];
 const smile = (x) => {
   const i = clamp(LINE.findIndex((k) => x < k[0]) - 1, 1, LINE.length - 2);
   const at = (j) => LINE[clamp(j, 0, LINE.length - 1)];
@@ -30,8 +30,8 @@ const fromEye = (a, b, c) => [EYE[0] + a * CS + c * SN, EYE[1] + b, EYE[2] + a *
 /** the skull and muzzle, before brows, ears, eyes and mouth */
 function bare(x, y, z) {
   const back = ss(-0.3, 0.25, z);
-  const wide = mix(1, 0.92, ss(0, -0.5, z)) * mix(1, mix(0.96, 0.82, back), ss(0.05, 0.5, y)) * mix(1, 0.9, ss(0, -0.3, y));
-  let d = roundBox(x / wide, y - 0.095 + 0.05 * ss(-0.05, -0.45, z) * ss(0.2, 0.45, y), z + 0.09 + 0.05 * ss(0, -0.3, y) * back, 0.475, 0.37, 0.375, 0.21);
+  const wide = mix(1, 0.92, ss(0, -0.5, z)) * mix(1, mix(1.03, 0.86, back), ss(0.05, 0.5, y)) * mix(1, 0.9, ss(0, -0.3, y));
+  let d = roundBox(x / wide, y - 0.095 + 0.05 * ss(-0.05, -0.45, z) * ss(0.2, 0.45, y), z + 0.09 + 0.05 * ss(0, -0.3, y) * back, 0.475, 0.37, 0.375, mix(0.21, 0.17, ss(0.1, 0.35, y)));
   // cheeks: full under the eyes, drawn in towards the throat
   d = smin(d, ellipsoid(x - 0.3, y + 0.09, z + 0.25, 0.165, 0.15, 0.18), 0.2);
   // the nape: on the board it reaches back into the first block of the body
@@ -54,7 +54,7 @@ const onFace = (a, b, lift) => {
   return fromEye(a, b, c + lift);
 };
 /** the brow, outer end to inner: [across, up, lift off the clay, half its height] in the eye's axes */
-const BROW = spline([[0.152, 0.145, -0.02, 0.036], [0.115, 0.187, 0, 0.05], [0.035, 0.207, 0.012, 0.058], [-0.05, 0.194, 0.018, 0.06], [-0.14, 0.15, 0.014, 0.057], [-0.232, 0.096, -0.004, 0.048]].map(([a, b, l, r]) => [a, b, eyeSpace(...onFace(a, b, l))[2], r]), 18);
+const BROW = spline([[0.15, 0.17, -0.085, 0.03], [0.11, 0.2, -0.03, 0.066], [0.035, 0.216, 0.02, 0.096], [-0.055, 0.194, 0.034, 0.1], [-0.145, 0.142, 0.028, 0.082], [-0.238, 0.088, 0.004, 0.052]].map(([a, b, l, r]) => [a, b, eyeSpace(...onFace(a, b, l))[2], r]), 18);
 /** how far from the brow's line a point lies, less its half height; and how far in front of its middle */
 const browSpace = (x, y, z) => {
   const [a, b, c] = eyeSpace(x, y, z);
@@ -71,7 +71,7 @@ const browSpace = (x, y, z) => {
   }
   return m;
 };
-/** a clay slab with a flat top that catches the light */
+/** a clay slab: a steep face over the eye, and a top that melts into the forehead */
 const brow = (x, y, z) => {
   const [d, c] = browSpace(x, y, z);
   const r = 0.026;
@@ -80,7 +80,7 @@ const brow = (x, y, z) => {
 };
 
 /** the ear: a cupped leaf out to the side, its tip a little up; its inside faces forward */
-const EAR = { at: [0.4, 0.2, 0.06], turn: 0.42 };
+const EAR = { at: [0.4, 0.2, 0.06], turn: 0.3 };
 const earSpace = (x, y, z) => {
   const dx = x - EAR.at[0]; const dy = y - EAR.at[1]; const dz = z - EAR.at[2];
   const c = Math.cos(EAR.turn); const s = Math.sin(EAR.turn);
@@ -88,62 +88,72 @@ const earSpace = (x, y, z) => {
   // swept back as it goes out
   return [u, v, dz - 0.35 * u];
 };
-const earRim = (u) => 0.125 * Math.sqrt(clamp((u + 0.06) / 0.16)) * Math.sqrt(clamp((0.41 - u) / 0.26)) * mix(1, 0.85, ss(0.22, 0.4, u)) + 0.004;
+/** its middle line curls up towards the tip; the lower edge waves */
+const earMid = (u) => 0.1 * clamp(u / 0.42) ** 2;
+const earRim = (u) => 0.13 * Math.sqrt(clamp((u + 0.08) / 0.16)) * clamp((0.44 - u) / 0.3) ** 0.58 + 0.006;
+const torn = (u) => 0.014 * ss(0.05, 0.12, u) * ss(0.4, 0.3, u) * Math.sin(u * 42 + 1);
+/** how far outside the ear's outline (u, v) lies */
+const earEdge = (u, v) => { const d = v - earMid(u); return d > 0 ? d - earRim(u) : -d - earRim(u) * 1.08 - torn(u); };
 const ear = (x, y, z) => {
   const [u, v, w] = earSpace(x, y, z);
-  if (u < -0.15 || u > 0.6 || Math.abs(v) > 0.4) return 0.1;
-  const mid = 0.05 * ss(0.1, 0.4, u);
-  const r = earRim(u);
-  const dish = 0.05 * (1 - clamp(Math.abs(v - mid) / 0.12) ** 2) * ss(-0.02, 0.12, u) * ss(0.47, 0.28, u);
-  const side = Math.max(Math.abs(v - mid) - r, u - 0.45, -u - 0.1);
+  if (u < -0.15 || u > 0.6 || Math.abs(v) > 0.45) return 0.1;
+  const dish = 0.06 * (1 - clamp(Math.abs(v - earMid(u)) / 0.13) ** 2) * ss(-0.02, 0.12, u) * ss(0.47, 0.28, u);
+  const side = Math.max(earEdge(u, v), u - 0.46, -u - 0.1);
   const t = Math.abs(w - dish) - mix(0.03, 0.012, ss(0, 0.4, u));
-  return (Math.min(Math.max(side + 0.02, t + 0.02), 0) + Math.hypot(Math.max(side + 0.02, 0), Math.max(t + 0.02, 0)) - 0.02) * 0.75;
+  return (Math.min(Math.max(side + 0.02, t + 0.02), 0) + Math.hypot(Math.max(side + 0.02, 0), Math.max(t + 0.02, 0)) - 0.02) * 0.65;
 };
 /** a small fold of hide above the ear */
 const fold = (x, y, z) => { const [u, v, w] = earSpace(x, y, z); return ellipsoid((u - 0.06) * 0.92 + (v - 0.17) * 0.39, (v - 0.17) * 0.92 - (u - 0.06) * 0.39, w - 0.05, 0.13, 0.05, 0.035); };
+const browed = (x, y, z) => {
+  const [, , v, t] = browSpace(x, y, z);
+  return smin(bare(x, y, z), brow(x, y, z), 0.016 + 0.05 * ss(0, 0.07, v) + 0.11 * ss(0.34, 0, t) * ss(-0.05, 0.02, v));
+};
 /** the block before the eyes, mouth and nostrils are cut */
-const lump = (x, y, z) => smin(smin(bare(x, y, z), brow(x, y, z), 0.022), x > 0.3 ? smin(ear(x, y, z), fold(x, y, z), 0.01) : 1, 0.03);
+const lump = (x, y, z) => smin(browed(x, y, z), x > 0.3 ? smin(ear(x, y, z), fold(x, y, z), 0.01) : 1, 0.03);
 
 const ring = (a, b) => (Math.hypot(a / EYE_R[0], b / EYE_R[1]) - 1) * 0.16;
 const socket = (x, y, z) => { const [a, b, c] = eyeSpace(x, y, z); return Math.max(ring(a, b), -c - 0.09); };
 const gape = (x) => ss(0.29, 0.05, x);
 const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape(x)) - SLOT * 0.5 * gape(x), x - 0.29, z + 0.25, -l - mix(0.03, 0.2, gape(x)));
 /** a nostril's own axes: it leans outward as it rises */
-const nostril = (x, y, z) => ellipsoid((x - 0.125) * 0.8 - (y + 0.135) * 0.6, (y + 0.135) * 0.8 + (x - 0.125) * 0.6, z + 0.67, 0.021, 0.034, 0.07);
+const nostril = (x, y, z) => ellipsoid((x - 0.125) * 0.8 - (y + 0.135) * 0.6, (y + 0.135) * 0.8 + (x - 0.125) * 0.6, z + 0.67, 0.028, 0.042, 0.075);
 /** the corner of the mouth is pressed in with a thumbnail */
 const crease = (x, y, z) => limb(x, y, z, [0.325, -0.162, -0.42], [0.37, -0.2, -0.36], 0.01, 0.005);
 const cuts = (l, x, y, z) => smax(smax(l, -nostril(x, y, z), 0.02), -crease(x, y, z), 0.02);
 export function head(X, y, z) {
   const x = Math.abs(X);
   const l = lump(x, y, z);
-  return smax(smax(cuts(l, x, y, z), -mouth(x, y, z, l), 0.02), -socket(x, y, z), 0.012);
+  const d = smax(smax(cuts(l, x, y, z), -mouth(x, y, z, l), 0.02), -socket(x, y, z), 0.012);
+  // the brow hangs over the top of the eye, clear of the lens and its lid
+  return z < 0 && y > 0 ? smin(d, smax(brow(x, y, z), 0.022 - eyeSpace(x, y, z)[2], 0.01), 0.006) : d;
 }
 /** r = the violet-grey lower face and the ears' insides, g = cavities, b = where the light pools */
 export function paint(X, y, z) {
   const x = Math.abs(X);
   const deep = Math.max(ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0), 0.9 * ss(0.012, -0.01, nostril(x, y, z)));
-  const low = 0.65 * ss(0.02, -0.28, y);
+  const low = 0.42 * ss(0.02, -0.28, y);
   const b = brow(x, y, z);
   const ridge = ss(0.03, 0.004, b);
   // light along the edge where the brow's front turns into its top
   const [bd, bc, bv, bt] = browSpace(x, y, z);
   const crown = bc > 0 && bv > 0 ? ss(0.022, 0.006, Math.abs(bd + 0.012)) * ss(0.4, 0.8, bt) * ss(0.02, 0.005, b) : 0;
   const [u, v, w] = earSpace(x, y, z);
-  const hollow = Math.abs(v - 0.05 * ss(0.1, 0.4, u)) - earRim(u);
-  const inEar = x > 0.4 && u < 0.5 && w < 0.045 && ear(x, y, z) < 0.01 ? ss(0.1, 0.17, u) * ss(-0.02, -0.06, hollow) : 0;
-  const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.3, z < -0.5 ? 0.85 * ss(0.03, 0.003, Math.abs(y + 0.072)) * ss(0.215, 0.18, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.6 * ss(0.03, 0.003, Math.abs(y - 0.03)) * ss(0.19, 0.16, x) : 0) * (1 - ridge);
+  // violet strands in the hollow of the ear
+  const strand = 0.45 + 0.55 * Math.sin((v - earMid(u)) * 95 - u * 22);
+  const inEar = x > 0.4 && u < 0.5 && w < 0.055 && ear(x, y, z) < 0.01 ? ss(0.06, 0.16, u) * ss(0.4, 0.3, u) * ss(-0.02, -0.055, earEdge(u, v)) * ss(0.07, 0.0, v - earMid(u)) * strand : 0;
+  const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.3, z < -0.5 ? 0.85 * ss(0.03, 0.003, Math.abs(y + 0.072)) * ss(0.215, 0.18, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.3 * ss(0.045, 0.003, Math.abs(y - 0.03)) * ss(0.19, 0.16, x) : 0) * (1 - ridge);
   return [Math.max(low, inEar), Math.max(deep, 0.35 * ridge * (1 - crown)), Math.max(lit, crown)];
 }
 
 // ------------------------------------------------------------------ the ink: upper lids and the mouth
 export function inkAt(X, y, z) {
   const x = Math.abs(X);
-  const l = smin(bare(x, y, z), brow(x, y, z), 0.022);
+  const l = bare(x, y, z); // behind the brow
   const [a, b, c] = eyeSpace(x, y, z);
   const e = ring(a, b);
   const up = b / Math.hypot(a, b, 1e-6);
-  const heavy = ss(a > 0 ? 0.1 : -0.3, 0.6, up) * (1 - 0.5 * ss(0.05, 0.13, a));
-  return smax(Math.max(-0.003 - 0.032 * heavy - e, e - 0.012 * heavy, -c - 0.07), l - 0.008, 0.006) + (heavy < 0.03 ? 1 : 0);
+  const heavy = ss(a > 0 ? 0.1 : -0.3, 0.6, up) * (1 - 0.75 * ss(0.02, 0.12, a));
+  return smax(Math.max(-0.003 - 0.07 * heavy - e, e - 0.012 * heavy, -c - 0.07, c - 0.017), l - 0.008, 0.006) + (heavy < 0.03 ? 1 : 0);
 }
 export const ink = (x, y, z) => inkAt(x, y, z);
 export const inkPaint = () => [0, 0, 0];
@@ -162,7 +172,7 @@ function sweep(line, r0, taper) {
     const t = b.map((c, k) => c - a[k]);
     const n = unit([f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)]);
     const s = unit([t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]]);
-    const r = r0 * Math.sqrt(Math.min(1, (Math.min(i, N - i) + 0.3) / taper));
+    const r = (typeof r0 === 'function' ? r0(i / N) : r0) * Math.sqrt(Math.min(1, (Math.min(i, N - i) + 0.3) / taper));
     for (let k = 0; k < M; k++) {
       const w = (k / M) * Math.PI * 2;
       const d = [0, 1, 2].map((c) => s[c] * Math.cos(w) + n[c] * Math.sin(w));
@@ -186,7 +196,7 @@ export function lines() {
   const run = [0];
   for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(...fine[i].map((c, k) => c - fine[i - 1][k])));
   const N = 120;
-  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.007, 5)];
+  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), (t) => mix(0.0042, 0.0085, ss(0.15, 0.42, Math.abs(t - 0.5))), 5)];
   for (const side of [1, -1]) {
     out.push(sweep(Array.from({ length: 49 }, (_, i) => {
       const w = mix(0.1, -Math.PI - 0.1, i / 48);
@@ -195,7 +205,7 @@ export function lines() {
       for (let k = 0; k < 90; k++) c -= lump(...fromEye(a, b, c)) * 0.7;
       const [x, y, z] = fromEye(a, b, c - 0.002);
       return [x * side, y, z];
-    }), 0.006, 10));
+    }), 0.0042, 14));
   }
   return out;
 }

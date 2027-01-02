@@ -119,8 +119,9 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       snowClay(mats.bone, spec.clay.under);
       mats.lid.color.set('#ccd5ec');
     }
+    kin?.tune?.(mats, !!low);
     return mats;
-  }, [spec, low, parts]);
+  }, [spec, kin, low, parts]);
   useEffect(() => () => Object.values(M).forEach((m) => m?.dispose()), [M]);
 
   // the shared block, with this dragon's own bend per block
