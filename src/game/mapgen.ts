@@ -404,3 +404,12 @@ export function generateMap(seed: number, opts: GenOptions): string[] {
   }
   return toStrings(g);
 }
+
+/** The same repairs for a hand-drawn board: no arrows into walls, no slides into trouble, nothing walled off. */
+export function tidy(rows: string[]): string[] {
+  const g = fromStrings(rows);
+  fixArrows(g);
+  keepConnected(g);
+  fixIce(g);
+  return toStrings(g);
+}
