@@ -42,7 +42,7 @@ export function FitCam({ view }: { view: string }) {
 export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
-  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48 }), []);
+  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5 }), []);
   const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, metalness: 0.12, sheen: 0.05 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;

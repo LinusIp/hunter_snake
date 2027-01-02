@@ -75,10 +75,11 @@ const BEND = 'transformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) 
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; roughness?: number; metalness?: number; sheen?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
+  if (o.gloss !== undefined && m instanceof THREE.MeshPhysicalMaterial) m.specularIntensity = o.gloss;
   const u = { tPaint: { value: o.map ?? null }, cTop: { value: new THREE.Color(c.top) }, cUnder: { value: new THREE.Color(c.under) }, cCavity: { value: new THREE.Color(c.cavity) }, cAccent: { value: new THREE.Color(c.accent ?? c.top) } };
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
