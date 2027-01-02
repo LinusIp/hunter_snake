@@ -2,7 +2,7 @@
 // an optional morph target (the jaw opening).
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { quantize, reorder, simplify, weld } from '@gltf-transform/functions';
+import { quantize, reorder, simplifyPrimitive, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier, MeshoptDecoder } from 'meshoptimizer';
 import { mkdirSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -19,7 +19,10 @@ export async function writeGlb(path, meshes) {
     scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
   }
   const { keep = 0.3, error = 0.001 } = Object.values(meshes)[0];
-  await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: keep, error }), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10 }));
+  await doc.transform(weld());
+  // a mesh marked `raw` was built loop by loop to its final shape: it is kept as it is
+  for (const m of doc.getRoot().listMeshes()) if (keep < 1 && !meshes[m.getName()].raw) for (const p of m.listPrimitives()) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: keep, error });
+  await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10 }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   mkdirSync(dirname(path), { recursive: true });
   await new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }).write(path, doc);

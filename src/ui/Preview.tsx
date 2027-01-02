@@ -4,6 +4,7 @@ import { SoftEnvironment } from '../render/GameScene.tsx';
 import * as THREE from 'three';
 import { ITEM_BY_ID, type HatItem, type SkinItem, type TrailItem } from '../shared/catalog.ts';
 import { SnakeBody, type SnakeFrame } from '../render/Snake.tsx';
+import { standing } from '../render/models/ShopPose.tsx';
 import type { Look } from '../render/GameScene.tsx';
 import type { Vec } from '../game/types.ts';
 
@@ -18,26 +19,30 @@ function Env() {
 }
 
 /** Keeps the whole stand in view, whatever the shape of the frame. */
-function FitCamera({ low }: { low?: boolean }) {
+function FitCamera({ low, tall }: { low?: boolean; tall?: boolean }) {
   const { camera, size } = useThree();
   useEffect(() => {
     const k = Math.max(1, 0.96 / (size.width / size.height));
     // the shop's stage is seen from lower down, like a figure on a plinth
-    if (low) camera.position.set(0, 4.4 * k, 9.2 * k);
+    if (tall) camera.position.set(0, 3.2 * k, 10.2 * k);
+    else if (low) camera.position.set(0, 4.4 * k, 9.2 * k);
     else camera.position.set(0, 6.3 * k, 8.4 * k);
-    camera.lookAt(0, low ? -0.6 : -0.25, 0);
-  }, [camera, size, low]);
+    camera.lookAt(0, tall ? 1.35 : low ? -0.6 : -0.25, 0);
+  }, [camera, size, low, tall]);
   return null;
 }
 
 function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow?: string }) {
+  // the dragons stand up, as in their concept art; the block snakes lie in an S
+  const spine = standing(look.skin);
+  const size = spine ? (spine.placed ? 1.28 : 1.38) : 1; // wings spread take more room
   const g = useRef<THREE.Group>(null);
   const clock = useRef(0);
   useFrame((_, d) => {
     // turn slowly from side to side, so the face stays in view
     if (!g.current) return;
     clock.current += spin ? d : 0;
-    g.current.rotation.y = 2.75 + Math.sin(clock.current * 0.45) * 0.75;
+    g.current.rotation.y = (spine ? Math.PI + 0.5 : 2.75) + Math.sin(clock.current * 0.45) * (spine ? 0.6 : 0.75);
   });
   const frame = useMemo(() => {
     const f: SnakeFrame = { segments: PATH, prev: PATH, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false };
@@ -56,8 +61,8 @@ function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow?: string 
   const trail = look.trail ? (ITEM_BY_ID.get(look.trail) as TrailItem) : null;
   return (
     <group ref={g}>
-      <group position={[0, 0, 0]}>
-        <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail />
+      <group position={[0, (size - 1) / 2, 0]} scale={size}>
+        <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail spine={spine} />
       </group>
       {glow ? (
         <>
@@ -99,7 +104,7 @@ export function Preview({ look, paint, className = '', spin = true, glow }: { lo
     <div className={className}>
       <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, 6.5, 7.5], fov: 40 }} gl={{ antialias: true, alpha: !paint, toneMapping: THREE.NeutralToneMapping }}>
         {paint && <color attach="background" args={[paint]} />}
-        <FitCamera low={!!glow} />
+        <FitCamera low={!!glow} tall={!!standing(look.skin)} />
         <Env />
         <ambientLight intensity={glow ? 0.45 : 0.6} />
         <directionalLight position={[4, 8, 5]} intensity={glow ? 1.9 : 1.6} castShadow shadow-mapSize={[1024, 1024]} />
