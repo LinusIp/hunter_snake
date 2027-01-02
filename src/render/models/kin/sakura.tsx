@@ -87,12 +87,12 @@ function Head({ low }: { low: boolean }) {
 }
 
 /** the light round the shining petal at each wing's tip */
-const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff8fc4', transparent: true, opacity: 0.9, depthWrite: false }));
+const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff6fae', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
 
 export const sakura: Kin = {
   horn,
   hornMaterial,
-  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.58, material: shine } },
+  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.5, material: shine } },
   Head,
   Air,
   pose: { ...SAKURA_POSE, embers: DRIFT },

@@ -35,9 +35,9 @@ function lump(x, y, z) {
   d = smin(d, roundBox(x, y - 0.13, z + 0.34 - 0.4 * (y - 0.27), mix(0.15, 0.185, ss(0, 0.35, y)), 0.28, 0.13, 0.055), 0.055);
   // the muzzle: its front falls back to a small chin
   const hw = 0.165;
-  d = smin(d, roundBox(x * (0.24 / hw), y + 0.2, z + 0.405 - 0.25 * Math.max(0, -0.16 - y), 0.24, 0.145, 0.215, 0.125), 0.16);
+  d = smin(d, roundBox(x * (0.24 / hw), y + 0.2, z + 0.405 - 0.25 * Math.max(0, -0.16 - y), 0.24, 0.14, 0.215, 0.13), 0.21);
   // and the lips between muzzle and cheek
-  return smin(d, ellipsoid(x - 0.2, y + 0.185, z + 0.37, 0.155, 0.15, 0.17), 0.14);
+  return smin(d, ellipsoid(x - 0.2, y + 0.185, z + 0.37, 0.155, 0.15, 0.17), 0.18);
 }
 /** a point in the eye's own axes: across (outward), up, and out of the head */
 function eyeSpace(x, y, z) {

@@ -79,9 +79,6 @@ const placed = P.slice(1).map((b, i): NonNullable<Spine['placed']>[number] => {
   return [mid.toArray(), back.toArray(), along.toArray(), w, w, R * turn];
 });
 
-/** how far off square the blocks still meet: [world units each joint moved, radians off], for checking */
-export const SLACK = P.map((p, i) => [p.distanceTo(SEEN[i]!), i ? P[i]!.clone().sub(P[i - 1]!).normalize().angleTo(CROSS[i]!.clone().add(CROSS[i - 1]!).normalize()) : 0]);
-
 export const SAKURA_POSE: Spine = {
   head: card(106, 76, 0.35).toArray(),
   look: [-0.11, -0.12, 0.13],
