@@ -45,6 +45,11 @@ export function Radar({ session, head, body }: { session: Session; head: string;
       });
       for (const p of s.pickups) if (seen(p.pos.x, p.pos.z)) dot(p.pos.x, p.pos.z, 0.62, '#ffc43d');
       for (const e of s.enemies) if (seen(e.pos.x, e.pos.z)) dot(e.pos.x, e.pos.z, e.kind === 'boss' ? 1 : 0.6, e.kind === 'villager' ? '#9be27f' : '#ff4b3a');
+      // a pale edge all round the body, so a dark snake shows on a dark land and a white one on snow
+      g.fillStyle = '#2b190d';
+      for (const p of s.snake) g.fillRect(at(p.x) - 4, at(p.z) - 4, K + 8, K + 8);
+      g.fillStyle = '#fff6e1';
+      for (const p of s.snake) g.fillRect(at(p.x) - 2, at(p.z) - 2, K + 4, K + 4);
       for (let i = s.snake.length - 1; i >= 0; i--) {
         const p = s.snake[i]!;
         g.fillStyle = i ? body : head;
