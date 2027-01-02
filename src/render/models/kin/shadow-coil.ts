@@ -13,7 +13,7 @@ const RING: [number, number, number][] = [
   [0.4, -0.44, 3], [0.375, -0.467, 3], [0.325, -0.484, 4], [0.24, -0.498, 4], [0.12, -0.505, 4], [0, -0.507, 4],
 ];
 /** brightness of the belly plates, head end and tail end, from the chin down; the last one goes on to the tail */
-const LIGHT: [number, number][] = [[0.3, 0.38], [0.42, 0.52], [0.55, 0.78], [1.15, 1], [1.06, 0.66], [0.72, 0.6], [0.42, 0.34], [0.34, 0.32], [0.32, 0.32]];
+const LIGHT: [number, number][] = [[0.24, 0.32], [0.34, 0.42], [0.42, 0.72], [1.15, 1], [1.08, 0.6], [0.6, 0.48], [0.38, 0.32], [0.32, 0.3], [0.3, 0.3]];
 const EDGE = 0.05; // how far from a seam the clay rounds off
 
 const coil = () => geo('shadow-coil', () => {
@@ -23,7 +23,7 @@ const coil = () => geo('shadow-coil', () => {
   const cols = [...RING.map(([x, y, k]) => [x, y, k] as const), ...RING.slice(1, -1).reverse().map(([x, y, k]) => [-x, y, k] as const)];
   const M = cols.length;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [back, groove, bevel, edge, plate, deep] = ['#2b2741', '#0e0817', '#8a30d6', '#c855fb', '#a632ee', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [back, groove, bevel, edge, plate, deep] = ['#211b38', '#0e0817', '#7828bd', '#c855fb', '#a632ee', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
   const [seamB, seamC, dusk] = [new THREE.Color('#241038'), new THREE.Color('#5c1c94'), new THREE.Color('#6a35b8')];
   const [x, y, z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -56,7 +56,7 @@ const coil = () => geo('shadow-coil', () => {
     const to = marks[n]?.i ?? N;
     const [l0, l1] = LIGHT[Math.min(n, LIGHT.length - 1)]!;
     const light = l0 + (l1 - l0) * ((t - from) / (to - from));
-    const tail = 0.75 * THREE.MathUtils.smoothstep(t, N - 7, N - 2);
+    const tail = 0.5 * THREE.MathUtils.smoothstep(t, N - 7, N - 2);
     for (const [cx, cy, kind] of cols) {
       const low = kind > 1;
       const d = low ? belly : full;
@@ -65,7 +65,7 @@ const coil = () => geo('shadow-coil', () => {
       const swell = 0.014 * Math.min(1, d / 0.16);
       const [w, h] = [s.x - 2 * cut + swell, s.y - 2 * cut + swell];
       P.push(p.x + x.x * cx * w + y.x * cy * h, p.y + x.y * cx * w + y.y * cy * h, p.z + x.z * cx * w + y.z * cy * h);
-      if (kind === 0) c.copy(back).lerp(dusk, tail * THREE.MathUtils.smoothstep(y.y * cy + x.y * cx, 0, 0.45)); // the tail's upper side is lit violet
+      if (kind === 0) c.copy(back).lerp(dusk, tail * THREE.MathUtils.smoothstep(y.y * cy + x.y * cx, 0.2, 0.48)); // the tail's upper side is lit violet
       else if (kind === 1) c.copy(seamB);
       else c.copy(kind < 2 ? seamC : kind === 2 ? bevel : kind === 3 ? edge : plate).multiplyScalar(light);
       // the lit lip of a plate, just inside its seam
@@ -97,5 +97,5 @@ const coil = () => geo('shadow-coil', () => {
 export const coilGeo = coil;
 export const coilMat = (low: boolean) => shared(`shadow-coil-${low}`, () => {
   const o = { vertexColors: true, roughness: 0.46 };
-  return rimmed(low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.25, clearcoatRoughness: 0.4, specularIntensity: 0.7 }), low ? 0 : 0.5);
+  return rimmed(low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.25, clearcoatRoughness: 0.4, specularIntensity: 0.55 }), low ? 0 : 0.5);
 });

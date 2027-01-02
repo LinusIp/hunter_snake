@@ -144,15 +144,16 @@ const glowMat = () => shared('shadow-glow', () => {
 const Head = ({ low }: { low: boolean }) => (
   <>
     <mesh geometry={crest()} material={crestMat(low)} castShadow />
-    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.08, 0.78, 0.14], 0.9, '#131366']])} material={glowMat()} frustumCulled={false} />}
+    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.09, 0.8, 0.2], 1.0, '#0b0b44'], [[0.09, 0.84, 0.22], 0.5, '#10125c']])} material={glowMat()} frustumCulled={false} />}
   </>
 );
 
 /** What hangs in the air on the card: a bright shard behind the cheek, a star below it, one more out front, and sparks.
  *  [middle, half length, half width, lean (radians, as the card sees it), heart and rim colours] */
 const SHARDS: [at: V, long: number, wide: number, lean: number, heart: string, rim: string][] = [
-  [[0.444, 2.218, 0.793], 0.27, 0.09, 0.42, '#ffffff', '#c9b6ff'],
+  [[0.444, 2.218, 0.793], 0.27, 0.095, 0.42, '#ffffff', '#e2c4ff'],
   [[0.011, 1.728, 0.449], 0.15, 0.1, 0.3, '#ffffff', '#a99cff'], [[0.04, 1.77, 0.47], 0.11, 0.07, -1.0, '#f4eeff', '#9c86ff'],
+  [[0.02, 1.73, 0.44], 0.26, 0.012, 0.55, '#ffffff', '#8a6cff'], [[0.02, 1.73, 0.44], 0.2, 0.012, -0.95, '#ffffff', '#8a6cff'],
   [[-1.124, 0.864, -1.115], 0.14, 0.1, -0.7, '#f2b4ff', '#9a3cf0'], [[-1.18, 0.9, -1.14], 0.12, 0.07, 0.3, '#e49cff', '#8a30e0'], [[-1.06, 0.82, -1.08], 0.08, 0.05, 1.2, '#d884ff', '#7a28d0'],
   [[1.323, 0.264, 1.135], 0.035, 0.018, -0.9, '#ffb0e8', '#d060d0'], [[-0.844, 0.58, -1.024], 0.04, 0.016, -1, '#ff9ce0', '#c050c8'],
 ];
@@ -165,13 +166,17 @@ const shards = () => geo('shadow-shards', () => {
   for (const [at, long, wide, lean, heart, rim] of SHARDS) {
     const axis = up.clone().multiplyScalar(Math.cos(lean)).addScaledVector(right, -Math.sin(lean));
     const side = axis.clone().cross(out);
-    const ring = Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2; return v(at).addScaledVector(side, Math.cos(a) * wide).addScaledVector(out, Math.sin(a) * wide).addScaledVector(axis, long * (i % 2 ? 0.3 : -0.15)); });
-    for (const end of [1, -1]) for (let i = 0; i < 5; i++) {
-      const [a, b] = [ring[i]!, ring[(i + 1) % 5]!];
-      const tip = v(at).addScaledVector(axis, long * end);
-      P.push(...tip.toArray(), ...(end > 0 ? [a, b] : [b, a]).flatMap((q) => q.toArray()));
+    // a cut crystal: a pointed end, five long faces, a pointed end
+    const ring = (k: number) => Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2; return v(at).addScaledVector(side, Math.cos(a) * wide).addScaledVector(out, Math.sin(a) * wide).addScaledVector(axis, long * (k + (i % 2 ? 0.14 : 0))); });
+    const [hi, lo] = [ring(0.42), ring(-0.55)];
+    const [top, end] = [1, -1].map((k) => v(at).addScaledVector(axis, long * k)) as [THREE.Vector3, THREE.Vector3];
+    for (let i = 0; i < 5; i++) {
+      const j = (i + 1) % 5;
       const face = new THREE.Color(heart).lerp(new THREE.Color(rim), [0, 0.5, 0.15, 0.7, 0.3][i]!);
-      for (const k of [0.45, 0, 0]) C.push(...c.copy(face).lerp(new THREE.Color(rim), k).toArray());
+      for (const [q, k] of [[top, 0.5], [hi[i]!, 0], [hi[j]!, 0], [hi[i]!, 0], [lo[i]!, 0.1], [hi[j]!, 0], [hi[j]!, 0], [lo[i]!, 0.1], [lo[j]!, 0.1], [lo[i]!, 0.1], [end, 0.8], [lo[j]!, 0.1]] as const) {
+        P.push(...q.toArray());
+        C.push(...c.copy(face).lerp(new THREE.Color(rim), k).toArray());
+      }
     }
   }
   return mesh(P, C);
@@ -182,7 +187,7 @@ const Air = ({ low }: { low: boolean }) => {
   return (
     <group ref={ref}>
       <mesh geometry={shards()} material={shared('shadow-shard', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))} />
-      {!low && <mesh geometry={glows('shadow-air', [[[0.444, 2.218, 0.793], 1.0, '#5a40e8'], [[0.01, 1.74, 0.45], 0.8, '#4c3ce0'], [[-1.12, 0.86, -1.11], 0.55, '#48169a'], [[1.323, 0.264, 1.135], 0.16, '#5a2498'], [[-0.844, 0.58, -1.024], 0.16, '#5a2498']])} material={glowMat()} frustumCulled={false} />}
+      {!low && <mesh geometry={glows('shadow-air', [[[0.45, 2.22, 0.81], 1.35, '#20108c'], [[0.45, 2.22, 0.81], 0.75, '#3c28b4'], [[0.02, 1.74, 0.46], 1.15, '#20108c'], [[0.02, 1.72, 0.44], 0.5, '#4a38c8'], [[-1.12, 0.86, -1.11], 0.6, '#2c0c68'], [[1.323, 0.264, 1.135], 0.16, '#4a1c80'], [[-0.844, 0.58, -1.024], 0.16, '#4a1c80']])} material={glowMat()} frustumCulled={false} />}
     </group>
   );
 };
@@ -197,7 +202,7 @@ export const shadow: Kin = {
   tune: (m, low) => {
     rimmed(m.clay, low ? 0 : 0.4);
     rimmed(m.chain, low ? 0 : 0.35);
-    rimmed(m.arm, low ? 0 : 0.5);
+    rimmed(m.arm, low ? 0 : 0.9);
     if (m.ink instanceof THREE.MeshPhysicalMaterial) m.ink.specularIntensity = 0.2;
     // the pupils stay black: the sky they would mirror is painted on already
     for (const e of [m.eye, m.eye2]) if (e) { e.specularIntensity = 0.25; e.clearcoat = 0; e.emissiveIntensity = 0.4; }
