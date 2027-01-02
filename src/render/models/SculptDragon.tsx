@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
 import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
-import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, mane, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
+import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, mane, raised, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
 import { halo as iceHalo, haloMat as iceHaloMat, iceCrest, iceHorn, iceMat, iceNape, icePlate, iceSpike } from './crystals.ts';
 import { frostWeb, snowClay } from './frost.ts';
 import type { Dir } from '../../game/types.ts';
@@ -148,7 +148,10 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     return [g, withTurns(kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate!, turns), spec.ice && !low ? withTurns(iceHalo('plate', icePlate, 0.04), turns) : null, turns];
   }, [parts, kin, spec, low]);
   // the crest and the mane behind it, as one mesh
-  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}-${!!low}`, () => mergeGeometries([kin?.crest?.() ?? crest(!!kin, low), mane(!!kin, low)])) : null, [spec, kin, low]);
+  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}-${!!low}-${!spine && !kin}`, () => {
+    const g = mergeGeometries([kin?.crest?.() ?? crest(!!kin, low), mane(!!kin, low)]);
+    return spine || kin ? g : raised(g);
+  }) : null, [spec, kin, low, spine]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
     const g = parts.head.head!;
@@ -323,7 +326,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     const W = wings.current;
     const k0 = links[0];
     if (W && k0) {
-      W.visible = visible;
+      W.visible = visible && count > 0;
       st.rate = damp(st.rate, calm ? 2.2 : f.fast ? 19 : 9, 5, dt);
       st.flap += still ? 0 : Math.min(0.8, dt * st.rate);
       st.amp = damp(st.amp, still ? 0 : calm ? 0.07 : !f.alive ? 0.02 : f.fast ? 0.34 : 0.24, 4, dt);
@@ -451,7 +454,7 @@ const FORE = new THREE.Vector3(0, 0, 1);
 /** How wings lie in the air on the board: where the shoulder sits on the neck block (sideways; up, in block heights;
  *  back), how far the wing is turned within its own plane, laid forward, swept back and raised, and its size. */
 const FLIGHT = {
-  bat: { side: 0.36, up: 0.24, back: 0.2, turn: 0, pitch: -1.05, sweep: 0.7, lift: 0.14, size: 0.85 },
+  bat: { side: 0.39, up: 0.2, back: 0.26, turn: 0.1, pitch: -1.2, sweep: 0.78, lift: 0.12, size: 0.85 },
   feather: { side: 0.26, up: 0.2, back: 0.2, turn: -1.2, pitch: -1.05, sweep: 0.3, lift: 0.16, size: 0.6 },
 };
 /** Glacier's head ice: [name, shape, which sides] */

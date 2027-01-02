@@ -354,6 +354,16 @@ export const mane = (horned: boolean, low = false) => geo(`plumage-mane-${horned
   const fall = leaves(list, ([x, y, z]) => [x! * 0.8, 0.3 + y! * 0.6, 0.35 + z!], 0.03, ...fine);
   return mergeGeometries([fall, leaves(up, ([x]) => [x! * 0.5, -0.2, 1], 0.03, ...fine)])!;
 });
+/** In play the camera follows from behind, along the swept-back crest: there its leaves stand up, so it reads as a flame. */
+export function raised(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const h = Math.max(0, p.getY(i) - 0.47);
+    p.setXYZ(i, p.getX(i), p.getY(i) + 0.25 * h, p.getZ(i) - 0.55 * h);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 /** Clay for the head's leaves: quill, middle and tip colours in soft painted scallops, a pressed midrib. */
 export function leafClay(c: [string, string, string], glow = 0.1, low = false): THREE.MeshStandardMaterial {
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
