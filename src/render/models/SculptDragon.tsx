@@ -100,7 +100,10 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
-    if (own) arched(chain);
+    if (own) {
+      arched(chain);
+      for (const m of [clay, chain]) own.clay?.(m, m === chain);
+    }
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
     const web = spec.ice ? frostWeb(parts.wing.membrane!, parts.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
     web.side = THREE.DoubleSide;
@@ -416,14 +419,54 @@ function bendBlocks(links: Link[], n: number, T: Tmp, most: number, traced?: Spi
     if (w !== undefined) k.by = (-2 * k.w * Math.tan(w)) / k.l;
   }
 }
-/** The same turns as angles, for the bodies that arch: given by the pose, or from the wedges. */
+/** The bodies that arch: given by the pose (radians), or every block a piece of a ring from joint to joint. */
 function arcs(links: Link[], n: number, turns?: [number, number][]): void {
+  if (turns) {
+    for (let i = 0; i < n; i++) [links[i]!.bx, links[i]!.by] = turns[i] ?? [0, 0];
+    return;
+  }
+  while (JOINTS.length <= n) JOINTS.push({ p: new THREE.Vector3(), t: new THREE.Vector3(), c: new THREE.Vector3(), l: 0 });
+  // a joint lies between the ends of the blocks it joins
+  for (let i = 0; i <= n; i++) {
+    const J = JOINTS[i]!;
+    const [a, b] = [links[Math.max(0, i - 1)]!, links[Math.min(n - 1, i)]!];
+    J.p.copy(a.p).addScaledVector(OUT.set(0, 0, i ? 1 : -1).applyQuaternion(a.q), a.l / 2);
+    J.p.lerp(OUT.set(0, 0, i < n ? -1 : 1).applyQuaternion(b.q).multiplyScalar(b.l / 2).add(b.p), 0.5);
+  }
+  for (let i = 0; i < n; i++) {
+    const J = JOINTS[i]!;
+    J.c.copy(JOINTS[i + 1]!.p).sub(J.p);
+    J.l = J.c.length() || 1e-3;
+    J.c.divideScalar(J.l);
+  }
+  for (let i = 0; i <= n; i++) JOINTS[i]!.t.copy(JOINTS[Math.max(0, i - 1)]!.c).add(JOINTS[Math.min(n - 1, i)]!.c).normalize();
+  // a ring meets the next joint at the same angle to its chord as it left the last: lean the joints towards that
+  for (let round = 0; round < 3; round++) for (let i = 1; i < n; i++) {
+    const [o, J, q] = [JOINTS[i - 1]!, JOINTS[i]!, JOINTS[i + 1]!];
+    OUT.copy(o.c).multiplyScalar(2 * o.t.dot(o.c)).sub(o.t).addScaledVector(J.c, 2 * q.t.dot(J.c)).sub(q.t);
+    J.t.multiplyScalar(1.5).add(OUT.normalize()).normalize();
+  }
   for (let i = 0; i < n; i++) {
     const k = links[i]!;
-    const turn = (b: number) => 2 * Math.atan((b * k.l) / (2 * k.w));
-    [k.bx, k.by] = turns?.[i] ?? [turn(k.bx), turn(k.by)];
+    const [a, b] = [JOINTS[i]!, JOINTS[i + 1]!];
+    const turn = a.t.angleTo(b.t);
+    OUT.copy(a.t).sub(b.t).normalize();
+    k.q.premultiply(INV.setFromUnitVectors(FORTH.set(0, 0, 1).applyQuaternion(k.q), a.c));
+    k.p.copy(a.p).lerp(b.p, 0.5);
+    k.l = a.l;
+    if (turn > 1e-3) {
+      k.p.addScaledVector(OUT, (a.l / 2) * Math.tan(turn / 4));
+      k.l = ((a.l / 2) * turn) / Math.sin(turn / 2);
+    }
+    OUT.applyQuaternion(INV.copy(k.q).invert());
+    k.bx = OUT.x * turn;
+    k.by = OUT.y * turn;
   }
 }
+/** the joints of an arching body: place, direction, and the chord to the next (its direction and length) */
+const JOINTS: { p: THREE.Vector3; t: THREE.Vector3; c: THREE.Vector3; l: number }[] = [];
+const OUT = new THREE.Vector3();
+const FORTH = new THREE.Vector3();
 /** half a shell: open, it cups the back of the eyeball inside the skull, where no side shows it */
 const LID = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
 const LID_OPEN = Math.PI / 2 + 0.08;

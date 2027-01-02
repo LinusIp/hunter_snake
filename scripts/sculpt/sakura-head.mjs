@@ -8,7 +8,7 @@ export const EYE = [0.338, 0.1, -0.312];
 export const EYE_OUT = 0.55;
 export const EYE_R = [0.142, 0.167];
 /** the smile, seen from the front: level in the middle, then one sweep up to the corners */
-const SMILE = [[-0.085, -0.222], [0, -0.223], [0.085, -0.222], [0.17, -0.22], [0.25, -0.208], [0.32, -0.181], [0.385, -0.148]];
+const SMILE = [[-0.085, -0.222], [0, -0.223], [0.085, -0.222], [0.17, -0.22], [0.25, -0.205], [0.32, -0.172], [0.385, -0.118]];
 const smile = (x) => {
   const i = Math.max(1, SMILE.findIndex((k) => x < k[0]) - 1);
   const [a, b, c, d] = [SMILE[i - 1], SMILE[i], SMILE[Math.min(i + 1, 6)], SMILE[Math.min(i + 2, 6)]];
@@ -18,7 +18,7 @@ const smile = (x) => {
   const m1 = ((d[1] - b[1]) / (d[0] - b[0] || 1)) * w;
   return (2 * t ** 3 - 3 * t * t + 1) * b[1] + (t ** 3 - 2 * t * t + t) * m0 + (3 * t * t - 2 * t ** 3) * c[1] + (t ** 3 - t * t) * m1;
 };
-const LIP = 0.342;
+const LIP = 0.362;
 
 /** the block before the eyes, mouth and nostrils are cut */
 function lump(x, y, z) {
@@ -67,12 +67,16 @@ export function paint(X, y, z) {
   const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
   // the pink runs down the bridge to just above the nostrils; beside it the cream climbs round the eyes and
   // cheeks; the nape is pink down to the neck
-  const beside = ss(0.13, 0.2, x);
-  const line = mix(mix(-0.035, 0.05, ss(-0.2, 0.1, z)), mix(0.17, 0.05, ss(-0.15, 0.25, z)), beside) - 0.4 * ss(0.22, 0.42, z) * ss(0.46, 0.3, x);
-  const soft = mix(0.022, 0.13, Math.max(beside, ss(-0.2, 0.1, z)));
+  const beside = ss(0.13, 0.17, x);
+  const line = mix(mix(-0.035, 0.05, ss(-0.2, 0.1, z)), mix(0.15, -0.02, ss(-0.25, 0.12, z)), beside) - 0.4 * ss(0.22, 0.42, z) * ss(0.46, 0.3, x);
+  const soft = mix(0.018, 0.12, Math.max(beside, ss(-0.2, 0.1, z)));
   const low = ss(line + soft, line - soft, y);
-  const dusk = 0.3 * ss(0.24, 0.36, x) * ss(0.12, 0.28, y) * ss(0.5, 0.36, y); // rose over the eyes
-  const shine = Math.max(ss(0.34, 0.1, Math.hypot(x * 0.75, y - 0.4, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
+  // a deeper rose over the eyes, beside the bridge and at the temples, as if the light came from the brow
+  const over = ss(0.2, 0.33, x) * ss(0.12, 0.26, y) * ss(0.47, 0.33, y) * ss(0.02, -0.12, z);
+  const beside2 = 0.55 * ss(0.15, 0.19, x) * ss(0.27, 0.21, x) * ss(0.0, 0.1, y) * ss(0.3, 0.2, y) * ss(-0.1, -0.25, z);
+  const temple = ss(0.33, 0.44, x) * ss(-0.2, -0.05, z) * ss(0.5, 0.25, y);
+  const dusk = Math.max(0.62 * over, 0.5 * beside2, 0.52 * temple, 0.4 * ss(0.05, 0.35, z));
+  const shine = Math.max(0.85 * ss(0.3, 0.1, Math.hypot(x * 0.8, y - 0.37, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
   return [low, Math.max(deep, dusk), z < -0.2 ? shine : 0];
 }
 
@@ -128,7 +132,7 @@ function sweep(line, r0, taper, paint = [255, 0, 0, 255]) {
   }
   return { position, normal, color, index };
 }
-/** the closed mouth, tapering into its corners, and the hairline under each eye */
+/** the closed mouth, tapering into its corners (the smile goes a little further up on the card's near side), and the hairline under each eye */
 export function lines() {
   const at = (x) => {
     const y = smile(Math.abs(x));
@@ -137,11 +141,11 @@ export function lines() {
     return [x, y, z];
   };
   // even steps along the mouth, which runs steeply back where the muzzle meets the cheek
-  const fine = Array.from({ length: 1501 }, (_, i) => at((i / 750 - 1) * LIP));
+  const fine = Array.from({ length: 1501 }, (_, i) => at(mix(-LIP + 0.045, LIP, i / 1500)));
   const run = [0];
   for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(...fine[i].map((c, k) => c - fine[i - 1][k])));
   const N = 110;
-  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0062, 16)];
+  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0057, 16)];
   for (const side of [1, -1]) {
     const under = Array.from({ length: 49 }, (_, i) => {
       const w = mix(0.05, -Math.PI - 0.35, i / 48);

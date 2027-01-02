@@ -74,7 +74,7 @@ export function petal(p: Petal): THREE.BufferGeometry {
   }
   return solid(P, C, I);
 }
-function solid(P: number[], C: number[], I: number[]): THREE.BufferGeometry {
+export function solid(P: number[], C: number[], I: number[]): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
@@ -94,6 +94,8 @@ export const bunch = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts)!;
 
 export const PINK: Tint = { run: [[0, '#d8345c'], [0.2, '#f4689a'], [0.5, '#ff9cc2'], [0.75, '#ffc2da'], [1, '#fff0f5']], rim: '#ffe6f2' };
 export const PALE: Tint = { run: [[0, '#e0506f'], [0.16, '#f78fb0'], [0.42, '#ffc0d4'], [1, '#ffdfe8']], rim: '#fff2f4' };
+/** a blossom in the shade */
+export const DEEP: Tint = { run: [[0, '#b82c5c'], [0.3, '#dc5a8c'], [0.7, '#f088b0'], [1, '#ffb4d0']], rim: '#ffc4da' };
 /** One cherry blossom of radius 1, facing +y: five notched petals round a deep pink heart. */
 export function blossom(tint = PINK, rows = 12, stamens = true): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -102,12 +104,12 @@ export function blossom(tint = PINK, rows = 12, stamens = true): THREE.BufferGeo
     const at = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     // every other petal lies a little higher, so that they overlap without fighting
     const y = [0, 0.035, 0.01, 0.045, 0.02][i]!;
-    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.09, 0.22, 0.325, 0.32, 0.21], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.07, blunt: 0.8, rows }));
+    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.1, 0.26, 0.345, 0.3, 0.13], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.05, blunt: 0.84, rows }));
   }
-  parts.push(bead([0, 0.05, 0], [0.13, 0.07, 0.13], '#a81c3e', 10));
+  parts.push(bead([0, 0.05, 0], [0.1, 0.07, 0.1], '#b02848', 8));
   if (stamens) for (let i = 0; i < 5; i++) {
     const a = ((i + 0.5) / 5) * Math.PI * 2;
-    parts.push(bead([Math.cos(a) * 0.17, 0.12, Math.sin(a) * 0.17], [0.03, 0.03, 0.03], '#ffd0a8', 5));
+    parts.push(bead([Math.cos(a) * 0.17, 0.12, Math.sin(a) * 0.17], [0.03, 0.03, 0.03], '#f58fa8', 5));
   }
   return bunch(parts);
 }
@@ -122,7 +124,7 @@ export const petalClay = (low = false): THREE.Material => shared(`sakura-petal-$
   const m = low ? new THREE.MeshStandardMaterial({ vertexColors: true }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, sheen: 0.2, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffdce6'), specularIntensity: 0.5 });
   m.roughness = 0.5;
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vec3(1.0, 0.74, 0.86) * (0.26 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * mix(vec3(1.0, 0.74, 0.86), vec3(1.0, 0.82, 0.8), step(1.0, vColor.r)) * (0.26 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
   };
   m.customProgramCacheKey = () => 'sakura-petal';
   return m;

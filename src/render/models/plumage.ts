@@ -434,7 +434,7 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
 }
 
 /** Body clay whose blocks bend into true pieces of a ring (`bend` holds the angles), instead of leaning into wedges; its belly is
- *  plain, without the gold dust. */
+ *  plain, without the gold dust, and meets the back in a soft crease. */
 export function arched(m: THREE.MeshStandardMaterial): void {
   const own = m.onBeforeCompile;
   const SIZE = 'vec3 aSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); float aTurn = length(bend.xy); vec2 aOut = aTurn > 1e-3 ? bend.xy / aTurn : vec2(0.0, 1.0); float aC = cos(position.z * aTurn); float aS = sin(position.z * aTurn);';
@@ -448,7 +448,13 @@ export function arched(m: THREE.MeshStandardMaterial): void {
           vec3 q = position * aSize; float R = aSize.z / aTurn; float d = dot(q.xy, aOut);
           transformed = vec3(q.xy + aOut * ((R + d) * aC - R - d), (R + d) * aS) / aSize;
         }`);
-    s.fragmentShader = s.fragmentShader.replace('float fine = ', 'float fine = 0.0 * ');
+    // and its seam is a soft crease, not a line of light
+    s.fragmentShader = s.fragmentShader.replace('float fine = ', 'float fine = 0.0 * ')
+      .replace('smoothstep(-0.160, -0.170, vClayP.y)', 'smoothstep(-0.148, -0.188, vClayP.y)')
+      .replace('(smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.8)', '(smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.35)')
+      .replace('abs(vClayP.y + 0.165)) * 0.85', 'abs(vClayP.y + 0.165)) * 0.0')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= mix(mix(vec3(0.66, 0.42, 0.52), vec3(0.8, 0.7, 0.68), gBelly), vec3(1.0), smoothstep(0.4, 0.9, vRegion.a));\n#include <opaque_fragment>')
+      .replace('rim * 1.1', 'rim * vRegion.a * vRegion.a');
   };
   const key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => `${key}-arched`;

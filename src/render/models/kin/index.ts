@@ -18,7 +18,7 @@ export interface Kin {
   ears?(): THREE.BufferGeometry;
   /** feathers and plume of its own shape, in one material of their own; its head then wears only what
    *  `Head` draws. Its blocks bend into true pieces of a ring, so that they meet face to face round any turn (`arched`) */
-  own?: { wing(far: boolean): THREE.BufferGeometry; plume(): THREE.BufferGeometry; material(low: boolean): THREE.Material; /** a soft light somewhere on each wing */ shine?: { at: [number, number, number]; size: number; material(): THREE.SpriteMaterial } };
+  own?: { wing(far: boolean): THREE.BufferGeometry; plume(): THREE.BufferGeometry; material(low: boolean): THREE.Material; /** a last touch to the head's and the body's clay */ clay?(m: THREE.MeshStandardMaterial, body: boolean): void; /** a soft light somewhere on each wing */ shine?: { at: [number, number, number]; size: number; material(): THREE.SpriteMaterial } };
   /** what drifts round the body, instead of the shared particles */
   Air?: React.FC<{ pose: React.RefObject<CloudPose> }>;
   /** whatever else the head wears: brows, blossoms, gold. Drawn inside the head's group. */

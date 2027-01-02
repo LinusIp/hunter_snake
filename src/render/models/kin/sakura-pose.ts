@@ -25,9 +25,9 @@ const dir = (r: number, u: number, t: number) => new THREE.Vector3().addScaledVe
 /** joints: x, y and depth, the body's width there (pixels), where its back faces (right, up, towards), and which way the
  *  spine crosses it (degrees in the picture, 270 down), where the neighbours do not tell */
 const JOINTS: [number, number, number, number, V3, number?][] = [
-  [98, 80, 0.12, 20, [-0.8, 0.2, -0.6]], [85.5, 95.5, 0, 24, [-0.8, 0.1, -0.6], 252], [83, 108.7, 0, 27.5, [-0.77, 0, -0.64], 268], [86, 123, 0.08, 28, [-0.77, 0.1, -0.64], 300],
-  [94.3, 137, 0.18, 30, [-0.77, 0.2, -0.64], 290], [95.8, 150.6, 0.25, 31.5, [-0.74, 0.3, -0.5], 257], [75, 160, 0.2, 27.5, [0, 1, -0.25], 171], [61.5, 158.5, -0.05, 26, [-0.05, 1, 0.08], 160], [55.5, 150.5, -0.5, 23.5, [-0.3, 1, 0.4]],
-  [55, 143, -0.95, 21, [-0.4, 1, 0.45]], [59, 139.5, -1.2, 19, [-0.1, 1, 0.45]], [65.5, 139, -1.35, 17, [0.2, 1, 0.5]], [68, 136, -1.6, 15.5, [0.4, 1, 0]], [63, 131.5, -1.8, 14.5, [0, 1, 0]], [55.5, 128.5, -1.8, 13, [0, 1, 0]],
+  [98, 80, 0.12, 20, [-0.8, 0.2, -0.6]], [86.5, 95, 0, 25.5, [-0.8, 0.1, -0.6], 252], [82.5, 109, 0, 28.5, [-0.77, 0, -0.64], 270], [87.5, 123, 0.08, 28, [-0.77, 0.1, -0.64], 297],
+  [94, 136.5, 0.18, 30, [-0.77, 0.2, -0.64], 290], [95.5, 153.5, 0.25, 31, [-0.74, 0.3, -0.5], 259], [74.5, 162.5, 0.2, 27.5, [0, 1, 0.0], 186], [58.5, 161, -0.05, 23.5, [-0.05, 1, 0.22], 168], [50.7, 150.5, -0.5, 20, [0.3, 0.9, 0.35], 132],
+  [51.3, 143, -0.9, 18.5, [0.2, 0.9, 0.5]], [57.5, 139.3, -1.2, 17, [0.15, 0.4, 0.9]], [64.5, 139.3, -1.4, 16.5, [0.5, 0, 0.85]], [66.2, 136, -1.65, 15.5, [0.4, 0.5, 0.7]], [62.5, 131.8, -1.7, 14.5, [0, 1, 0.3]], [57, 129.5, -1.5, 13, [0, 1, 0]],
 ];
 const SEEN = JOINTS.map(([x, y, d]) => card(x, y, d));
 const P = SEEN.map((p) => p.clone());
@@ -53,8 +53,8 @@ for (let round = 0; round < 300; round++) for (let i = 1; i < P.length; i++) {
   tb.addScaledVector(nb, 0.12).normalize();
   if (JOINTS[i]![5] !== undefined) tb.lerp(WANT[i]!, 0.2).normalize();
   const off = ta.clone().add(tb).normalize().multiplyScalar(long).add(a).sub(b).multiplyScalar(0.1);
-  a.sub(off).lerp(SEEN[i - 1]!, 0.01);
-  b.add(off).lerp(SEEN[i]!, 0.01);
+  a.sub(off).lerp(SEEN[i - 1]!, 0.05);
+  b.add(off).lerp(SEEN[i]!, 0.05);
 }
 const TURNS: [number, number][] = [];
 let [lastBack, lastAlong] = [dir(...JOINTS[0]![4]), CROSS[0]!];
@@ -88,5 +88,5 @@ export const SAKURA_POSE: Spine = {
   turns: TURNS,
   big: 1.2,
   hung: [[card(68, 105, -0.1).toArray(), [0, -0.85, 0], 1], [card(80, 104, -0.45).toArray(), [0, 1.245, 0], 1]],
-  plume: { at: card(54.5, 128.2, -1.8).toArray(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.02, 1.1, 0, 'YXZ')).toArray(), size: 1 },
+  plume: { at: card(57, 129, -1.5).toArray(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.02, 1.1, 0, 'YXZ')).toArray(), size: 1 },
 };

@@ -294,7 +294,7 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   pool.addColorStop(1, `${p.iris[0]}00`);
   oval(X, Y, R, H, pool, 0);
   g.restore();
-  oval(X + R * 0.05, Y - H * 0.02, R * (p.wide ?? 0.64), H * ((p.wide ?? 0.64) + 0.03), p.pupil, 3);
+  oval(X + R * (p.wide ? 0.14 : 0.05), Y - H * (p.wide ? 0.07 : 0.02), R * (p.wide ?? 0.64), H * ((p.wide ?? 0.64) + 0.03), p.pupil, 3);
   // the brow's shade over the top of the eye
   const shade = g.createLinearGradient(0, S * 0.24, 0, S * 0.5);
   shade.addColorStop(0, p.rim);
