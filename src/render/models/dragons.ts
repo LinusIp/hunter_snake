@@ -75,7 +75,7 @@ export const SHADOW: DragonSpec = {
   head: 'shadow-head',
   block: 'shadow-body',
   clay: { top: '#3d3f54', under: '#4b2c6c', cavity: '#14121b', accent: '#787b98' },
-  body: { top: '#33344e', under: '#8628cf', cavity: '#7030d0' },
+  body: { top: '#32304b', under: '#9836ee', cavity: '#7030d0' },
   ink: { top: '#0b090f', under: '#0b090f', cavity: '#0b090f' },
   horn: { top: '#3a3641', under: '#2c2933', cavity: '#121016', accent: '#4a4553' },
   eye: { ball: ['#dd9cf2', '#8a4fb8'], iris: ['#f038b4', '#8a1270'], rim: '#2a0428', pupil: '#0a0309', size: 0.215, look: [0.075, 0.005], glints: [[[-0.36, 0.42, 0.19], [0.52, 0.2, 0.19]], [[-0.1, 0.42, 0.2]]] },

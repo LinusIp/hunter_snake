@@ -93,7 +93,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   const parts = useDragonParts(spec);
   const frame = useMemo(() => {
     const segs = Array.from({ length: Number(q.get('n') ?? 8) }, (_, i) => (q.get('turn') === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : { x: 0, z: i }));
-    const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: q.get('live') !== '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
+    const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: q.get('live') !== '1', low: q.get('low') === '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
     return () => f;
   }, [q]);
   let n = 0;
@@ -104,7 +104,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
         : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
-  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
+  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} low={q.get('low') === '1'} spine={spine} />;
 }
 
 // ------------------------------------------------------------------ Ember, in the poses of the hatchling sheet

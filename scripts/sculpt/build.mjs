@@ -94,7 +94,7 @@ PARTS['shadow-head'] = async () => writeGlb(`${OUT}/shadow-head.glb`, {
   ink: await thinPainted(browed(S.lines().reduce(joined, mesh(S.ink, { ...S.BOX, cell: CELL / 2, paint: S.inkPaint })), S), 0.4, 0.002),
 });
 PARTS['shadow-body'] = () => writeGlb(`${OUT}/shadow-body.glb`, {
-  block: { ...mesh(SB.block, { ...SB.BLOCK_BOX, cell: 0.026, paint: SB.blockPaint }), keep: 0.16, error: 0.003 },
+  block: { ...SB.lit(mesh(SB.block, { ...SB.BLOCK_BOX, cell: 0.026, paint: SB.blockPaint })), keep: 0.16, error: 0.003 },
 });
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });

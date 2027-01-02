@@ -1,4 +1,6 @@
 /** What the shadow dragon has of its own (its shop card in docs/concepts/09-shop-screen-v2.webp). */
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Kin } from './index.ts';
 import { geo, shared } from '../clay.ts';
@@ -32,7 +34,7 @@ const horn = () => geo('shadow-horn', () => {
   ts.sort((a, b) => a - b);
   const M = 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [dark, body, edge] = ['#121018', '#2a2836', '#5a566e'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [dark, body, edge] = ['#121018', '#252332', '#56526c'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -48,7 +50,7 @@ const horn = () => geo('shadow-horn', () => {
     const k = (t - last) / (next - last);
     const ringed = t < RINGS[3]! + 0.02;
     const groove = RINGS.reduce((m, r, j) => Math.max(m, DEEP[j]! * (1 - Math.abs(r - t) / 0.007)), 0);
-    const r = wide.getPoint(t).y * ((ringed ? 0.965 + 0.06 * k * k : 1) - 0.1 * groove);
+    const r = wide.getPoint(t).y * ((ringed ? 0.98 + 0.03 * k * k : 1) - 0.07 * groove);
     c.copy(body).lerp(edge, ringed ? 0.55 * k ** 4 : 0).lerp(edge, 0.35 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
     for (let j = 0; j <= M; j++) {
       const a = (j / M) * Math.PI * 2;
@@ -64,15 +66,11 @@ const horn = () => geo('shadow-horn', () => {
 /** The crest: a pleated flame of glass-like clay, its ridge bright, its tip blue-white, and a smaller leaf each side. */
 type Station = [...V, half: number];
 const BLADE: Station[] = [[0, 0.265, -0.515, 0.004], [0, 0.36, -0.47, 0.05], [0, 0.46, -0.4, 0.115], [0, 0.55, -0.325, 0.16], [0, 0.66, -0.2, 0.158], [0, 0.79, -0.035, 0.1], [0, 0.94, 0.17, 0.002]];
-const LOBE: Station[] = [[0.05, 0.36, -0.36, 0.03], [0.1, 0.46, -0.25, 0.085], [0.145, 0.56, -0.14, 0.09], [0.185, 0.645, 0.01, 0.055], [0.21, 0.715, 0.14, 0.002]];
+const LOBE: Station[] = [[0.1, 0.36, -0.33, 0.03], [0.125, 0.46, -0.22, 0.08], [0.155, 0.56, -0.1, 0.085], [0.185, 0.645, 0.01, 0.055], [0.21, 0.715, 0.14, 0.002]];
 type Tone = (t: number) => [edge: string, mid: string, ridge: string];
 const crest = () => geo('shadow-crest', () => {
-  const [P, C]: [number[], number[]] = [[], []];
+  const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const c = new THREE.Color();
-  const tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, ...hex: [string, string, string]) => {
-    P.push(...a.toArray(), ...b.toArray(), ...d.toArray());
-    for (const h of hex) C.push(...c.set(h).toArray());
-  };
   /** a leaf folded along its middle, its face towards `n` */
   const leaf = (st: Station[], steps: number, n: THREE.Vector3, tone: Tone) => {
     const line = new THREE.CatmullRomCurve3(st.map(v), false, 'centripetal');
@@ -86,24 +84,23 @@ const crest = () => geo('shadow-crest', () => {
       const rise = Math.min(0.06, w * 0.45) + 0.012;
       return { t, p: [-1, -0.5, 0, 0.5, 1].map((s) => at(s, (1 - Math.abs(s)) * rise + 0.012)), back: at(0, -Math.min(0.05, w * 0.4) - 0.01) };
     });
-    const col = (t: number, j: number) => { const [e, m, r] = tone(t); return [e, m, r, m, e][j]!; };
-    for (let i = 0; i < steps; i++) {
-      const [a, b] = [rows[i]!, rows[i + 1]!];
-      for (let j = 0; j < 4; j++) {
-        tri(a.p[j]!, b.p[j]!, a.p[j + 1]!, col(a.t, j), col(b.t, j), col(a.t, j + 1));
-        tri(a.p[j + 1]!, b.p[j]!, b.p[j + 1]!, col(a.t, j + 1), col(b.t, j), col(b.t, j + 1));
-      }
-      const [A, B] = [[a.p[4]!, a.back, a.p[0]!], [b.p[4]!, b.back, b.p[0]!]];
-      for (let j = 0; j < 2; j++) {
-        tri(A[j]!, B[j]!, A[j + 1]!, tone(a.t)[j ? 1 : 0], tone(b.t)[j ? 1 : 0], tone(a.t)[j ? 0 : 1]);
-        tri(A[j + 1]!, B[j]!, B[j + 1]!, tone(a.t)[j ? 0 : 1], tone(b.t)[j ? 1 : 0], tone(b.t)[j ? 0 : 1]);
-      }
-    }
+    // one strip to a pleat: smooth along it, a crease between it and the next
+    const strip = (at: (r: (typeof rows)[number]) => THREE.Vector3, to: (r: (typeof rows)[number]) => THREE.Vector3, ca: number, cb: number) => {
+      const base = P.length / 3;
+      rows.forEach((r, i) => {
+        P.push(...at(r).toArray(), ...to(r).toArray());
+        for (const k of [ca, cb]) C.push(...c.set(tone(r.t)[k]!).toArray());
+        if (i < steps) { const q = base + i * 2; I.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+      });
+    };
+    for (let j = 0; j < 4; j++) strip((r) => r.p[j]!, (r) => r.p[j + 1]!, 2 - Math.abs(j - 2), 2 - Math.abs(j - 1));
+    strip((r) => r.p[4]!, (r) => r.back, 0, 1);
+    strip((r) => r.back, (r) => r.p[0]!, 1, 0);
   };
   const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.smoothstep(t, 0, 1)).getHexString()}`;
   leaf(BLADE, 14, new THREE.Vector3(0, 0.5, -0.86), (t) => [mix('#6c10d0', '#6f86ff', (t - 0.62) * 3.2), mix('#9426ea', '#a8b8ff', (t - 0.6) * 2.8), mix('#e88af8', '#eceaff', (t - 0.55) * 2.4)]);
   for (const s of [1, -1]) leaf(LOBE.map(([x, y, z, w]): Station => [x * s, y, z, w]), 9, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#4a10b8', '#6c2ce0', t), mix('#6418d6', '#8444f0', t), mix('#8430e8', '#b070fa', t)]);
-  return mesh(P, C);
+  return mesh(P, C, I);
 });
 const crestMat = (low: boolean) => shared(`shadow-crest-${low}`, () => {
   const o = { vertexColors: true, roughness: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.22 };
@@ -136,12 +133,48 @@ const glowMat = () => shared('shadow-glow', () => {
 const Head = ({ low }: { low: boolean }) => (
   <>
     <mesh geometry={crest()} material={crestMat(low)} castShadow />
-    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.08, 0.78, 0.14], 1.0, '#181878']])} material={glowMat()} frustumCulled={false} />}
+    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.08, 0.78, 0.14], 0.9, '#131366']])} material={glowMat()} frustumCulled={false} />}
   </>
 );
 
-/** What hangs in the air on the card: a bright shard behind the cheek, a star below it, one more out front, and sparks. */
-const Air = () => null;
+/** What hangs in the air on the card: a bright shard behind the cheek, a star below it, one more out front, and sparks.
+ *  [middle, half length, half width, lean (radians, as the card sees it), heart and rim colours] */
+const SHARDS: [at: V, long: number, wide: number, lean: number, heart: string, rim: string][] = [
+  [[0.444, 2.218, 0.793], 0.27, 0.09, 0.42, '#ffffff', '#c9b6ff'],
+  [[0.011, 1.728, 0.449], 0.15, 0.1, 0.3, '#ffffff', '#a99cff'], [[0.04, 1.77, 0.47], 0.11, 0.07, -1.0, '#f4eeff', '#9c86ff'],
+  [[-1.124, 0.864, -1.115], 0.14, 0.1, -0.7, '#f2b4ff', '#9a3cf0'], [[-1.18, 0.9, -1.14], 0.12, 0.07, 0.3, '#e49cff', '#8a30e0'], [[-1.06, 0.82, -1.08], 0.08, 0.05, 1.2, '#d884ff', '#7a28d0'],
+  [[1.323, 0.264, 1.135], 0.035, 0.018, -0.9, '#ffb0e8', '#d060d0'], [[-0.844, 0.58, -1.024], 0.04, 0.016, -1, '#ff9ce0', '#c050c8'],
+];
+const shards = () => geo('shadow-shards', () => {
+  const [P, C]: [number[], number[]] = [[], []];
+  const c = new THREE.Color();
+  const right = new THREE.Vector3(-0.878, 0, -0.479); // the card's right and up, in the pose's space
+  const up = new THREE.Vector3(-0.091, 0.982, 0.166);
+  const out = right.clone().cross(up);
+  for (const [at, long, wide, lean, heart, rim] of SHARDS) {
+    const axis = up.clone().multiplyScalar(Math.cos(lean)).addScaledVector(right, -Math.sin(lean));
+    const side = axis.clone().cross(out);
+    const ring = Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2; return v(at).addScaledVector(side, Math.cos(a) * wide).addScaledVector(out, Math.sin(a) * wide).addScaledVector(axis, long * (i % 2 ? 0.3 : -0.15)); });
+    for (const end of [1, -1]) for (let i = 0; i < 5; i++) {
+      const [a, b] = [ring[i]!, ring[(i + 1) % 5]!];
+      const tip = v(at).addScaledVector(axis, long * end);
+      P.push(...tip.toArray(), ...(end > 0 ? [a, b] : [b, a]).flatMap((q) => q.toArray()));
+      const face = new THREE.Color(heart).lerp(new THREE.Color(rim), [0, 0.5, 0.15, 0.7, 0.3][i]!);
+      for (const k of [0.45, 0, 0]) C.push(...c.copy(face).lerp(new THREE.Color(rim), k).toArray());
+    }
+  }
+  return mesh(P, C);
+});
+const Air = ({ low }: { low: boolean }) => {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => { if (ref.current) ref.current.position.y = Math.sin(clock.elapsedTime * 1.1) * 0.03; });
+  return (
+    <group ref={ref}>
+      <mesh geometry={shards()} material={shared('shadow-shard', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))} />
+      {!low && <mesh geometry={glows('shadow-air', [[[0.444, 2.218, 0.793], 1.0, '#5a40e8'], [[0.01, 1.74, 0.45], 0.8, '#4c3ce0'], [[-1.12, 0.86, -1.11], 0.62, '#5a1cb4'], [[1.323, 0.264, 1.135], 0.16, '#5a2498'], [[-0.844, 0.58, -1.024], 0.16, '#5a2498']])} material={glowMat()} frustumCulled={false} />}
+    </group>
+  );
+};
 
 export const shadow: Kin = {
   horn,

@@ -37,7 +37,7 @@ function bare(x, y, z) {
   const [a, b, c] = eyeSpace(x, y, z);
   d = smax(d, c - 0.3 * Math.max(0, Math.hypot(a, b * 0.9) - 0.16), 0.05);
   // the bridge: a broad flat plane from the forehead to the step above the nose
-  d = smin(d, roundBox(x, y - 0.16, z + 0.37 - 0.24 * (y - 0.27), mix(0.17, 0.2, ss(0, 0.35, y)), 0.24, 0.135, 0.035), 0.04);
+  d = smin(d, roundBox(x, y - 0.16, z + 0.355 - 0.24 * (y - 0.27), mix(0.148, 0.185, ss(0.05, 0.35, y)), 0.24, 0.135, 0.035), mix(0.04, 0.12, ss(0.12, 0.34, y)));
   // the nose: a block whose top slopes down to a clean front edge, and whose front falls back to the chin
   const slope = 0.55 * clamp(-0.5 - z, -0.1, 0.25);
   const hw = mix(0.205, 0.165, ss(-0.08, -0.28, y)) * (1 - 0.2 * ss(-0.58, -0.7, z) ** 2);
@@ -197,7 +197,8 @@ export function lines() {
   return out;
 }
 
-export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
+/** split in the middle of the slit, so that no vertex of the upper lip goes down with the jaw */
+export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) - SLOT * 0.5 * gape(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
 export const seal = (y, z, x = 0) => jaw(y, z, x) * ss(-0.1, -0.02, y - smile(Math.abs(x)));
 /** the brows press down towards the nose, and lift when it is glad */
 export const browMove = (X, y, z) => {

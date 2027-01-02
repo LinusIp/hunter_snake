@@ -19,3 +19,8 @@ export const blockPaint = (x, y, z, n) => {
   return [b < a ? 1 : 0, ss(0.055, 0.0, Math.abs(a - b)) * ss(0.42, 0.3, Math.max(0, -0.15 - y)), ss(0.05, 0.24, 1 - Math.max(...n.map(Math.abs)))];
 };
 export const BLOCK_BOX = { min: [-0.6, -0.6, -0.6], max: [0.6, 0.6, 0.6] };
+/** the card's light on the belly plates, baked: bright along the edge nearest the head, deepening towards the tail */
+export const lit = (m) => {
+  for (let i = 0; i < m.position.length / 3; i++) if (m.color[i * 4] > 127) m.color[i * 4 + 3] *= mix(1, 0.42, ss(-0.4, 0.5, m.position[i * 3 + 2]));
+  return m;
+};
