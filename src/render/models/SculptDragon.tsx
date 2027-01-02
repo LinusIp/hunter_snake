@@ -548,7 +548,7 @@ const SNUG = 1.03; // the pillows give a little where they press together
 function cushion(src: THREE.BufferGeometry, side: number, mat: THREE.Material, list: Pillow[]): THREE.InstancedMesh {
   const n = list.length;
   const g = withTurns(src, new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [0, 0, p[9]])), 3));
-  g.setAttribute('bend', new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [p[10], p[11], 0])), 3));
+  g.setAttribute('bend', new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [p[10], p[11], 0, 0])), 4));
   const m = new THREE.InstancedMesh(g, mat, n);
   m.customDepthMaterial = turnShade();
   m.castShadow = m.receiveShadow = true;
