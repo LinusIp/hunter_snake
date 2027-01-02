@@ -43,7 +43,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 4 Crystal Caverns
   CRYSTAL: {
-    more: [flagTile('#8f88c4', '#7d76b4', 4), medal('#8f88c4', '#67e8f9', '#f0abfc'), stoneTile('#6a5fa6', '#5b5196', { n: 3 }), stoneTile('#7a4f9e', '#6a428c', { n: 3 }), plankTile('#a07a52', '#6a4f38')],
+    more: [flagTile('#8f88c4', '#7d76b4', 4), medal('#8f88c4', '#f0d3a0', '#f0abfc'), stoneTile('#6a5fa6', '#5b5196', { n: 3 }), stoneTile('#7a4f9e', '#6a428c', { n: 3 }), plankTile('#a07a52', '#6a4f38')],
     pick: floor(13, 0.34, { road: [4], verge: [6, 8], ring: [4], heart: [5], patch: [7, 7, 3], field: [0, 1, 6] }),
     walls: {
       run: [W.masonry({ body: '#7d74ac', cap: '#a79be0', post: '#655c96', look: 'stone' }), W.shards('#45c4dc', '#8b7cf0')],
@@ -68,7 +68,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 5 Metro City
   CITY: {
-    more: [flagTile('#e8d9c2', '#d9c7ab', 4), medal('#e8d9c2', '#dc4b3a', '#3f7fd0'), stoneTile('#7c8698', '#727c8e', { n: 1 }), (k, v) => {
+    more: [flagTile('#e8d9c2', '#d9c7ab', 4), medal('#e8d9c2', '#dc4b3a', '#e0a040'), stoneTile('#7c8698', '#727c8e', { n: 1 }), (k, v) => {
       // road with a dashed lane line
       stoneTile('#7c8698', undefined)(k, v);
       k.box('#f2e7c0', 0, 0.003, 0, 0.1, 0.006, 0.5, { b: 0.1, noAo: true });
@@ -96,7 +96,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 6 Candy Kingdom
   CANDY: {
-    more: [flagTile('#fff3dd', '#ffe2ec', 4), medal('#fff3dd', '#e11d48', '#5eead4'), capTile('#c98a5a', '#ff9fc8', { drip: true, speck: '#ffffff' }), stoneTile('#8a5230', '#7a4526', { n: 0, mat: 'gloss' }), capTile('#e8b27a', '#c9b5fb', { drip: true, speck: '#ffffff' })],
+    more: [flagTile('#fff3dd', '#ffe2ec', 4), medal('#fff3dd', '#e11d48', '#fbbf24'), capTile('#c98a5a', '#ff9fc8', { drip: true, speck: '#ffffff' }), stoneTile('#8a5230', '#7a4526', { n: 0, mat: 'gloss' }), capTile('#e8b27a', '#c9b5fb', { drip: true, speck: '#ffffff' })],
     pick: floor(2, 0.36, { road: [2, 2, 4], verge: [4, 2], ring: [4], heart: [5], patch: [6, 6, 8], field: [0, 1, 0, 3] }),
     walls: {
       run: [W.masonry({ body: '#f2c98a', cap: '#ffffff', post: '#e8b27a', look: 'brick', drip: true }), W.candyLog('#ef4444', '#ffffff'), W.candyLog('#22b8a0', '#fff3dd')],
@@ -121,7 +121,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 7 Haunted Hollow
   HAUNTED: {
-    more: [flagTile('#b3abc8', '#9c94b4', 4), medal('#b3abc8', '#ffb347', '#7fe0c8'), capTile('#4a3e52', '#66774f', { tuft: '#566642' }), capTile('#4a3e52', '#8a7ab0'), stoneTile('#8a7690', '#77657e', { n: 5 }), capTile('#4a3e52', '#82926a', { tuft: '#6b7a55' }), capTile('#4a3e52', '#788861')],
+    more: [flagTile('#b3abc8', '#9c94b4', 4), medal('#b3abc8', '#ffb347', '#d8c98a'), capTile('#4a3e52', '#66774f', { tuft: '#566642' }), capTile('#4a3e52', '#8a7ab0'), stoneTile('#8a7690', '#77657e', { n: 5 }), capTile('#4a3e52', '#82926a', { tuft: '#6b7a55' }), capTile('#4a3e52', '#788861')],
     pick: floor(10, 0.36, { road: [4, 4, 1], verge: [8, 1], ring: [4], heart: [5], patch: [6, 6, 7], field: [9, 10, 9] }),
     scorch: { tint: '#d8a872', variants: [6, 7, 9, 10] },
     land: capTile('#4a3e52', '#728260', { tuft: '#5f6e4c' }),
@@ -149,7 +149,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 8 Sky Islands
   SKY: {
-    more: [flagTile('#ffffff', '#e9eef7', 4), medal('#ffffff', '#3f9df0', '#fbbf24'), capTile('#eef4fb', '#8fd07a', { tuft: '#6fb55c' }), flagTile('#fbe3a8', '#f3d48c', 4), capTile('#eef4fb', '#c5eab0')],
+    more: [flagTile('#ffffff', '#e9eef7', 4), medal('#ffffff', '#e0785a', '#fbbf24'), capTile('#eef4fb', '#8fd07a', { tuft: '#6fb55c' }), flagTile('#fbe3a8', '#f3d48c', 4), capTile('#eef4fb', '#c5eab0')],
     pick: floor(7, 0.34, { road: [4, 4, 7], verge: [2, 8], ring: [4, 7], heart: [5], patch: [6, 6, 3], field: [0, 1, 8] }),
     scorch: { tint: '#d8a872', variants: [0, 1, 6, 8] },
     walls: {
@@ -175,7 +175,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 9 Neon Grid
   NEON: {
-    more: [panelTile('#3a3490', '#67e8f9', 0.8), medal('#3a3490', '#67e8f9', '#f0abfc'), panelTile('#4a2370', '#f472b6', 0.6), panelTile('#33206e', '#a78bfa', 0.5)],
+    more: [panelTile('#4a3a86', '#f0abfc', 0.7), medal('#4a3a86', '#a78bfa', '#f0abfc'), panelTile('#4a2370', '#f472b6', 0.6), panelTile('#33206e', '#a78bfa', 0.5)],
     pick: floor(12, 0.34, { road: [3], verge: [5, 2], ring: [3, 2], heart: [4], patch: [5, 5, 6], field: [0, 1, 0, 1] }),
     walls: {
       run: [W.masonry({ body: '#2c2870', cap: '#22d3ee', look: 'glass', mat: 'gloss', capMat: 'glow', height: 0.66 }), W.masonry({ body: '#3d1f66', cap: '#f472b6', look: 'glass', mat: 'gloss', capMat: 'glow', height: 0.5 })],
@@ -227,7 +227,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 11 Lunar Base
   MOON: {
-    more: [flagTile('#d9dee8', '#c3cad8', 4), medal('#d9dee8', '#ef4444', '#60a5fa'), stoneTile('#7f8594', '#727888', { n: 5 }), stoneTile('#b9a48f', '#a8937e', { n: 4 }), stoneTile('#8d93a3', '#808696', { n: 3 })],
+    more: [flagTile('#d9dee8', '#c3cad8', 4), medal('#d9dee8', '#ef4444', '#f2c14e'), stoneTile('#7f8594', '#727888', { n: 5 }), stoneTile('#b9a48f', '#a8937e', { n: 4 }), stoneTile('#8d93a3', '#808696', { n: 3 })],
     pick: floor(16, 0.36, { road: [4], verge: [8, 7], ring: [4], heart: [5], patch: [6, 6, 7], field: [0, 1, 2, 1] }),
     walls: {
       run: [W.masonry({ body: '#e2e6ee', cap: '#f8fafc', post: '#aab3c4', look: 'panel', mat: 'metal' }), W.boulders('#8f94a3')],

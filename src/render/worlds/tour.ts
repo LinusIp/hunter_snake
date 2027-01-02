@@ -136,7 +136,7 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 1-5 Volcano Core
   VOLCANO: {
-    more: [flagTile('#a58b86', '#917872', 4), medal('#a58b86', '#4a3f49', '#d8c9c4'), stoneTile('#574a55', '#4a3f49', { n: 4 }), stoneTile('#a07a70', '#8d6a61', { n: 4 }), stoneTile('#6e5f6b', '#5f515d', { n: 4 }), stoneTile('#675864', '#594b56', { n: 2 }), (k, v) => {
+    more: [flagTile('#aba0a4', '#968b90', 4), medal('#aba0a4', '#4a3f49', '#d8c9c4'), stoneTile('#574a55', '#4a3f49', { n: 4 }), stoneTile('#8f8188', '#7e7077', { n: 4 }), stoneTile('#6e5f6b', '#5f515d', { n: 4 }), stoneTile('#675864', '#594b56', { n: 2 }), (k, v) => {
       // a cooled crust with pale ash in its seams: nothing walkable may look like lava
       stoneTile('#574a55', undefined)(k, v);
       for (let i = 0; i < 3; i++) k.box('#8b7f8a', R(v, i) * 0.5, 0.003, R(v, i + 3) * 0.5, 0.42, 0.005, 0.03, { ry: R(v, i + 6) * 6, b: 0.1, noAo: true });
