@@ -28,6 +28,7 @@ export function FitCam({ view }: { view: string }) {
     const d = h / 2 / Math.tan((fov * Math.PI) / 360);
     c.position.set(at[0] + Math.sin(yaw) * Math.cos(pitch) * d, at[1] + Math.sin(pitch) * d, at[2] - Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(...at);
+    if (view === 'sheet-phead') c.setViewOffset(1024, 1024, 420, 20, 460, 460);
     c.updateProjectionMatrix();
   }, [camera, view]);
   return null;
@@ -64,6 +65,8 @@ const SHEET_VIEWS: Record<string, [number, number, [number, number, number], num
   'sheet-three': [0.5, 0.18, [-0.15, 1.52, 0.2], 4.4],
   'sheet-card': [0.5, 0.05, [0.42, 1.5, 0.3], 5.0],
   'sheet-phoenix': [0.5, 0.2, [0, 1.35, 0], 4.9],
+  // the phoenix's head alone: a crop of the same picture
+  'sheet-phead': [0.5, 0.2, [0, 1.35, 0], 4.9],
   // not on the sheet: from behind, above and the front, to see that nothing is broken there
   back: [Math.PI - 0.5, 0.35, [0, 1.3, 0.7], 5],
   'board-back': [Math.PI - 0.25, 0.95, [0, 0, 2.5], 8],

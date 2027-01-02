@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
 import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
-import { crest, earFans, featherClay, featherWing, gilded, haloMat, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
+import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
 import { frostTexture, iceCrest, iceHorn, iceMat, icePlate, iceSpike } from './crystals.ts';
 import type { Dir, Vec } from '../../game/types.ts';
 import { damp, shared } from './clay.ts';
@@ -90,7 +90,8 @@ interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number;
 
 export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, { low });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
+    if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
@@ -105,9 +106,13 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
       bone: sculptClay(spec.bone, { low }),
       eye: eyeMaterial(spec.eye),
+      eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
+      leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low) : null,
+      ink: sculptClay(spec.ink ?? { top: spec.clay.cavity, under: spec.clay.cavity, cavity: spec.clay.cavity }, { low, roughness: 0.5, sheen: 0 }),
+      gem: new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, specularIntensity: 0.5, emissive: '#ff8a1a', emissiveIntensity: 0.05 }),
     };
   }, [spec, low]);
-  useEffect(() => () => Object.values(M).forEach((m) => m.dispose()), [M]);
+  useEffect(() => () => Object.values(M).forEach((m) => m?.dispose()), [M]);
 
   // the shared block, with this dragon's own bend per block
   const blockGeo = useMemo(() => {
@@ -125,6 +130,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   const spike = useRef<THREE.Mesh>(null);
   const headRef = useRef<THREE.Group>(null);
   const skull = useRef<THREE.Mesh>(null);
+  const inked = useRef<THREE.Mesh>(null);
   const lids = useRef<THREE.Group[]>([]);
   const wings = useRef<THREE.Group>(null);
   const sides = useRef<THREE.Group[]>([]);
@@ -245,6 +251,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         inf[0] = r.open * 0.85;
         inf[1] = -r.mood;
       }
+      const ink = inked.current?.morphTargetInfluences;
+      if (ink) ink[1] = -r.mood;
       lids.current.forEach((l) => {
         if (l) l.rotation.x = LID_OPEN - r.blink * 2.9;
       });
@@ -312,12 +320,13 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       <group ref={headRef}>
         <mesh ref={(m) => { skull.current = m; m?.updateMorphTargets(); }} geometry={parts.head.head} material={M.clay} castShadow receiveShadow />
         {parts.head.lids && <mesh geometry={parts.head.lids} material={M.clay} />}
+        {parts.head.ink && <mesh ref={(m) => { inked.current = m; m?.updateMorphTargets(); }} geometry={parts.head.ink} material={M.ink} />}
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             {parts.head.horn && (!spec.feathers || spec.horned) && <mesh geometry={spec.ice ? iceHorn() : parts.head.horn} material={spec.ice ? iceMat() : M.horn} position={spec.horned ? [0.02, -0.02, -0.06] : [0, 0, 0]} rotation={spec.horned ? [-0.32, 0, -0.06] : [0, 0, 0]} scale={spec.horned ? 1.2 : 1} castShadow receiveShadow />}
             {/* the eye and its lid share the lens's own axes, so a closed lid lies on it */}
             <group position={E.p} scale={E.r} rotation={[0, E.yaw, 0]}>
-              <mesh geometry={eyeBall(!!spec.eye.iris2)} material={M.eye} receiveShadow />
+              <mesh geometry={eyeBall(!!spec.eye.iris2)} material={(s < 0 && M.eye2) || M.eye} receiveShadow />
               <group ref={(g) => { if (g) lids.current[i] = g; }} rotation={[LID_OPEN, 0, 0]} scale={1.05}>
                 <mesh geometry={LID} material={M.lid} />
               </group>
@@ -326,13 +335,14 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         ))}
         {spec.feathers && (
           <>
-            <mesh geometry={crest(!!spec.horned)} material={M.feather} castShadow />
-            <mesh geometry={earFans()} material={M.feather} castShadow />
+            <mesh geometry={crest(!!spec.horned)} material={M.leaf!} castShadow receiveShadow />
+            <mesh geometry={earFans()} material={M.leaf!} castShadow receiveShadow />
+            {!spec.horned && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
           </>
         )}
         {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow receiveShadow />}
         {spec.ice && <mesh geometry={iceCrest()} material={iceMat()} castShadow />}
-        {!low && <Burst frame={() => S.current.f} at={spec.feathers ? [0, -0.26, -0.8] : [0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
+        {!low && <Burst frame={() => S.current.f} at={spec.feathers ? [0, -0.22, -0.66] : [0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
         {children}
       </group>
       {spec.particles && !low && <FloatCloud pose={cloud} kind={spec.particles} />}

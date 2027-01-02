@@ -71,8 +71,8 @@ export const ROW: Spine = {
 
 /** The feathered dragons' pose on the shop cards: chest out, sitting on a coil, the plumed tail lifting behind. */
 export const COIL: Spine = {
-  head: [0.06, 2.42, -0.1],
-  look: [0, 0, 0],
+  head: [-0.004, 2.477, -0.129],
+  look: [-0.07, -0.14, 0.156],
   curve: new THREE.CatmullRomCurve3([[0.08, 1.96, 0.1], [0.14, 1.56, 0.18], [0.04, 1.12, 0.02], [-0.18, 0.66, -0.2], [-0.26, 0.18, -0.22], [-0.08, -0.06, 0.06], [0.34, -0.1, 0.32], [0.86, -0.12, 0.42], [1.3, -0.08, 0.72], [1.5, 0.08, 1.1], [1.78, 0.42, 1.25]].map((v) => new THREE.Vector3(...(v as [number, number, number]))), false, 'centripetal'),
   back: [0, 0.1, 1],
   sizes: [[40, 62], [46, 74], [54, 88], [60, 98], [60, 98], [54, 88], [48, 76], [42, 64], [36, 54], [32, 46], [28, 38], [24, 32]],
