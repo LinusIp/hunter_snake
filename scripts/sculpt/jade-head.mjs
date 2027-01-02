@@ -8,7 +8,7 @@ export const EYE = [0.338, 0.1, -0.312];
 export const EYE_OUT = 0.55;
 export const EYE_R = [0.15, 0.168];
 /** the upper lid: level over the outer half, then falling towards the nose (the eye's own axes) */
-const lidAt = (a) => 0.138 - 0.11 * Math.max(0, (0.05 - a) / 0.2) ** 1.4;
+const lidAt = (a) => 0.138 - 0.075 * Math.max(0, (0.05 - a) / 0.2) ** 1.4;
 /** the smile, seen from the front: almost level under the nose, then steeply up to the corners */
 const SMILE = [[-0.085, -0.246], [0, -0.24], [0.085, -0.246], [0.15, -0.24], [0.22, -0.216], [0.29, -0.166], [0.345, -0.185]];
 const smile = (x) => {
@@ -28,6 +28,8 @@ function lump(x, y, z) {
   const wide = mix(1, 0.9, ss(0, -0.5, z)) * mix(1, mix(0.97, 0.8, back), ss(0, 0.5, y)) * mix(1, 0.92, ss(0, -0.3, y));
   // the skull leans forward as it rises, and its crown drops towards the forehead
   let d = roundBox(x / wide, y - 0.085 - 0.01 * ss(-0.05, -0.4, z) * ss(-0.05, -0.25, y) + 0.07 * ss(-0.05, -0.45, z) * ss(0.2, 0.45, y), z + 0.03 + (0.12 * ss(0, 0.6, y) + 0.07 * ss(0, -0.3, y)) * back, 0.49, 0.385, 0.44, 0.22);
+  // a knoll under each horn
+  d = smin(d, ellipsoid(x - 0.34, y - 0.34, z + 0.17, 0.13, 0.13, 0.15), 0.1);
   // full cheeks under the eyes
   d = smin(d, ellipsoid(x - 0.3, y + 0.095, z + 0.27, 0.17, 0.15, 0.18), 0.2);
   // the plane each eye sits in
@@ -36,8 +38,8 @@ function lump(x, y, z) {
   // the bridge: a flat ridge from the forehead down to the tip of the nose
   d = smin(d, roundBox(x, y - 0.13, z + 0.34 - 0.4 * (y - 0.27), mix(0.15, 0.185, ss(0, 0.35, y)), 0.28, 0.13, 0.055), 0.055);
   // the muzzle: its front falls back to a small chin
-  const hw = mix(0.2, 0.155, ss(-0.06, -0.24, y));
-  d = smin(d, roundBox(x * (0.24 / hw), y + 0.188, z + 0.4 - 0.25 * Math.max(0, -0.12 - y), 0.24, 0.138, 0.215, 0.07), 0.14);
+  const hw = mix(0.235, 0.18, ss(-0.06, -0.24, y));
+  d = smin(d, roundBox(x * (0.24 / hw), y + 0.188, z + 0.43 - 0.25 * Math.max(0, -0.12 - y), 0.24, 0.138, 0.22, 0.07), 0.14);
   // and the lips between muzzle and cheek
   return smin(d, ellipsoid(x - 0.19, y + 0.145, z + 0.4, 0.12, 0.11, 0.12), 0.12);
 }
@@ -55,7 +57,7 @@ const socket = (x, y, z) => { const [a, b, c] = eyeSpace(x, y, z); return Math.m
 const gape = (x) => ss(0.315, 0.13, x);
 const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape(x)) - SLOT * 0.5 * gape(x), x - 0.31, z + 0.25, -l - mix(0.03, 0.2, gape(x)));
 /** a nostril's own axes: it leans outward as it rises */
-const nostril = (x, y, z) => ellipsoid((x - 0.118) * 0.5 - (y + 0.11) * 0.866, (y + 0.11) * 0.5 + (x - 0.118) * 0.866, z + 0.61, 0.015, 0.032, 0.045);
+const nostril = (x, y, z) => ellipsoid((x - 0.118) * 0.5 - (y + 0.11) * 0.866, (y + 0.11) * 0.5 + (x - 0.118) * 0.866, z + 0.645, 0.015, 0.032, 0.045);
 export function head(X, y, z) {
   const x = Math.abs(X);
   const l = lump(x, y, z);
@@ -69,7 +71,7 @@ export function paint(X, y, z) {
   const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
   // the gold's upper edge: crisp over the nostrils, down to the corner of the mouth, soft along the cheek
   const line = curve([[0.15, -0.035], [0.25, -0.13], [0.34, -0.21], [0.5, -0.18]])(x) + 0.1 * ss(-0.3, 0.1, z);
-  const soft = mix(0.008, 0.06, ss(0.17, 0.3, x));
+  const soft = mix(0.008, 0.022, ss(0.17, 0.3, x));
   const low = ss(line + soft, line - soft, y);
   const rim = ss(0.05, 0.015, Math.abs(z - 0.2 - 0.25 * Math.max(0, y))) * ss(0.24, 0.12, y) * ss(0.3, 0.38, x);
   const back = ss(0.22, 0.3, z) * ss(-0.25, -0.1, y);
@@ -77,7 +79,7 @@ export function paint(X, y, z) {
   const brow = ss(0.32, 0.05, Math.hypot(x * 0.8, y - 0.3, (z + 0.47) * 0.5));
   const nose = ss(0.2, 0.17, x) * ss(-0.035, -0.02, y) * ss(0.06, 0.035, y) * ss(-0.45, -0.5, z);
   const cheek = 0.4 * ss(0.17, 0.02, Math.hypot(x - 0.33, y + 0.1, (z + 0.4) * 0.6));
-  const dusk = 0.6 * ss(-0.35, 0.05, z) * ss(0.25, 0.45, x) * ss(0.5, 0.3, y) + 0.25 * ss(0.12, 0.05, Math.hypot(x - 0.2, (y - 0.03) * 0.8)) * ss(-0.3, -0.4, z);
+  const dusk = 0.3 * ss(-0.35, 0.05, z) * ss(0.25, 0.45, x) * ss(0.5, 0.3, y) + 0.25 * ss(0.12, 0.05, Math.hypot(x - 0.2, (y - 0.03) * 0.8)) * ss(-0.3, -0.4, z);
   return [Math.max(low * (1 - back), rim), Math.max(deep, dusk), Math.max(brow, nose, cheek)];
 }
 
@@ -130,7 +132,7 @@ function sweep(line, r0, taper) {
   }
   return { position, normal, color, index };
 }
-/** the closed mouth, tapering into its corners, and the hairline under each eye */
+/** the closed mouth, tapering into its corners, and a hairline at each eye's outer corner */
 export function lines() {
   const at = (x) => {
     const y = smile(Math.abs(x));
@@ -146,7 +148,7 @@ export function lines() {
   const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0072, 5)];
   for (const side of [1, -1]) {
     const under = Array.from({ length: 49 }, (_, i) => {
-      const w = mix(0.05, -Math.PI - 0.35, i / 48);
+      const w = mix(0.5, -0.7, i / 48);
       const [a, b] = [Math.cos(w) * EYE_R[0], Math.sin(w) * EYE_R[1]];
       const [sn, cs] = [Math.sin(EYE_OUT), Math.cos(EYE_OUT)];
       const p = (c) => [EYE[0] + a * cs + c * sn, EYE[1] + b, EYE[2] + a * sn - c * cs];
@@ -155,13 +157,13 @@ export function lines() {
       const [x, y, z] = p(c - 0.002);
       return [x * side, y, z];
     });
-    out.push(sweep(under, 0.0035, 10));
+    out.push(sweep(under, 0.003, 20));
   }
   return out;
 }
 
 /** the gold brows: a thick pad over each eye, arched outside, bearing down on the bridge; drawn with the ink */
-const BROW = [[0.155, 0.17, 0, 0.04], [0.118, 0.208, 0, 0.056], [0.045, 0.228, 0, 0.067], [-0.045, 0.216, 0, 0.073], [-0.125, 0.168, 0, 0.073], [-0.185, 0.108, 0, 0.066], [-0.205, 0.078, 0, 0.058]];
+const BROW = [[0.155, 0.17, 0, 0.037], [0.118, 0.208, 0, 0.052], [0.045, 0.228, 0, 0.062], [-0.045, 0.216, 0, 0.067], [-0.125, 0.186, 0, 0.064], [-0.185, 0.146, 0, 0.061], [-0.212, 0.122, 0, 0.055]];
 const ARCH = spline(BROW, 22);
 export const brow = (X, y, z) => {
   const x = Math.abs(X);

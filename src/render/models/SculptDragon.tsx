@@ -378,8 +378,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         ))}
         {spec.feathers && (
           <>
-            <mesh geometry={kin?.crest?.() ?? crest(!!kin)} material={M.leaf!} castShadow receiveShadow />
-            <mesh geometry={kin?.ears?.() ?? earFans()} material={M.leaf!} castShadow receiveShadow />
+            <mesh geometry={kin?.crest?.() ?? crest(!!kin)} material={kin?.leaf?.(!!low) ?? M.leaf!} castShadow receiveShadow />
+            <mesh geometry={kin?.ears?.() ?? earFans()} material={kin?.leaf?.(!!low) ?? M.leaf!} castShadow receiveShadow />
             {!kin && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
             {kin?.Head && <kin.Head low={!!low} />}
           </>

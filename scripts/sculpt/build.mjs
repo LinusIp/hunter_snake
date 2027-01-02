@@ -95,8 +95,8 @@ PARTS['jade-head'] = async () => writeGlb(`${OUT}/jade-head.glb`, {
   ink: await thinPainted([browed(J.lines().reduce(joined, mesh(J.ink, { ...J.BOX, cell: CELL / 2, paint: J.inkPaint })), J), browed(mesh(J.brow, { ...J.BOX, cell: CELL * 0.6, paint: J.browPaint, aoGain: 0.2 }), { browMove: J.padMove })].reduce(joined), 0.3, 0.001),
 });
 PARTS['jade-body'] = async () => {
-  const { block, chest, ruff } = JB.parts();
-  await writeGlb(`${OUT}/jade-body.glb`, { block: await thinPainted(block, 0.09, 0.006, 0.1), chest: await thinPainted(chest, 0.035, 0.02, 0.2), ruff: await thinPainted(ruff, 0.045, 0.03, 0.1) });
+  const { block, chest, leaves, hem } = JB.parts();
+  await writeGlb(`${OUT}/jade-body.glb`, { block: { ...block, keep: 1 }, chest, ruff: joined(await thinPainted(leaves, 0.045, 0.03, 0.1), hem) });
 };
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });

@@ -7,67 +7,92 @@ import { jadeCrest, jadeEars, jadePlume, jadeWing, onHead } from './jade-leaves.
 import { JadeAround } from './jade-around.tsx';
 import { JADE_POSE } from './jade-pose.ts';
 
-const GOLD = '#c19c3a';
-/** the blocks' seam between back and belly, as in scripts/sculpt/jade-body.mjs */
-const SEAM = -0.2;
+const GOLD = '#d2a63c';
 
 // ------------------------------------------------------------------ horns
-/** The horn on +x: a fat boss on the skull, a groove, then a smooth sweep out and up whose tip curls back in. */
+/** The horn on +x, each station where both of the card's horns cross in head space, and its radius: a boss like a cup on the skull, a groove, then a thick sweep out and up. */
+const HORN: [number, number, number, number][] = [
+  [0.374, 0.394, -0.166, 0.1], [0.39, 0.427, -0.131, 0.146], [0.433, 0.5, -0.027, 0.157], [0.468, 0.566, 0.093, 0.122], [0.534, 0.59, 0.284, 0.123],
+  [0.571, 0.633, 0.437, 0.117], [0.591, 0.729, 0.573, 0.1], [0.594, 0.885, 0.651, 0.062], [0.594, 0.97, 0.668, 0.036], [0.594, 1.03, 0.675, 0.012],
+];
 function horn(): THREE.BufferGeometry {
-  const line = new THREE.CatmullRomCurve3(([[0.27, 0.34, -0.2], [0.35, 0.44, -0.12], [0.42, 0.52, -0.01], [0.49, 0.59, 0.11], [0.565, 0.67, 0.28], [0.61, 0.76, 0.48], [0.615, 0.88, 0.64], [0.59, 1.04, 0.7]] as const).map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  const N = 44;
-  const RINGS = [14, 25]; // the rows pressed in as grooves
-  const M = 16;
-  const g = new THREE.TubeGeometry(line, N, 1, M, false);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const col = new Float32Array(pos.count * 3);
-  const c = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  const [gold, pale, deep] = ['#b87a26', '#ffd96e', '#6e3c10'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color];
-  const k = new THREE.Color();
-  for (let i = 0; i <= N; i++) {
-    const u = i / N;
-    line.getPointAt(u, c);
-    const boss = i < RINGS[0]! ? 1 : 0;
-    let r = 0.15 * (1 - u) ** 0.54 * (1 + 0.16 * boss * Math.sin((Math.PI * i) / RINGS[0]!));
-    const ring = RINGS.includes(i) ? 1 : 0;
-    r *= 1 - 0.1 * ring + (RINGS.includes(i - 1) || RINGS.includes(i + 1) ? 0.03 : 0);
-    if (i === N) r = 0.004;
+  const line = new THREE.CatmullRomCurve3(HORN.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
+  const last = HORN.length - 1;
+  const ks = [0, 0.15, 0.4, 0.7, 1, 1.35, 1.7, 2, 2.3, 2.6, 2.8, 2.88, 2.95, 3.02, 3.1, 3.22, 3.5, 3.8, 4.1, 4.4, 4.7, 4.86, 4.94, 5.02, 5.15, 5.4, 5.7, 6, 6.3, 6.6, 7, 7.35, 7.7, 8, 8.35, 8.7, 8.9, 9];
+  const near = (k: number, at: number, w: number) => Math.exp(-(((k - at) / w) ** 2));
+  const M = 20;
+  const P: number[] = [];
+  const C: number[] = [];
+  const I: number[] = [];
+  const [gold, pale, deep, jadeish] = ['#a8660f', '#f2b53e', '#6b360a', '#12703f'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const c = new THREE.Color();
+  const [p, t, u, v, n] = Array.from({ length: 5 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  ks.forEach((k, i) => {
+    line.getPoint(k / last, p);
+    line.getTangent(k / last, t);
+    u.set(0, 1, 0).addScaledVector(t, -t.y).addScaledVector(v.set(0, 0, -1).addScaledVector(t, t.z), Math.max(0, t.y)).normalize();
+    v.crossVectors(t, u);
+    const q = Math.min(last - 1, Math.floor(k));
+    const groove = near(k, 3.02, 0.08);
+    const notch = near(k, 4.98, 0.06);
+    let r = THREE.MathUtils.lerp(HORN[q]![3], HORN[q + 1]![3], k - q) * (1 - 0.13 * groove - 0.05 * notch + 0.05 * near(k, 2.78, 0.16) + 0.03 * near(k, 3.25, 0.12));
+    if (k > 8.5) r *= Math.sqrt(1 - ((k - 8.5) / 0.5) ** 2) + 0.01;
     for (let j = 0; j <= M; j++) {
-      const q = i * (M + 1) + j;
-      v.fromBufferAttribute(pos, q).sub(c);
-      pos.setXYZ(q, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
-      k.copy(gold).lerp(pale, 0.85 * ss(0.25, 0.55, v.y * 0.75 - v.x * 0.5 - v.z * 0.25)).lerp(deep, Math.max(0.85 * ring, 0.8 * ss(-0.15, 0.75, v.x * 0.45 - v.y * 0.75 + v.z * 0.2))).lerp(pale, 0.5 * ss(0.8, 1, u));
-      col.set([k.r, k.g, k.b], q * 3);
+      const a = (j / M) * Math.PI * 2;
+      n.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+      P.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r);
+      // two planes: lit above and in front, umber below; the far one's inner side mirrors the jade beside it
+      c.copy(gold).lerp(pale, ss(0.3, 0.42, n.y * 0.75 - n.z * 0.5 - n.x * 0.25)).lerp(deep, 0.6 * ss(0.15, 0.8, n.x * 0.3 - n.y * 0.85 + n.z * 0.3));
+      c.lerp(jadeish, 0.85 * ss(0.36, 0.5, -n.x * 0.85 + n.z * 0.5) * ss(3.3, 3.9, k) * ss(8.6, 7.6, k));
+      c.lerp(deep, Math.max(0.8 * groove, 0.35 * notch)).lerp(pale, 0.5 * near(k, 2.72, 0.16) + 0.4 * ss(8, 9, k));
+      C.push(c.r, c.g, c.b);
+      if (i && j) I.push((i - 1) * (M + 1) + j - 1, (i - 1) * (M + 1) + j, i * (M + 1) + j - 1, (i - 1) * (M + 1) + j, i * (M + 1) + j, i * (M + 1) + j - 1);
     }
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  smooth(g, ks.length, M + 1);
+  // the gold bead under the ear
+  const bead = paint(new THREE.SphereGeometry(0.045, 10, 8).scale(0.85, 1.15, 0.8).translate(...onHead(74.6, 85.6, 'z', 0.25).toArray()), '#b98b2a').toNonIndexed();
+  return merge([g.toNonIndexed(), bead]);
+}
+/** normals of a closed tube of rows, without a seam where its ends meet */
+function smooth(g: THREE.BufferGeometry, rows: number, m: number): void {
   g.computeVertexNormals();
-  // the small gold bead under the ear
-  const bead = paint(new THREE.SphereGeometry(0.042, 10, 8).scale(0.9, 1.15, 0.8).translate(...onHead(75.5, 84, 'z', 0.25).toArray()), '#c8962e');
-  return merge([g, bead]);
+  const N = g.attributes.normal as THREE.BufferAttribute;
+  const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < rows; i++) {
+    a.fromBufferAttribute(N, i * m).add(b.fromBufferAttribute(N, i * m + m - 1)).normalize();
+    for (const j of [0, m - 1]) N.setXYZ(i * m + j, a.x, a.y, a.z);
+  }
 }
 
 // ------------------------------------------------------------------ the body's gold
-/** Colours the sculpted cord gold, cut crisply by height, and the plates mint. */
+/** Glazes the body: gold cords, mint plates turning olive at the throat, edges that catch the light and dark joints. */
 function clad(m: THREE.MeshStandardMaterial): void {
   const own = m.onBeforeCompile;
   if (m instanceof THREE.MeshPhysicalMaterial) {
     m.sheen = 0;
-    m.specularIntensity = 0.45;
+    m.specularIntensity = 0.5;
+    m.clearcoat = 0.3;
+    m.clearcoatRoughness = 0.28;
   }
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
-    // the throat is olive, and turns to mint down the chest
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThroat = clamp(1.75 - 0.5 * (float(gl_InstanceID) + position.z), 0.0, 1.0);');
-    s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'jBelly').replaceAll('vRegion.g', 'jCord')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThroat = clamp(5.0 - 2.0 * (float(gl_InstanceID) + position.z), 0.0, 1.0) * (gl_InstanceID < 2 ? 1.0 : 0.75);');
+    s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vThroat;
-        #define jCord smoothstep(0.085, 0.073, abs(vClayP.y - ${SEAM.toFixed(3)}))
-        #define jBelly smoothstep(${(SEAM + 0.01).toFixed(3)}, ${(SEAM - 0.01).toFixed(3)}, vClayP.y)`)
-      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, jBelly)', 'vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), mix(cUnder, vec3(0.17, 0.235, 0.06), vThroat), jBelly);\nclayC *= mix(1.0, 0.3, smoothstep(0.42, 0.485, abs(vClayP.z)))')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.42, 0.36, jCord);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.3, jCord);');
+        varying float vThroat;`)
+      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r)', `vec3 clayC = mix(cTop, mix(cUnder, vec3(0.17, 0.2, 0.05), vThroat), vRegion.r);
+        clayC = mix(clayC, clayC * vec3(1.5, 1.3, 1.2) + 0.01, vRegion.b * (1.0 - vRegion.g))`)
+      .replace('diffuseColor.rgb *= clayC;', 'clayC *= mix(0.25, 1.0, smoothstep(0.05, 0.7, occ));\ndiffuseColor.rgb *= clayC;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.4, 0.34, vRegion.g);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.35, vRegion.g);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float jRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += clayC * jRim * 0.3 * occ;`);
   };
   const key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => `${key}-jade`;
@@ -89,16 +114,17 @@ function chestGold(low: boolean): THREE.Material {
 
 export const jade: Kin = {
   horn: () => geo('jade-horn', horn),
-  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.4 })),
+  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25 })),
   crest: jadeCrest,
   ears: jadeEars,
+  leaf: (low) => shared(`jade-leaf-${low}`, () => new THREE[low ? 'MeshStandardMaterial' : 'MeshPhysicalMaterial']({ vertexColors: true, roughness: 0.5, ...(low ? {} : { specularIntensity: 0.3 }) })),
   wing: jadeWing,
   plume: jadePlume,
   Around: JadeAround,
   clad,
   trims: [
     { part: 'chest', material: chestGold, on: (i, _n, posed) => posed && (i === 3 || i === 4) },
-    { part: 'ruff', material: (low) => shared(`jade-ruff-${low}`, () => sculptClay({ top: '#0f8a62', accent: '#3fd6a4', under: '#14875f', cavity: '#0b4a36' }, { low, bend: true })), on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
+    { part: 'ruff', material: (low) => shared(`jade-ruff-${low}`, () => sculptClay({ top: '#0f8a62', accent: '#3fd6a4', under: '#14875f', cavity: '#8e742c' }, { low, bend: true })), on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
   ],
   pose: JADE_POSE,
 };

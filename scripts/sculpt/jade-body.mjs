@@ -1,48 +1,126 @@
-// Jade's body, measured off its card in docs/concepts/09-shop-screen-v2.webp: rounder blocks than the Phoenix's,
-// pressed close, with a gold cord in the seam between back and belly; the two gold ornaments of the chest; and the
-// leaves along the tail. Every part is in the block's unit space: x across, back up (+y), tail towards +z.
-import { limb, merge, mesh, mix, smax, smin, ss } from './sdf.mjs';
+// Jade's body, measured off its card in docs/concepts/09-shop-screen-v2.webp: smooth tiles pressed close with a fine
+// dark joint, a thin gold cord in the seam between back and belly; the two gold ornaments of the chest; and the leaves
+// along the tail. Every part is in the block's unit space: x across, back up (+y), tail towards +z.
+import { merge, mesh, mix, ss } from './sdf.mjs';
 
-/** where the back meets the belly; kin/jade.tsx colours the cord by it */
-export const SEAM = -0.2;
-const P = 2.2;
-const corner = (a, b, r) => { const p = Math.max(a + r, 0), q = Math.max(b + r, 0); return (p ** P + q ** P) ** (1 / P) + Math.min(Math.max(a + r, b + r), 0) - r; };
-/** the whole body's cross-section, nearly round, a little full in the middle of a block; its ends only softly rolled so that neighbours press together */
-const tube = (x, y) => { const k = (Math.abs(x / 0.485) ** 2.3 + Math.abs(y / 0.5) ** 2.3) ** (1 / 2.3); return (k - 1) * Math.hypot(x, y) / (k || 1); };
-const shell = (x, y, z, side) => corner(tube(x, y) + 0.06 * Math.min(1, (z / 0.5) ** 2), side, 0.07);
-const pad = (x, y, z, side, roll) => corner(shell(x, y, z, side), Math.abs(z) - 0.488, roll);
-const back = (x, y, z) => pad(x, y, z, SEAM + 0.03 - y, 0.17);
-const belly = (x, y, z) => pad(x, y, z, y - SEAM + 0.03, 0.07);
-const cord = (x, y, z) => corner(Math.hypot((Math.abs(x) - 0.42) * 1.1, (y - SEAM) * 0.72) - 0.062, Math.abs(z) - 0.492, 0.03);
-const block = (x, y, z) => smin(smin(back(x, y, z), belly(x, y, z), 0.012), cord(x, y, z), 0.008);
-/** r = belly, g = the cord, b = the rolled edges (the clay draws r and g crisply from the height) */
-const blockPaint = (x, y, z, n) => [belly(x, y, z) < back(x, y, z) ? 1 : 0, ss(0.01, 0, cord(x, y, z)), ss(0.05, 0.24, 1 - Math.max(...n.map(Math.abs)))];
+/** where the back meets the belly */
+const SEAM = -0.2;
+// the cross-section, nearly round
+const [RX, RY, P] = [0.485, 0.5, 2.25];
+const sup = (c, r) => Math.sign(c) * Math.abs(c) ** (2 / P) * r;
+/** a point of it and the way it faces; w from 0 (the cord on +x) over the top to 1 (the cord on -x), or under the belly */
+const A = Math.asin((SEAM / -RY) ** (P / 2));
+const rim = (q) => {
+  const at = (k) => [sup(Math.cos(k), RX), sup(Math.sin(k), RY)];
+  const [p, a, b] = [at(q), at(q - 1e-3), at(q + 1e-3)];
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [...p, (b[1] - a[1]) / l, (a[0] - b[0]) / l];
+};
+const over = (w) => rim(mix(-A, Math.PI + A, w));
+const under = (w) => rim(mix(-A, A - Math.PI, w));
+
+/** a grid of points (rows of [x, y, z, r, g, b, a]) as a smooth mesh; `flip` turns it inside out */
+function sheet(rows, flip = false) {
+  const [n, m] = [rows.length, rows[0].length];
+  const pts = rows.flat();
+  const normal = new Float32Array(pts.length * 3);
+  const index = [];
+  const tri = (a, b, c) => {
+    if (flip) [b, c] = [c, b];
+    const [p, q, r] = [pts[a], pts[b], pts[c]];
+    const [u, v] = [[0, 1, 2].map((k) => q[k] - p[k]), [0, 1, 2].map((k) => r[k] - p[k])];
+    const N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (Math.hypot(...N) < 1e-9) return;
+    index.push(a, b, c);
+    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) normal[i * 3 + k] += N[k];
+  };
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const q = i * m + j; tri(q, q + 1, q + m); tri(q + 1, q + m + 1, q + m); }
+  for (let i = 0; i < pts.length; i++) { const l = Math.hypot(...normal.subarray(i * 3, i * 3 + 3)) || 1; for (let k = 0; k < 3; k++) normal[i * 3 + k] /= l; }
+  return { position: new Float32Array(pts.flatMap((p) => p.slice(0, 3))), normal, color: new Uint8Array(pts.flatMap((p) => p.slice(3).map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255)))), index: new Uint32Array(index), raw: true };
+}
+/** how far an edge rolled with radius r has sunk, d from it */
+const roll = (d, r) => (d < r ? r - Math.sqrt(Math.max(0, r * r - (r - d) ** 2)) : 0);
+
+// ------------------------------------------------------------------ a block: back, belly and two cords
+const ROWS = [-0.5, -0.496, -0.48, -0.455, -0.43, -0.4, -0.35, -0.27, 0];
+/** a tile of the cross-section: `side` its edges' roll along the seam, `end` at the joints; kind = its region */
+function tile(at, width, n, side, end, kind, sink = 0) {
+  const ws = [0, 0.15, 0.4, 0.75, 1.15].map((k) => (k * side) / width);
+  for (let i = 1; i <= n; i++) ws.push(mix(ws[4], 0.5, i / n));
+  const W = [-1, ...ws, ...ws.slice(0, -1).reverse().map((w) => 1 - w), 2];
+  const Z = [-0.47, ...ROWS, ...ROWS.slice(0, -1).reverse().map((z) => -z), 0.47];
+  return sheet(Z.map((z, i) => W.map((w) => {
+    const cap = !i || i === Z.length - 1;
+    const k = Math.max(0, Math.min(1, w));
+    const [x, y, nx, ny] = at(k);
+    const [ds, dz] = [Math.min(k, 1 - k) * width, 0.5 - Math.abs(z)];
+    const d = sink + roll(ds, side) + (cap ? 0.3 : roll(dz, end)) + 0.035 * (z / 0.5) ** 2 + (k !== w ? 0.1 : 0);
+    const shut = Math.min(ss(-0.2 * side, side * 0.8, k === w ? ds : -1), ss(0.03, 0.085, cap ? -1 : dz));
+    const lit = Math.max(ss(side * 0.35, side, ds) * ss(side * 2.6, side * 1.2, ds), ss(0.06, 0.1, dz) * ss(0.2, 0.11, dz));
+    return [x - nx * d, y - ny * d, z, kind, 0, lit, mix(0.06, 1, shut)];
+  })));
+}
+function cord(s) {
+  const [x, y] = over(0);
+  const Z = [-0.497, -0.49, -0.47, -0.25, 0, 0.25, 0.47, 0.49, 0.497];
+  return sheet(Z.map((z) => Array.from({ length: 9 }, (_, j) => {
+    const q = mix(-2, 2, j / 8);
+    const r = 0.052 - roll(0.5 - Math.abs(z), 0.03) * 0.8 - 0.1 * ss(0.49, 0.5, Math.abs(z));
+    return [s * (x - 0.018 + Math.cos(q) * r * 0.85 - 0.035 * (z / 0.5) ** 2), y + Math.sin(q) * r, z, 0, 1, 0, mix(0.25, 1, ss(1.9, 0.9, Math.abs(q)) * ss(0.5, 0.48, Math.abs(z)))];
+  })), s < 0);
+}
+const block = () => merge(tile(over, 1.06, 6, 0.06, 0.13, 0), flipped(tile(under, 0.78, 5, 0.03, 0.06, 1, 0.006)), cord(1), cord(-1));
+const flipped = (m) => { const n = m.normal.map((v) => -v); const index = m.index.slice(); for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]]; return { ...m, normal: n, index }; };
 
 // ------------------------------------------------------------------ the chest's gold
-/** how far round the belly a point lies from its middle (a little to the near side, as on the card); the cord is at about 0.68 */
-const round = (x, y) => Math.abs(x - 0.14 * (1 - Math.min(1, (x / 0.45) ** 2))) + Math.max(0, y + 0.42);
-const toLine = (u, z, L) => { let d = 9; for (let i = 1; i < L.length; i++) d = Math.min(d, limb(u, z, 0, [...L[i - 1], 0], [...L[i], 0], 0, 0)); return d; };
-const over = (x, y, z) => shell(x, y, Math.max(z, -0.46), y - SEAM + 0.03) - 0.012;
-const lerp = (L) => (u) => { let i = 1; while (i < L.length - 1 && u > L[i][0]) i++; const [a, b] = [L[i - 1], L[i]]; return mix(a[1], b[1], Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); };
-// both hang from the front edge of the block that wears them, as if from the plate above
-// the collar: solid gold, a point in the middle and its ends curling down by the cords
-const COLLAR = [[0, 0.1], [0.04, 0.05], [0.23, -0.4], [0.34, -0.47], [0.46, -0.24], [0.6, -0.16], [0.74, -0.3]];
-const collar = (x, y, z) => {
-  const u = round(x, y);
-  const h = over(x, y, z);
-  const d = smax(smax(-0.55 - z, (z - lerp(COLLAR)(u)) * 0.5, 0.02), (u - 0.72) * 0.9, 0.02);
-  return smax(smax(d, h - 0.05, 0.05), -h - 0.06, 0.01);
+// Each plate ends like a tabard over the next: its hem is gold, and dips to a point in the middle. They hang from the
+// front edge of the block that wears them. u runs from cord to cord (-1..1); `worn` marks which block shows it.
+const belly = (u, z, h) => { const [x, y, nx, ny] = under(0.5 - u * 0.5); const d = h - 0.035 * Math.min(1, (z / 0.5) ** 2); return [x + nx * d, y + ny * d, z]; };
+/** a fine bead laid along z = f(u), its half width and height by u */
+function hem(f, wide, tall, worn, N = 56) {
+  const M = 8;
+  return sheet(Array.from({ length: N + 1 }, (_, i) => {
+    const u = mix(-1.03, 1.03, i / N);
+    const e = 0.004;
+    const [a, b] = [belly(u - e, f(u - e), 0), belly(u + e, f(u + e), 0)];
+    const t = b.map((c, k) => c - a[k]);
+    const [, , nx, ny] = under(0.5 - u * 0.5);
+    const n = [nx, ny, 0];
+    let s = [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]];
+    const l = Math.hypot(...s);
+    s = s.map((c) => c / l);
+    const o = belly(u, f(u), 0.004);
+    return Array.from({ length: M + 1 }, (_, j) => {
+      const q = (j / M) * Math.PI * 2;
+      return [...o.map((c, k) => c + s[k] * Math.cos(q) * wide(u) + n[k] * Math.sin(q) * tall(u)), 0, 0, worn, mix(0.3, 1, ss(-0.4, 0.5, Math.sin(q)))];
+    });
+  }), true);
+}
+/** straight runs between its keys: the points stay sharp */
+const line = (keys) => (x) => { let i = 1; while (i < keys.length - 1 && x > keys[i][0]) i++; const [a, b] = [keys[i - 1], keys[i]]; return mix(a[1], b[1], Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0])))); };
+const even = (f) => (u) => f(Math.abs(u));
+const JOINT = -0.5;
+const COLLAR = even(() => JOINT - 0.01);
+/** the collar: a hem with a broad gold point hung from its middle, chased with small beads */
+const pendant = () => {
+  const [N, M] = [26, 12];
+  const tip = even(line([[0, -0.1], [0.12, -0.19], [0.34, -0.32], [0.5, -0.43], [0.6, -0.5]]));
+  return sheet(Array.from({ length: M + 1 }, (_, j) => Array.from({ length: N + 1 }, (_, i) => {
+    const u = mix(-0.58, 0.58, i / N);
+    const v = Math.sin(((j / M) * 2 - 1) * Math.PI / 2) * 0.5 + 0.5;
+    const z = mix(JOINT - 0.07, tip(u), v);
+    const edge = Math.min(ss(0, 0.2, 1 - v), ss(0, 0.2, v), ss(0.58, 0.42, Math.abs(u)));
+    const chase = Math.sin(u * 42) * Math.sin((z + 0.5) * 50);
+    return [...belly(u, z, -0.02 + 0.07 * Math.sqrt(edge) + 0.006 * chase * edge), 0, 0, 0, mix(0.35, 1, edge) * (0.86 + 0.14 * chase)];
+  })), false);
 };
-// the second: the mint plate above ends in points, edged with gold
-const ZIG = [[0, -0.02], [0.24, -0.46], [0.43, -0.2], [0.58, -0.38], [0.74, -0.44]];
-const zig = (x, y, z) => {
-  const u = round(x, y);
-  const h = over(x, y, z);
-  const band = smax(smax(toLine(u, z, ZIG) - 0.042, h - 0.055, 0.045), -h - 0.06, 0.01);
-  const plate = smax(smax(smax(z - lerp(ZIG)(u), -0.54 - z, 0.01) * 0.5, h - 0.02, 0.02), -h - 0.06, 0.01);
-  return Math.min(smax(band, u - 0.72, 0.02), smax(plate, u - 0.66, 0.02));
-};
-const zigPaint = (x, y, z) => [ss(0.05, 0.06, toLine(round(x, y), z, ZIG)), 0, 1];
+const ZIG = even(line([[0, -0.2], [0.03, -0.215], [0.24, -0.4], [0.4, -0.545], [0.46, -0.56], [0.56, -0.515], [0.72, -0.485], [1.03, -0.5]]));
+/** the mint of the plate above, running on under its hem */
+const tabard = () => sheet(Array.from({ length: 5 }, (_, j) => Array.from({ length: 41 }, (_, i) => {
+  const u = mix(-0.99, 0.99, i / 40);
+  const top = -0.56;
+  return [...belly(u, mix(top, Math.max(top, ZIG(u)), j / 4), 0.014), 1, 0, 1, mix(0.8, 1, j / 4)];
+})), false);
 
 // ------------------------------------------------------------------ the tail's leaves
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -60,13 +138,22 @@ const leaf = (p, [a, b, r, n]) => {
   const w = r * Math.sin(Math.PI * (0.22 + 0.78 * k)) ** 0.55 + 0.012;
   return Math.max(Math.hypot(s / w, (h + 0.5 * s * s - 0.02 * (s < 0.03 ? 1 - s / 0.03 : 0)) / (0.04 + 0.12 * w)) - 1, 0) * 0.06 + Math.max(0, Math.abs(t - 0.5) - 0.5) * L - 0.012;
 };
-const LEAVES = [[[0, 0.42, -0.5], [0, 0.72, 0.66], 0.3, [0, 1, 0]], [[0.3, 0.3, -0.5], [0.5, 0.5, 0.56], 0.3, [0.8, 0.6, 0]], [[0.42, 0.04, -0.5], [0.58, 0.14, 0.5], 0.26, [1, 0.1, 0]]];
+const LEAVES = [[[0, 0.42, -0.5], [0, 0.62, 0.6], 0.34, [0, 1, 0]], [[0.3, 0.3, -0.5], [0.47, 0.42, 0.52], 0.32, [0.8, 0.6, 0]], [[0.42, 0.04, -0.5], [0.54, 0.08, 0.46], 0.27, [1, 0.1, 0]]];
 const ruff = (X, y, z) => LEAVES.reduce((d, l) => Math.min(d, leaf([Math.abs(X), y, z], l)), 9);
 const ruffPaint = (X, y, z) => [0, 0, ss(0.1, 0.75, z)];
 
+const hemline = () => sheet(Array.from({ length: 11 }, (_, i) => Array.from({ length: 17 }, (_, j) => {
+  const [z, u] = [mix(-0.56, 0.56, i / 10), mix(-1, 1, j / 16)];
+  const edge = Math.abs(u) ** 6;
+  const [x, y, nx, ny] = under(0.5 - u * (0.5 + 0.06 * Math.sin(z * 11) * edge));
+  const d = 0.03 + 0.05 * edge + 0.02 * Math.sin(z * 11 + 1) * edge;
+  return [x + nx * d, y + ny * d + 0.05 * edge, z, 0, 1, 0, mix(0.55, 1, edge)];
+})));
 export const parts = () => ({
-  block: mesh(block, { min: [-0.6, -0.6, -0.6], max: [0.6, 0.6, 0.6], cell: 0.024, paint: blockPaint }),
+  block: block(),
   // both ornaments in one mesh: the material shows the one whose block it is on (b = 0 the collar, 1 the second)
-  chest: merge(mesh(collar, { min: [-0.66, -0.66, -0.62], max: [0.66, 0.05, 0.2], cell: 0.022, ao: 0.08 }), mesh(zig, { min: [-0.66, -0.66, -0.62], max: [0.66, 0.05, 0.2], cell: 0.022, paint: zigPaint, ao: 0.08 })),
-  ruff: mesh(ruff, { min: [-0.9, -0.2, -0.7], max: [0.9, 1.05, 0.95], cell: 0.028, paint: ruffPaint }),
+  chest: merge(hem(COLLAR, (u) => 0.05 + 0.03 * ss(0.5, 0.75, Math.abs(u)), () => 0.04, 0), pendant(), hem(ZIG, (u) => 0.046, () => 0.04, 1, 72), tabard()),
+  leaves: mesh(ruff, { min: [-0.9, -0.2, -0.7], max: [0.9, 1.05, 0.95], cell: 0.028, paint: ruffPaint }),
+  // the tail's belly has no plates: a gold hem, ruffled at its edge
+  hem: flipped(hemline()),
 });
