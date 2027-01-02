@@ -177,7 +177,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     return [head, kin?.ears?.() ?? (play ? earsBehind(low) : earFans(low))];
   }, [spec, kin, low, play]);
   // a posed Phoenix: every pillow of its blocks where the concept shows it, the backs in one mesh and the bellies in another
-  const cushions = useMemo(() => spine?.pillows && parts.body.back && parts.body.belly ? [parts.body.back, parts.body.belly].map((src, side) => cushion(src, M.chain, spine.pillows!.map((b) => b[side]).filter((p) => !!p))) : null, [spine, parts, M]);
+  const cushions = useMemo(() => spine?.pillows && parts.body.back && parts.body.belly ? [parts.body.back, parts.body.belly].map((src, side) => cushion(src, side, M.chain, spine.pillows!.map((b) => b[side]).filter((p) => !!p))) : null, [spine, parts, M]);
   useEffect(() => () => cushions?.forEach((c) => c.geometry.dispose()), [cushions]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
@@ -239,6 +239,31 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       C.z[i] = links[i]!.p.z;
     }
 
+    if (spec.particles === 'embers' && !f.low) {
+      // the tail burns: a haze of light round its last blocks and the plume, and in the pose under the coil too
+      const G = (C.glow ??= []);
+      let g = 0;
+      const shine = (x: number, y: number, z: number, size: number, a: number) => { if (visible) for (const v of [x, y, z, size, a]) G[g++] = v; };
+      const first = spine ? 6 : Math.max(0, count - 4);
+      for (let i = first; i < count; i++) {
+        const k = links[i]!;
+        const near = spine ? Math.min(1, 0.45 + (i - first) * 0.12) : (i - first + 1) / 4;
+        shine(k.p.x, k.p.y - (spine ? 0.06 : 0), k.p.z, 0.55 + k.w * 0.9, near * (spine ? 0.42 : 0.3));
+      }
+      const e = links[count - 1];
+      if (spine?.plume) {
+        tmp.q.set(...spine.plume.q);
+        for (const [d, size, a] of PLUME_HAZE) {
+          tmp.v.set(0, 0, d).applyQuaternion(tmp.q);
+          shine(spine.plume.at[0] + tmp.v.x, spine.plume.at[1] + tmp.v.y, spine.plume.at[2] + tmp.v.z, size, a);
+        }
+      } else if (e) {
+        tmp.v.set(0, 0, 0.4).applyQuaternion(e.q);
+        shine(e.p.x + tmp.v.x, e.p.y + tmp.v.y, e.p.z + tmp.v.z, 1, 0.3);
+      }
+      G.length = g;
+    }
+
     // ---- blocks, plates, spike
     const B = blocks.current;
     const A = plates.current;
@@ -249,7 +274,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
       // neighbours press together; behind pillows that are placed one by one there is only a dark core, seen in the gaps between them
-      if (cushions) tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide * 0.78, w * 0.78, k.l * 1.1));
+      if (cushions) tmp.m.compose(k.p, k.q, tmp.s.setScalar(w * (i < 9 ? 0.72 : 0)));
       else tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spine?.placed ? 1.04 : spec.feathers ? 1.11 : 1.03)));
       bend.setXYZW(i, k.bx, k.by, k.chest, k.slim);
       turns.setXYZ(i, k.a, k.b, k.l);
@@ -276,7 +301,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         if (!p || !k || !at) return;
         // it goes along with the sway of its block
         tmp.v.set(p[0] + k.p.x - at[0], p[1] + k.p.y - at[1], p[2] + k.p.z - at[2]);
-        c.setMatrixAt(i, tmp.m.compose(tmp.v, tmp.q.set(p[3], p[4], p[5], p[6]), tmp.s.set(p[7], p[8], p[9])));
+        c.setMatrixAt(i, tmp.m.compose(tmp.v, tmp.q.set(p[3], p[4], p[5], p[6]), tmp.s.set(p[7] * SNUG, p[8] * SNUG, p[9] * SNUG)));
       });
       c.instanceMatrix.needsUpdate = true;
       c.visible = visible;
@@ -516,8 +541,11 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     </group>
   );
 }
-/** The pillows of one side of the posed blocks, as an instanced mesh; `tail` warms towards the glowing plume. */
-function cushion(src: THREE.BufferGeometry, mat: THREE.Material, list: Pillow[]): THREE.InstancedMesh {
+/** Where the plume's own light hangs: how far along it, how wide, how strong. */
+const PLUME_HAZE = [[0.05, 0.75, 0.65], [0.35, 1.15, 0.4], [0.75, 1.3, 0.36]] as const;
+const SNUG = 1.03; // the pillows give a little where they press together
+/** The pillows of one side of the posed blocks, as an instanced mesh, tinted along the body. */
+function cushion(src: THREE.BufferGeometry, side: number, mat: THREE.Material, list: Pillow[]): THREE.InstancedMesh {
   const n = list.length;
   const g = withTurns(src, new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [0, 0, p[9]])), 3));
   g.setAttribute('bend', new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [p[10], p[11], 0])), 3));
@@ -528,7 +556,10 @@ function cushion(src: THREE.BufferGeometry, mat: THREE.Material, list: Pillow[])
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const near = THREE.MathUtils.smoothstep(i, 8.5, 12); // the tail's own fire lights the last blocks
-    m.setColorAt(i, c.setRGB(1 + 0.1 * near, 1 + 0.4 * near, 1 + 0.5 * near));
+    const under = side ? [0.75, 0.9, 0.35][i] ?? 0 : [0.8, 0.3, 0][i] ?? 0; // and the first lie in the head's shade
+    if (side) c.setRGB(1 - 0.16 * under, 1 - 0.56 * under, 1 - 0.9 * under);
+    else c.setRGB(1 + 0.1 * near - 0.2 * under, 1 + 0.4 * near - 0.42 * under, 1 + 0.5 * near);
+    m.setColorAt(i, c);
   }
   return m;
 }
@@ -555,7 +586,7 @@ const ICE: [string, () => THREE.BufferGeometry, number[]][] = [['horn', iceHorn,
 const turnShade = () => shared('turn-shade', () => turning(new THREE.MeshDepthMaterial()));
 const CONTACT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const contactMat = () => shared('dragon-contact', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#1a0e06', opacity: 0.45 }));
-const emberContact = () => shared('dragon-contact-ember', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#7a2c06', opacity: 0.5 }));
+const emberContact = () => shared('dragon-contact-ember', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#8a3a08', opacity: 0.4 }));
 const fireMat = () => shared('dragon-fire', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#ff9a3a', opacity: 0.1 }));
 const UP = new THREE.Vector3(0, 1, 0);
 const INV = new THREE.Quaternion();

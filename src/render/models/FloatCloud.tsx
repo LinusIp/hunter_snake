@@ -6,7 +6,7 @@ import type { Look } from './looks.ts';
 import { emberFlake, emberMaterial, particleMaterial, snowFlake, softDot } from './sprites.ts';
 
 /** Where the body is: the particles are born round its blocks. */
-export interface CloudPose { x: Float32Array; y: Float32Array; z: Float32Array; n: number; t: number; f: SnakeFrame | null; /** embers already in the air: x, y, z, size (negative for a spark), tilt */ seed?: [number, number, number, number, number][] }
+export interface CloudPose { x: Float32Array; y: Float32Array; z: Float32Array; n: number; t: number; f: SnakeFrame | null; /** embers already in the air: x, y, z, size (negative for a spark), tilt */ seed?: [number, number, number, number, number][]; /** the haze of light round whatever burns: x, y, z, size, strength of each */ glow?: number[] }
 
 const CLOUD: Record<NonNullable<Look['particles']>, { colors: string[]; rise: number; size: number; rate: number }> = {
   snow: { colors: ['#ffffff', '#f2faff', '#e3f3ff'], rise: -0.3, size: 0.27, rate: 9 },
@@ -48,23 +48,24 @@ function strew(D: { pos: Float32Array; col: Float32Array; alpha: Float32Array; p
 export function FloatCloud({ pose, kind }: { pose: React.RefObject<CloudPose>; kind: NonNullable<Look['particles']> }) {
   const spec = CLOUD[kind];
   const embers = kind === 'embers';
-  const N = embers ? 64 : 32;
+  const N = embers ? 72 : 32;
+  const HAZE = embers ? 18 : 0;
   const data = useMemo(() => {
-    const pos = new Float32Array(N * 3).fill(-99);
-    const col = new Float32Array(N * 3);
-    const alpha = new Float32Array(N);
-    const psize = new Float32Array(N).fill(1);
+    const pos = new Float32Array((N + HAZE) * 3).fill(-99);
+    const col = new Float32Array((N + HAZE) * 3);
+    const alpha = new Float32Array(N + HAZE);
+    const psize = new Float32Array(N + HAZE).fill(1);
     const life = new Float32Array(N);
-    const vel = new Float32Array(N * 3);
+    const vel = new Float32Array((N + HAZE) * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
     g.setAttribute('psize', new THREE.BufferAttribute(psize, 1));
-    const spin = new Float32Array(N);
+    const spin = new Float32Array(N + HAZE).fill(9, N);
     g.setAttribute('spin', new THREE.BufferAttribute(spin, 1));
     return { pos, col, alpha, psize, spin, life, vel, g, lit: false, strewn: false, acc: 0, next: 0, pal: spec.colors.map((c) => new THREE.Color(c)) };
-  }, [spec, N]);
+  }, [spec, N, HAZE]);
   const mat = useMemo(() => embers ? emberMaterial(spec.size) : particleMaterial(kind === 'snow' ? snowFlake() : kind === 'wisps' ? softDot() : emberFlake(), spec.size), [embers, kind, spec]);
   useEffect(() => () => {
     data.g.dispose();
@@ -92,6 +93,16 @@ export function FloatCloud({ pose, kind }: { pose: React.RefObject<CloudPose>; k
         // a cloud of embers hangs in the air from the first frame, so still pictures have it too
         D.lit = true;
         light(D, P, N);
+      }
+      if (P.glow) {
+        for (let i = 0; i < HAZE; i++) {
+          const k = i * 5;
+          const on = k < P.glow.length;
+          if (on) D.pos.set([P.glow[k]!, P.glow[k + 1]!, P.glow[k + 2]!], (N + i) * 3);
+          D.psize[N + i] = on ? P.glow[k + 3]! : 0;
+          D.alpha[N + i] = on ? P.glow[k + 4]! * (1 + 0.12 * Math.sin(P.t * 3 + i * 1.7)) : 0;
+        }
+        for (const key of ['position', 'alpha', 'psize']) (D.g.attributes[key] as THREE.BufferAttribute).needsUpdate = true;
       }
       if (P.f.still) return;
     } else if (kind !== 'snow') mat.uniforms.uScale!.value = state.size.height * state.gl.getPixelRatio() * 0.29 * state.camera.projectionMatrix.elements[5]!;

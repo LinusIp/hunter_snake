@@ -627,7 +627,7 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
 function gild(s: { vertexShader: string; fragmentShader: string }): void {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpright; varying vec3 vGrain;').replace('#include <begin_vertex>', `#include <begin_vertex>
     vUpright = normalize((viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz).y;
-    vGrain = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) * 95.0 + instanceMatrix[3].xyz * 31.0;`);
+    vGrain = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) * 64.0 + instanceMatrix[3].xyz * 31.0;`);
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\nvarying float vUpright; varying vec3 vGrain;${STUDIO}${PAINT}
       vec3 sRgb(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }`)
@@ -635,7 +635,7 @@ function gild(s: { vertexShader: string; fragmentShader: string }): void {
       float gold = step(0.5, vRegion.r);
       float near = vRegion.g;
       float away = abs(vClayP.z);
-      float lies = smoothstep(0.1, 0.8, vUpright); // where the body lies down, its gilding lights the red from below
+      float lies = smoothstep(0.4, 0.9, vUpright); // where the body lies down, its gilding lights the red from below
       float fine = (sNoise(vGrain) * 0.55 + sNoise(vGrain * 2.1) * 0.45 - 0.5) * sNear(vGrain);
       normal = normalize(normal + sBump(normal, vGrain) * mix(0.03, 0.06, gold));
       vec3 n = normal;
@@ -648,22 +648,22 @@ function gild(s: { vertexShader: string; fragmentShader: string }): void {
         ink = mix(ink, sRgb(158.0, 38.0, 6.0), 0.6 * smoothstep(-0.25, -0.9, n.y));
         ink = mix(ink, sRgb(243.0, 98.0, 24.0), smoothstep(0.7, 0.97, near) * (0.95 - 0.5 * joint));
         ink = mix(ink, sRgb(236.0, 92.0, 14.0), lies * 0.7 * smoothstep(0.4, 0.92, near));
-        ink = mix(ink, sRgb(255.0, 158.0, 104.0), 0.5 * exp(-130.0 * (1.0 - dot(n, normalize(vec3(-0.2, 0.1, 0.97))))) * smoothstep(0.5, 0.75, near));
+        ink = mix(ink, sRgb(255.0, 158.0, 104.0), 0.36 * exp(-190.0 * (1.0 - dot(n, normalize(vec3(-0.2, 0.1, 0.97))))) * smoothstep(0.66, 0.84, near) * (1.0 - lies));
         ink *= mix(vec3(1.0), vec3(0.52, 0.15, 0.07), joint);
         ink = mix(ink, sRgb(255.0, 150.0, 52.0), min(1.0, rim * (2.2 - 1.1 * joint)));
         ink *= 1.0 + fine * 0.14;
       } else {
-        ink = mix(sRgb(233.0, 162.0, 54.0), sRgb(251.0, 197.0, 82.0), smoothstep(-0.05, 0.7, n.y));
+        ink = mix(sRgb(233.0, 162.0, 54.0), sRgb(250.0, 194.0, 88.0), smoothstep(-0.05, 0.7, n.y));
         ink = mix(ink, sRgb(206.0, 132.0, 42.0), smoothstep(0.0, -0.8, n.y));
         ink = mix(ink, sRgb(241.0, 152.0, 38.0), 0.9 * smoothstep(0.15, 0.7, -n.x));
         float off = 1.0 - dot(n, normalize(vec3(0.27, 0.4, 0.87)));
-        ink = mix(ink, sRgb(255.0, 222.0, 120.0), 0.35 * exp(-9.0 * off));
+        ink = mix(ink, sRgb(255.0, 222.0, 120.0), 0.45 * exp(-11.0 * off));
         ink = mix(ink, sRgb(255.0, 242.0, 172.0), 0.85 * exp(-38.0 * off));
         ink *= mix(vec3(1.0), vec3(0.72, 0.35, 0.09), smoothstep(0.38, 0.5, away));
         ink *= mix(vec3(1.0), mix(vec3(0.85, 0.55, 0.22), vec3(0.9, 0.62, 0.3), lies), smoothstep(0.55, 1.0, near));
         ink = mix(ink, sRgb(255.0, 214.0, 90.0), 0.9 * lies * smoothstep(0.83, 0.97, near));
         ink = mix(ink, sRgb(255.0, 206.0, 96.0), min(1.0, rim * 1.5));
-        ink *= 1.0 + fine * vec3(0.16, 0.24, 0.6);
+        ink *= 1.0 + fine * vec3(0.2, 0.34, 0.95);
         ink += sRgb(150.0, 140.0, 95.0) * smoothstep(0.8, 0.96, sNoise(vGrain * 1.35 + 9.0)) * sNear(vGrain * 1.3);
       }
       ink *= vColor.rgb;

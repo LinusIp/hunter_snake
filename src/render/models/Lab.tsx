@@ -204,7 +204,7 @@ function Scene() {
       <Cam />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow>
         <planeGeometry args={[80, 80]} />
-        <shadowMaterial opacity={0.18} />
+        <shadowMaterial opacity={q.get('skin') === 'x_phoenix' && view.startsWith('sheet') ? 0 : 0.18} />{/* the phoenix's picture has no cast shadow, only the one under its coil */}
       </mesh>
       {m === 'hatch' ? <Hatchlings /> : m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('ember') ? <FitEmber view={view} q={q} /> : /^(sheet|row|back|board|chase)/.test(view) ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} view={view} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
