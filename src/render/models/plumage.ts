@@ -216,8 +216,8 @@ const TRACED: Record<string, Leaf> = {
   e5: [0, 0.05, 0, [[0.3, 0.29, 0.354, -0.001, 0.021, 0], [0.384, 0.359, 0.42, -0.035, 0.043, 0.015], [0.428, 0.402, 0.49, -0.03, 0.018, 0.01], [0.444, 0.414, 0.52, 0, 0, 0]]],
 };
 // --- end of traced leaves
-/** Thick soft clay leaves: rounded edges, a pressed midrib. `leaf` = along, across, quill tone, tip tone. */
-function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.032, N = 24, M = 14): THREE.BufferGeometry {
+/** Thick soft clay leaves: rounded edges, a pressed midrib, `fine` (0..1) thinning to the tip. `leaf` = along, across, quill tone, tip tone. */
+function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.032, N = 24, M = 12, fine = 0): THREE.BufferGeometry {
   const P: number[] = [];
   const L: number[] = [];
   const I: number[] = [];
@@ -244,7 +244,7 @@ function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.032, N = 24, M 
       line.getTangent(t, v);
       n.crossVectors(v, w).normalize();
       if (n.dot(face) < 0) n.negate();
-      const h = Math.min(thick, wide * 0.75 + 0.002) * (u === N ? 0 : 1);
+      const h = Math.min(thick, wide * 0.75 + 0.002) * (u === N ? 0 : 1) * (1 - fine * t * t);
       const al = along(t);
       const turn = lean < 0 ? -1 : 1;
       const side = Math.max(0, lean) * THREE.MathUtils.smoothstep(al, 0.25, 0.45) * (1 - 0.7 * THREE.MathUtils.smoothstep(al, 0.65, 0.85));
@@ -303,67 +303,78 @@ function onSkull(az: number, el: number, lift: number): THREE.Vector3 {
   for (let i = 0; i < 24; i++) r -= skull(d.x * r, 0.08 + d.y * r, d.z * r) * 0.9;
   return d.multiplyScalar(r + lift).add(new THREE.Vector3(0, 0.08, 0));
 }
-/** A leaf that grows out of the skull at (az, el) and sweeps off it to `tip`, `wide` across at its middle. */
-function lock(az: number, el: number, tip: V, wide: number, t0: number, t1: number, lean = 0): Leaf {
-  const root = onSkull(az, el, -0.02);
+/**
+ * A leaf that grows out of the skull at (az, el) and sweeps off it to `tip`, `wide` across. `hook` swings its tip to
+ * its own side, as the concept's do; its face looks the way the skull does there, or `look`.
+ */
+function lock(az: number, el: number, tip: V, wide: number, t0: number, t1: number, hook = 0.12, look?: V): Leaf {
+  const root = onSkull(az, el, -0.03);
   const out = onSkull(az, el, 1).sub(root).normalize();
   const end = new THREE.Vector3(...tip);
-  // it leaves along the skull, not straight out of it
   const go = end.clone().sub(root);
-  const away = go.dot(out);
-  const ctrl = root.clone().add(go.clone().multiplyScalar(0.5)).addScaledVector(out, 0.05 - away * 0.1);
+  const long = go.length();
+  // it leaves along the skull, not straight out of it, and lifts off towards the tip
+  const ctrl = root.clone().addScaledVector(go, 0.5).addScaledVector(out, 0.2 * long - go.dot(out) * 0.35);
   const line = new THREE.QuadraticBezierCurve3(root, ctrl, end);
-  const st: number[][] = [];
-  const W = [0.3, 0.8, 1, 0.94, 0.64, 0.3, 0];
-  W.forEach((w, i) => {
-    const t = [0, 0.16, 0.36, 0.56, 0.76, 0.91, 1][i]!;
-    const p = line.getPoint(t);
-    const side = line.getTangent(t).cross(out).normalize().multiplyScalar(-wide * w * 0.5);
-    // the tip hooks a little to its own side, as the concept's do
-    p.addScaledVector(side.clone().normalize(), Math.sign(az || 1) * 0.06 * t * t * wide);
-    st.push([p.x, p.y, p.z, side.x, side.y, side.z]);
+  const face = look ? new THREE.Vector3(...look).normalize() : out;
+  const W = [0.36, 0.74, 0.97, 1, 0.86, 0.58, 0.28, 0];
+  const st = W.map((w, i) => {
+    const t = [0, 0.13, 0.3, 0.47, 0.65, 0.81, 0.93, 1][i]!;
+    const side = line.getTangent(t).cross(face).normalize().negate();
+    const way = side.x * (az || 1) < 0 ? -1 : 1;
+    const p = line.getPoint(t).addScaledVector(side, way * hook * long * (t ** 2.6 - 0.45 * Math.sin(Math.PI * t) ** 2));
+    side.multiplyScalar(wide * w * 0.5);
+    return [p.x, p.y, p.z, side.x, side.y, side.z];
   });
-  return [t0, t1, lean, st];
+  return [t0, t1, 0, st];
 }
 /**
  * What the concept cannot show: rows of leaves from the crown down the nape, each row's tips over the next one's
- * quills, so the flame closes over the back of the head and runs on over the first block. Small for the horned
- * relatives, whose crowns are their own.
+ * quills, so the flame closes over the back of the head. In play (`low` the neck, which lies straight behind) they
+ * run on over the first block. Small for the horned relatives, whose crowns are their own.
  */
-export const mane = (horned: boolean, low = false) => geo(`plumage-mane-${horned}-${low}`, () => {
-  const fine: [number, number] = low ? [6, 8] : [14, 8];
+export const mane = (horned: boolean, low = false, play = false) => geo(`plumage-mane-${horned}-${low}-${play}`, () => {
   const both = (l: Leaf[]) => l.flatMap((k) => [k, mirror(k)]);
   const list: Leaf[] = [
-    // the nape, lying close
-    ...both([lock(13, 12, [0.1, -0.32, 0.45], 0.29, 0.3, 0), lock(38, 12, [0.3, -0.27, 0.36], 0.29, 0.3, 0)]),
-    // over the neck
-    lock(0, 30, [0.0, 0.22, 0.92], 0.32, 0.45, 0),
-    ...both([lock(24, 30, [0.21, 0.23, 0.82], 0.3, 0.42, 0), lock(48, 28, [0.43, 0.17, 0.66], 0.28, 0.38, 0)]),
-    // the back of the crown, falling over those
-    ...both([lock(14, 62, [0.12, 0.36, 0.86], 0.28, 0.5, 0.04), lock(47, 54, [0.43, 0.34, 0.7], 0.32, 0.46, 0.02)]),
+    // the back of the head: long leaves from the crown down, their tips flaring out
+    lock(0, 56, [0, 0.06, 0.84], 0.34, 0.55, 0.06, 0),
+    ...both([lock(24, 54, [0.28, 0.08, 0.76], 0.33, 0.5, 0.04, 0.1), lock(48, 48, [0.52, 0.1, 0.62], 0.33, 0.42, 0.02, 0.12), lock(72, 40, [0.68, 0.14, 0.4], 0.3, 0.36, 0, 0.12)]),
+    // the corners under them, beside the neck
+    ...both([lock(42, 12, [0.4, -0.22, 0.56], 0.34, 0.3, 0, 0.1), lock(70, 10, [0.58, -0.16, 0.34], 0.3, 0.3, 0, 0.1)]),
   ];
-  // and standing up from it against the crest's own leaves, their faces to the back: lower in front, taller behind
-  const up: Leaf[] = horned ? [...both([lock(14, 98, [0.1, 0.86, 0.32], 0.26, 0.95, 0.7)]), lock(0, 78, [0, 0.7, 0.42], 0.3, 0.9, 0.5)] : [
-    ...both([lock(10, 100, [0.09, 0.94, 0.34], 0.34, 1, 0.75), lock(86, 74, [0.44, 0.58, 0.3], 0.3, 0.5, 0.02)]),
-    lock(60, 92, [0.3, 0.86, 0.34], 0.38, 0.75, 0.15), lock(-60, 92, [-0.33, 0.78, 0.36], 0.36, 0.75, 0.15),
-    ...both([lock(54, 70, [0.33, 0.66, 0.44], 0.34, 0.6, 0.05)]),
-    lock(0, 76, [0.0, 0.8, 0.46], 0.42, 1, 0.55),
+  // the nape, which the first block hides in play
+  if (!play) list.push(lock(0, -4, [0, -0.44, 0.54], 0.34, 0.3, 0, 0), ...both([lock(18, 14, [0.16, -0.24, 0.66], 0.36, 0.34, 0, 0.08)]));
+  // the back of the crown stands up against the crest's own leaves, like an opening bud, and hides the quills below:
+  // [lean to the side in degrees, length, how far back its tip lies, width, tones, hook]
+  const bud = (lean: number, long: number, back: number, wide: number, t0: number, t1: number, hook: number): Leaf =>
+    lock(lean * 0.7 + (lean ? 0 : 0.01), 74 - Math.abs(lean) * 0.12, [Math.sin(lean * RAD) * long, 0.42 + Math.cos(lean * RAD) * long, 0.24 + back], wide, t0, t1, hook, [Math.sin(lean * RAD) * 0.5, 0.35, 1]);
+  const top: Leaf[] = horned ? [bud(0, 0.34, 0.16, 0.3, 0.9, 0.4, 0), ...both([bud(48, 0.4, 0.14, 0.28, 0.6, 0.1, -0.14)])] : [
+    ...both([bud(26, 0.6, -0.02, 0.29, 0.85, 0.4, -0.12), bud(54, 0.64, 0, 0.28, 0.6, 0.06, -0.16), bud(80, 0.62, 0.02, 0.27, 0.45, 0.02, -0.18)]),
+    bud(0, 0.62, 0.04, 0.36, 0.86, 0.66, 0), bud(0, 0.38, 0.16, 0.26, 0.8, 0.5, 0),
   ];
-  // the ear fans' quills are tucked under a few short ones
-  list.push(...both([lock(50, 14, [0.52, 0.25, 0.54], 0.2, 0.3, 0.05), lock(52, 0, [0.54, 0.1, 0.48], 0.2, 0.3, 0.02), lock(50, -16, [0.48, -0.07, 0.44], 0.2, 0.25, 0)]));
-  const fall = leaves(list, ([x, y, z]) => [x! * 0.8, 0.3 + y! * 0.6, 0.35 + z!], 0.03, ...fine);
-  return mergeGeometries([fall, leaves(up, ([x]) => [x! * 0.5, -0.2, 1], 0.03, ...fine)])!;
+  const fine: [number, number] = low ? [7, 8] : [18, 12];
+  return mergeGeometries([leaves(list, ([x, y, z]) => [x! * 0.8, 0.3 + y! * 0.6, 0.35 + z!], 0.032, ...fine, 0.7), leaves(top, ([x]) => [x! * 0.5, 0.1, 1], 0.032, ...fine, 0.7)])!;
 });
 /** In play the camera follows from behind, along the swept-back crest: there its leaves stand up, so it reads as a flame. */
-export function raised(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function raised(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = src.clone();
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
-    const h = Math.max(0, p.getY(i) - 0.47);
-    p.setXYZ(i, p.getX(i), p.getY(i) + 0.25 * h, p.getZ(i) - 0.55 * h);
+    const back = p.getZ(i) + 0.45;
+    p.setY(i, 0.42 + 0.65 * (p.getY(i) - 0.42) + 0.35 * back);
+    p.setZ(i, 0.45 * back - 0.45);
   }
   g.computeVertexNormals();
   return g;
 }
+/** And the ear fans open to the side, their faces to the camera. */
+export const earsBehind = (low = false) => geo(`plumage-ears-play-${low}`, () => {
+  const g = earFans(low).clone();
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setZ(i, 0.2 + (p.getZ(i) - 0.2) * 0.45);
+  g.computeVertexNormals();
+  return g;
+});
 /** Clay for the head's leaves: quill, middle and tip colours in soft painted scallops, a pressed midrib. */
 export function leafClay(c: [string, string, string], glow = 0.1, low = false): THREE.MeshStandardMaterial {
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });

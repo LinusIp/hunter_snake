@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
 import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
-import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, mane, raised, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
+import { crest, earFans, earsBehind, featherClay, featherWing, gem, gilded, haloMat, leafClay, mane, raised, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
 import { halo as iceHalo, haloMat as iceHaloMat, iceCrest, iceHorn, iceMat, iceNape, icePlate, iceSpike } from './crystals.ts';
 import { frostWeb, snowClay } from './frost.ts';
 import type { Dir } from '../../game/types.ts';
@@ -149,11 +149,17 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     g.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3));
     return [g, withTurns(kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate!, turns), spec.ice && !low ? withTurns(iceHalo('plate', icePlate, 0.04), turns) : null, turns];
   }, [parts, kin, spec, low]);
-  // the crest and the mane behind it, as one mesh
-  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}-${!!low}-${!spine && !kin?.crest}`, () => {
-    const g = mergeGeometries([kin?.crest?.() ?? crest(!!kin, low), mane(!!kin, low)]);
-    return spine || kin?.crest ? g : raised(g);
-  }) : null, [spec, kin, low, spine]);
+  // the crest and the mane behind it, as one mesh; a relative's own crest closes its back itself
+  const play = !spine;
+  const [crestGeo, earGeo] = useMemo(() => {
+    if (!spec.feathers) return [null, null];
+    const head = kin?.crest?.() ?? geo(`dragon-crest-${!!kin}-${!!low}-${play}`, () => {
+      const front = crest(!!kin, low);
+      const back = mane(!!kin, low, play);
+      return mergeGeometries(play ? [raised(front), back] : [front, back]);
+    });
+    return [head, kin?.ears?.() ?? (play ? earsBehind(low) : earFans(low))];
+  }, [spec, kin, low, play]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
     const g = parts.head.head!;
@@ -358,7 +364,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       } else {
         tmp.v.set(0, at('up') * k0.w, at('back')).applyQuaternion(k0.q);
         W.position.copy(k0.p).add(tmp.v);
-        W.rotation.set(0, tmp.e.setFromQuaternion(k0.q, 'YXZ').y, st.lean * open);
+        W.rotation.set(at('dip'), tmp.e.setFromQuaternion(k0.q, 'YXZ').y, st.lean * open, 'YXZ');
       }
       // how far the body turns under the shut wings
       const bend = spine ? 0 : wrap(links[Math.min(2, count - 1)]!.yaw - k0.yaw) * 0.7 * (1 - open);
@@ -439,7 +445,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         {spec.feathers && (
           <>
             <mesh geometry={crestGeo!} material={M.leaf!} castShadow receiveShadow />
-            <mesh geometry={kin?.ears?.() ?? earFans(low)} material={M.leaf!} castShadow receiveShadow />
+            <mesh geometry={earGeo!} material={M.leaf!} castShadow receiveShadow />
             {!kin && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
             {kin?.Head && <kin.Head low={!!low} />}
           </>
@@ -478,13 +484,13 @@ const FORE = new THREE.Vector3(0, 0, 1);
 /** How wings lie in the air on the board: where the shoulder sits on the neck block (sideways; up, in block heights;
  *  back), how far the wing is turned within its own plane, laid forward, swept back and raised, and its size. */
 const FLIGHT = {
-  bat: { side: 0.39, up: 0.2, back: 0.26, turn: 0.1, pitch: -1.2, sweep: 0.78, lift: 0.12, size: 0.85 },
-  feather: { side: 0.26, up: 0.2, back: 0.2, turn: -1.2, pitch: -1.05, sweep: 0.3, lift: 0.16, size: 0.6 },
+  bat: { side: 0.39, up: 0.2, back: 0.26, turn: 0.1, pitch: -1.2, sweep: 0.78, dip: 0, lift: 0.12, size: 0.85 },
+  feather: { side: 0.26, up: 0.2, back: 0.2, turn: -1.2, pitch: -1.05, sweep: 0.3, dip: 0, lift: 0.16, size: 0.6 },
 };
 /** And how they lie shut in play: along the top of the back like a resting bird's, tips to the tail. */
 const SHUT: typeof FLIGHT = {
-  bat: { side: 0.36, up: 0.42, back: 0.2, turn: 0, pitch: -1.5, sweep: 0.1, lift: -0.7, size: 0.75 },
-  feather: { side: 0.33, up: 0.74, back: 0.02, turn: -1.2, pitch: -1.5, sweep: 1.2, lift: -0.55, size: 0.62 },
+  bat: { side: 0.36, up: 0.42, back: 0.2, turn: 0, pitch: -1.5, sweep: 0.1, dip: 0, lift: -0.7, size: 0.75 },
+  feather: { side: 0.33, up: 0.6, back: 0.02, turn: -1.2, pitch: -1.5, sweep: 1.2, dip: -0.13, lift: -0.55, size: 0.62 },
 };
 /** Glacier's head ice: [name, shape, which sides] */
 const ICE: [string, () => THREE.BufferGeometry, number[]][] = [['horn', iceHorn, [1, -1]], ['crest', iceCrest, [1]], ['nape', iceNape, [1]]];
