@@ -27,7 +27,7 @@ const views = v.length ? v : ['front', 'side', 'three'];
 for (const w of views) rmSync(`${out}.${w}.png`, { force: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 await Promise.all(views.map(async (view) => {
-  const page = await browser.newPage({ viewport: { width: 560, height: 560 }, deviceScaleFactor: process.env.ZOOM ? 2 : 1 });
+  const page = await browser.newPage({ viewport: { width: 560, height: 560 }, deviceScaleFactor: process.env.ZOOM ? Number(process.env.DPR ?? 2) : 1 });
   const seen = new Set();
   const log = (t) => { if (seen.size < 4 && !seen.has(t)) { seen.add(t); console.log(view, t.slice(0, 600)); } };
   page.on('pageerror', (e) => log(e.stack));

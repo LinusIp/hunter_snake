@@ -19,7 +19,7 @@ export async function writeGlb(path, meshes) {
     scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
   }
   const { keep = 0.3, error = 0.001 } = Object.values(meshes)[0];
-  await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: keep, error }), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10 }));
+  await doc.transform(weld(), ...(keep < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: keep, error })] : []), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10 }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   mkdirSync(dirname(path), { recursive: true });
   await new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }).write(path, doc);
