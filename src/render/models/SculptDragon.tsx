@@ -149,8 +149,6 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       snowClay(mats.chain);
       mats.lid.color.set('#ccd5ec');
     }
-    // the smile is a ribbon laid on the clay: it must not sink into it
-    if (lash !== clay) Object.assign(lash, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     turning(chain);
     turning(mats.plate);
     return { ...mats, wings };

@@ -37,8 +37,8 @@ export interface DragonSpec {
 export const CRIMSON: DragonSpec = {
   head: 'crimson-head',
   /** `accent` is the lash */
-  clay: { top: '#bc5750', under: '#5a3132', cavity: '#2e0d0c', accent: '#562e28' },
-  horn: { top: '#8f634a', under: '#b0503a', cavity: '#3d1d12', accent: '#d08c5c' },
+  clay: { top: '#b8524a', under: '#5a3132', cavity: '#2e0d0c', accent: '#562e28' },
+  horn: { top: '#8c6245', under: '#b0503a', cavity: '#3d1d12', accent: '#d08c5c' },
   plate: { top: '#a98254', under: '#a98254', cavity: '#5a3d1e', accent: '#d8b27a' },
   spike: { top: '#b4684c', under: '#b4684c', cavity: '#5a3d1e' },
   bone: { top: '#c0997c', under: '#bb5850', cavity: '#7c5a44' },

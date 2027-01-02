@@ -154,7 +154,7 @@ function full(x, y, z) {
   return [l, d];
 }
 /** the soft groove of the closed lips, and the dimple it curls up into */
-const crease = (x, y, z) => (0.0035 * Math.exp(-((smile(y, z) / 0.026) ** 2)) * ss(-0.25, -0.29, z) + 0.014 * Math.exp(-(((y + 0.19) / 0.04) ** 2) - ((z + 0.258) / 0.022) ** 2)) * ss(0.25, 0.4, x + (z < -0.5 ? 1 : 0));
+const crease = (x, y, z) => (0.0018 * Math.exp(-((smile(y, z) / 0.026) ** 2)) * ss(-0.25, -0.29, z) + 0.014 * Math.exp(-(((y + 0.19) / 0.04) ** 2) - ((z + 0.258) / 0.022) ** 2)) * ss(0.25, 0.4, x + (z < -0.5 ? 1 : 0));
 export function head(X, y, z) {
   const x = Math.abs(X);
   const [l, e] = full(x, y, z);
@@ -236,7 +236,7 @@ function smileLine() {
   const color = OFF.map(() => []);
   const N = OFF.map(() => []);
   path.forEach(([py, pz, a], i) => {
-    const w = 0.004 * mix(0.6, 1, ss(0, 6, i));
+    const w = 0.005 * mix(0.6, 1, ss(0, 6, i));
     const cast = (off, up) => { // from deep inside outward to the clay
       let t = 0;
       let p;
@@ -261,12 +261,12 @@ function smileLine() {
     const l = Math.hypot(ty, tz);
     [ty, tz] = [ty / l, tz / l];
     OFF.forEach((k, j) => {
-      const [P, n] = cast([-tz * k * w, ty * k * w], Math.abs(k) > 1 ? 0.004 : 0.008);
+      const [P, n] = cast([-tz * k * w, ty * k * w], Math.abs(k) > 1 ? 0.002 : 0.005);
       let occ = 0; // the clay's own shading (see mesh() in sdf.mjs)
       for (let q = 1; q <= 5; q++) { const e = (0.28 * q) / 5; occ += Math.max(0, e - f(P[0] + n[0] * e, P[1] + n[1] * e, P[2] + n[2] * e)) / e / 2 ** (q * 0.35); }
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0.3 * ss(-0.25, -0.95, n[1]), (Math.abs(k) > 1 ? 0.3 : 1) * mix(0.65, 0.5, ss(3, 14, i)) * ss(-1, 4, i) * (a ? ss(0.42, 0, a) : 1), 0, 1 - occ * 0.42 * 0.7]);
+      color[j].push([0.3 * ss(-0.25, -0.95, n[1]), (Math.abs(k) > 1 ? 0.3 : 1) * mix(0.9, 0.75, ss(3, 14, i)) * ss(-1, 4, i) * (a ? ss(0.42, 0, a) : 1), 0, 1 - occ * 0.42 * 0.7]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);
@@ -362,8 +362,9 @@ export function horn(low) {
     const s = m.color[i * 4 + 2] / 255;
     const lip = m.color[i * 4] / 255;
     const front = ss(-0.1, 0.5, 0.7 * (q[1] - q[2])) * ss(0.8, 0.1, q[0]) * mix(1, 0.65, ss(-0.2, -0.7, q[0]));
+    const warm = 0.3 * ss(0.0, -0.5, q[2]); // seen from the front no part of it goes grey
     const near = ss(0.12, 0.02, lump(Math.abs(p[0]), p[1], p[2]));
-    m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.2, 1, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.62 * front) * (1 - lip * 0.6));
+    m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.2, 1, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.62 * front, warm) * (1 - lip * 0.6));
     m.color[i * 4 + 3] = 255 * mix(0.5, 1, ss(-1, 0.4, q[1] - 0.25 * q[2])); // its own shade below
     m.color[i * 4 + 2] = 255 * clamp(Math.max(lip * 0.6, 0.5 * front, 0.5 * ss(0.8, 0.95, s)));
   }

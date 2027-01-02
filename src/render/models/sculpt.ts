@@ -127,6 +127,8 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;\n#ifdef USE_SHEEN\nsheenSpecularIndirect *= occ * occ; sheenSpecularDirect *= occ;\n#endif')
       .replace('#include <opaque_fragment>', ownColour('clayC'));
   };
+  // that line is a ribbon laid on the clay: it must not sink into it
+  if (o.line) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (o.rim) {
     const plain = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => {
