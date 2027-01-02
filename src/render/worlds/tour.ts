@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { ThemeId } from '../../game/types.ts';
 import { hash, tone, type Kit } from './kit.ts';
 import type { TileFn, WorldCtx, WorldStyle } from './island.ts';
-import { capTile, flagTile, stoneTile } from './tiles.ts';
+import { capTile, flagTile, lavaTile, stoneTile } from './tiles.ts';
 import { range } from './common.ts';
 import { plan, type Spot } from './floors.ts';
 import * as P from './props.ts';
@@ -79,6 +79,11 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
         if (v < 0.5) blooms(k, ['#ffffff', '#fde047', '#f9a8d4'], v, 3);
       } else if (t !== 6 && v < 0.5) clump(k, '#69a532', v, 5);
     },
+    boulder: (k, v) => {
+      k.rock(tone('#b3a8ae', (v - 0.5) * 0.08), 0, 0.2, 0, 0.42, 0.26 + v * 0.22, 0.38, { ry: v * 20 });
+      if (v < 0.5) k.rock('#a0949c', 0.3, 0.1, 0.26, 0.2, 0.16, 0.18, { ry: v * 9 });
+      k.ball('#7db536', -0.05, 0.4 + v * 0.2, 0, 0.24, 0.07, 0.22, { seg: 7 });
+    },
     critter: { n: 8, draw: A.sheep },
     sides: {
       n: { off: 4, d: 4.6, h: 0.25, draw: (k, _c, burnt) => k.at(0, 0, 0, -0.12, 1.75, () => P.castle(k, { wall: '#e7dfd2', roof: '#f0793a', banner: '#c0392b', burnt })) },
@@ -97,7 +102,7 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
     pick: floor(11, 0.34, { road: [2, 2, 4], verge: [3, 7], ring: [4], heart: [5], patch: [6, 6, 7], field: [0, 1, 0] }),
     scorch: { tint: '#5c5238', variants: [0, 1, 6, 7] },
     walls: {
-      run: [W.masonry({ body: '#7a769f', cap: '#8f79c9', post: '#5f5c86', knob: '#fde68a', knobMat: 'glow', look: 'stone' }), W.hedge('#3f6f86', '#c4b5fd')],
+      run: [W.masonry({ body: '#7a769f', cap: '#8f79c9', post: '#5f5c86', look: 'stone' }), W.hedge('#3f6f86', '#c4b5fd')],
       solo: [W.toadstools('#a855f7', '#22b8cf'), W.columns('#a5a1c4', '#4f7a8f'), W.shards('#8b7cf0', '#67e8f9', 'gloss'), W.boulders('#7a769f', '#4f7a8f')],
     },
     litter: (k, t, v) => {
@@ -110,13 +115,13 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
     critter: { n: 7, draw: A.owl },
     sides: {
       n: { off: 4, d: 4.8, draw: (k, _c, burnt) => k.at(0, 0, 0, -0.1, 1.9, () => P.castle(k, { wall: '#7d7aa6', roof: '#6d28d9', banner: '#a855f7', door: '#fde68a', burnt })) },
-      e: { draw: L.moonTower },
-      s: { off: -5.5, draw: L.giantMushrooms },
+      e: { draw: (k, c) => k.at(0, 0, 0, 0, 0.8, () => L.moonTower(k, c)) },
+      s: { off: -5.5, draw: (k, c) => k.at(0, 0, 0, 0, 0.88, () => L.giantMushrooms(k, c)) },
       w: { draw: (k, c) => L.stoneCircle(k, c, { stone: '#77749c', rune: '#67e8f9', core: '#f0abfc' }) },
     },
     horizon: (c) => {
-      range(c, { n: 24, r: 50, h: [6, 14], w: 10, base: -9, color: '#3a3a78', round: true, seed: 4 });
-      range(c, { n: 20, r: 76, h: [20, 40], w: 13, base: -12, color: '#4b3f8e', cap: '#9d8fe0', seed: 8 });
+      range(c, { n: 24, r: 50, h: [6, 14], w: 10, base: -9, color: '#4a4f9a', round: true, seed: 4 });
+      range(c, { n: 20, r: 76, h: [20, 40], w: 13, base: -12, color: '#6a58b8', cap: '#c9bcff', seed: 8 });
     },
   },
   // ================================================================ 1-3 Desert Sands
@@ -124,7 +129,7 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
     more: [flagTile('#f3dab0', '#e8c48c', 4), medal('#f3dcb0', '#1f9aa8', '#d9603a'), stoneTile('#e2ab70', '#d39a60', { n: 3 }), stoneTile('#fbe6b4', '#efd596', { n: 2 }), flagTile('#6fb3b4', '#f3dab0', 4)],
     pick: floor(3, 0.36, { road: [4], verge: [7, 3], ring: [8, 4, 4], heart: [5], patch: [6], field: [0, 1, 7] }),
     walls: {
-      run: [W.masonry({ body: '#e2ae72', cap: '#c9773f', post: '#c98a4d', knob: '#3fa7b8', knobMat: 'gloss', look: 'brick' }), W.boulders('#d98e52')],
+      run: [W.masonry({ body: '#e2ae72', cap: '#c9773f', post: '#c98a4d', look: 'brick' }), W.boulders('#d98e52')],
       solo: [W.jars('#c4623a', '#fbe6b4'), W.columns('#f0d3a2'), W.drift('#f3cf8a', '#8a5a35'), W.crates('#a86f3a')],
     },
     litter: (k, t, v) => {
@@ -157,7 +162,7 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
     },
     litter: (k, t, v) => {
       if (t === 2) { if (v < 0.5) for (let i = 0; i < 3; i++) k.box('#ffffff', R(v, i) * 0.4, 0.004, R(v, i + 3) * 0.4, 0.4, 0.004, 0.018, { ry: R(v, i + 6) * 6, b: 0.1, noAo: true }); return; }
-      if (v < 0.35) for (let i = 0; i < 2; i++) k.ball('#ffffff', R(v, i) * 0.7, 0, R(v, i + 3) * 0.7, 0.15, 0.05, 0.12, { seg: 7, noAo: true });
+      if (v < 0.12 && t !== 4) k.ball('#ffffff', R(v, 0) * 0.5, -0.01, R(v, 3) * 0.5, 0.26, 0.1, 0.2, { seg: 9, noAo: true });
       else if (v < 0.42) stones(k, '#a5bbd2', v, 3);
       else if (v < 0.58 && t < 2) clump(k, '#7fa08f', v, 5, 0.12);
     },
@@ -165,8 +170,8 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
     sides: {
       n: { off: 4, d: 4.8, draw: (k, _c, burnt) => k.at(0, 0, 0, -0.1, 1.9, () => P.castle(k, { wall: '#cfe4f5', roof: '#2f8fd0', banner: '#0c4a6e', door: '#fde68a', burnt })) },
       e: { draw: L.iceFall },
-      s: { off: -5.5, draw: L.iceShip },
-      w: { draw: L.snowGiant },
+      s: { off: -5.5, draw: (k, c) => k.at(0, 0, 0, 0, 0.92, () => L.iceShip(k, c)) },
+      w: { draw: (k, c) => k.at(0, 0, 0, 0, 0.82, () => L.snowGiant(k, c)) },
     },
     horizon: (c) => {
       range(c, { n: 24, r: 50, h: [6, 12], w: 11, base: -8, color: '#dcebf8', round: true, seed: 6 });
@@ -175,28 +180,34 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 1-5 Volcano Core
   VOLCANO: {
-    more: [flagTile('#8a6555', '#775546', 4), medal('#8a6555', '#d9542a', '#ffb35c'), stoneTile('#47302a', '#3b2722', { n: 5 }), stoneTile('#a2705a', '#8f6150', { n: 4 })],
-    pick: floor(14, 0.33, { road: [4, 4, 7], verge: [7, 2], ring: [4], heart: [5], patch: [6, 6, 3], field: [0, 1, 2] }),
+    more: [flagTile('#a58b86', '#917872', 4), medal('#a58b86', '#d9542a', '#ffb35c'), stoneTile('#574a55', '#4a3f49', { n: 4 }), stoneTile('#a07a70', '#8d6a61', { n: 4 }), stoneTile('#6e5f6b', '#5f515d', { n: 4 }), stoneTile('#675864', '#594b56', { n: 2 }), (k, v) => {
+      // a cooled crust with dull ember seams: warm, but not bright enough to read as a hazard
+      stoneTile('#574a55', undefined)(k, v);
+      for (let i = 0; i < 3; i++) k.box('#b5522a', R(v, i) * 0.5, 0.003, R(v, i + 3) * 0.5, 0.42, 0.005, 0.03, { ry: R(v, i + 6) * 6, b: 0.1, noAo: true });
+    }],
+    pick: floor(14, 0.33, { road: [4], verge: [7, 9], ring: [4, 4, 7], heart: [5], patch: [6, 6, 10], field: [8, 9, 8] }),
+    land: lavaTile('#5c4e58', '#ff6a1a', 1, 1.4),
+    land2: stoneTile('#6e5f6b', '#5f515d', { n: 3 }),
+    cliff: ['#4a3f49', '#332b35'],
     walls: {
-      run: [W.emberRock('#4a322b', '#ff7a2a'), W.masonry({ body: '#5b4038', cap: '#33241f', post: '#33241f', knob: '#ff7a2a', knobMat: 'glow', look: 'stone' })],
-      solo: [W.shards('#2c1f1e', '#3d2b2a'), W.skull('#e9dcc3'), W.boulders('#5e4238'), W.columns('#7a5a4c')],
+      run: [W.emberRock('#4b3f4c', '#ff7a2a'), W.masonry({ body: '#7b6672', cap: '#a8502e', post: '#54465a', look: 'stone' })],
+      solo: [W.shards('#3a2f3f', '#54465a'), W.crates('#7d5240'), W.boulders('#7b6672'), W.columns('#9a8084')],
     },
     litter: (k, t, v) => {
       if (t === 5) return;
-      if (v < 0.15) stones(k, '#7a5a4c', v, 3);
-      else if (v < 0.5) for (let i = 0; i < 3; i++) k.ball('#c9bcb0', R(v, i) * 0.7, 0.003, R(v, i + 3) * 0.7, 0.12, 0.012, 0.1, { seg: 6, noAo: true });
+      if (v < 0.22) stones(k, '#85747f', v, 3);
       else if (v > 0.92) k.at(R(v, 1) * 0.4, 0, R(v, 2) * 0.4, v * 9, 1, () => k.caps('#e9dcc3', 0, 0.03, 0, 0.022, 0.16, { rz: Math.PI / 2, seg: 5 }));
     },
     critter: { n: 7, draw: A.lizard('#c2410c', '#ffc04a', true) },
     sides: {
-      n: { off: 4, d: 4.8, draw: (k, _c, burnt) => k.at(0, 0, 0, -0.1, 1.9, () => P.castle(k, { wall: '#5a423a', roof: '#dc2626', banner: '#ff6a1a', door: '#ffb35c', burnt })) },
+      n: { off: 4, d: 4.8, draw: (k, _c, burnt) => k.at(0, 0, 0, -0.1, 1.9, () => P.castle(k, { wall: '#8a7482', roof: '#dc3a26', banner: '#ff6a1a', door: '#ffb35c', burnt })) },
       e: { draw: L.volcano },
-      s: { off: -5.5, draw: (k, c) => L.dragonSkull(k, c) },
-      w: { draw: (k, c) => L.fireGate(k, c, { stone: '#2c1f1e', glow: '#ff8a2a', core: '#b3260a' }) },
+      s: { off: -5.5, draw: (k, c) => k.at(0, 0, 0, 0.12, 0.86, () => L.dragonSkull(k, c)) },
+      w: { draw: (k, c) => L.fireGate(k, c, { stone: '#4a3c4c', glow: '#ff8a2a', core: '#b3260a' }) },
     },
     horizon: (c) => {
-      range(c, { n: 24, r: 50, h: [8, 18], w: 9, base: -9, color: '#4a211a', seed: 7 });
-      range(c, { n: 18, r: 78, h: [22, 42], w: 14, base: -12, color: '#6b241a', cap: '#ff6a2a', seed: 15 });
+      range(c, { n: 24, r: 50, h: [8, 18], w: 9, base: -9, color: '#5a3040', seed: 7 });
+      range(c, { n: 18, r: 78, h: [22, 42], w: 14, base: -12, color: '#7a3a44', cap: '#ff8a3a', seed: 15 });
     },
   },
   // ================================================================ 2 Emerald Jungle

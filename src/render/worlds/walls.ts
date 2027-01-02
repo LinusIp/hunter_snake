@@ -166,14 +166,3 @@ export const emberRock = (c: C, glow: C): WallPiece => (k, _nb, v) => {
     });
   }
 };
-
-/** An old skull with horns. */
-export const skull = (bone: C): WallPiece => (k, _nb, v) => k.at(0, 0, 0, v * 6, 1, () => {
-  k.ball(bone, 0, 0.38, -0.08, 0.4, 0.37, 0.38, { seg: 9 });
-  k.box(bone, 0, 0.2, 0.28, 0.42, 0.26, 0.34, { b: 0.25 });
-  for (const s of [-1, 1]) {
-    k.ball('#241614', s * 0.16, 0.4, 0.25, 0.1, 0.11, 0.06, { seg: 7, noAo: true });
-    k.cone(tone(bone, -0.08), s * 0.38, 0.62, -0.1, 0.1, 0.5, { rz: -s * 0.75, seg: 6 });
-    k.box('#241614', s * 0.09, 0.1, 0.455, 0.03, 0.12, 0.01, { b: 0.1 });
-  }
-});

@@ -1,7 +1,7 @@
 // What the player sees with the chase camera, looking all four ways, for reviewing worlds.
 // Usage: node scripts/chase-shots.mjs <outdir> [levelIds...]   (needs `npx vite preview --port 4173`)
 // Env: MOBILE=1 phone viewport, Q=low, MOOD=damage:0.5, DIRS=UP,RIGHT,DOWN,LEFT, AT=x,z (head position, default 0,0)
-// The camera is posed here (2.8 cells up, 4.7 behind, 60 degree lens, 74 upright), so shots are repeatable.
+// The camera is posed here (the same sums as src/render/chase.ts), so shots are repeatable.
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 const [out = 'shots', ...ids] = process.argv.slice(2);
@@ -30,9 +30,16 @@ await page.addInitScript(() => {
       const p = window.__pose;
       const main = p && c.isPerspectiveCamera && s.children.length > 4 && gl.domElement.clientWidth > innerWidth * 0.9;
       if (main) {
-        c.fov = innerWidth < innerHeight * 0.9 ? 74 : 60;
-        c.position.set(p.x - p.dx * 4.7, 2.8, p.z - p.dz * 4.7);
-        c.lookAt(p.x + p.dx * 2.5, 0.1, p.z + p.dz * 2.5);
+        // the same sums as src/render/chase.ts
+        const [fov, dist, h, far] = innerWidth < innerHeight * 0.9 ? [74, 5.2, 3.5, 3.4] : [60, 4.7, 2.8, 4];
+        const cap = (v) => Math.max(-9.2, Math.min(9.2, v));
+        const x = cap(p.x - p.dx * dist);
+        const z = cap(p.z - p.dz * dist);
+        const short = Math.max(0, dist - Math.hypot(x - p.x, z - p.z));
+        const ahead = far * (1 - 0.48 * (short / dist));
+        c.fov = fov;
+        c.position.set(x, h + short * 0.5, z);
+        c.lookAt(p.x + p.dx * ahead, -0.3, p.z + p.dz * ahead);
         c.updateProjectionMatrix();
         c.updateMatrixWorld(true);
       }
@@ -43,7 +50,7 @@ await page.addInitScript(() => {
   Object.defineProperty(window, '__gl', { get: () => cur, set: (v) => { cur = v; patch(v); } });
 });
 const mood = process.env.MOOD ? '&' + process.env.MOOD.replace(':', '=') : '';
-await page.goto(`http://localhost:4173/?debug${mood}`);
+await page.goto(`http://localhost:${process.env.PORT ?? 4173}/?debug${mood}`);
 await page.waitForFunction(() => !!window.__hs && !!window.__gl && !!window.__scene, null, { timeout: 60000 });
 const at = (process.env.AT ?? '0,0').split(',').map(Number);
 for (const id of (ids.length ? ids : ['1']).map(Number)) {

@@ -63,7 +63,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   NIGHT: {
     id: 'NIGHT', name: 'Midnight Realm',
-    art: { skyTop: '#160a3a', skyHorizon: '#4a2a7a', boardA: '#5b3a9a', boardB: '#52348c', trim: '#2a1a4a', key: '#e0e4ff', keyIntensity: 1.7, fillSky: '#6a78c0', fillGround: '#2a2a4a', fillIntensity: 0.7, rim: '#a78bfa', rimIntensity: 1.6, exposure: 1.05 },
+    art: { skyTop: '#231a66', skyHorizon: '#7a5ac2', boardA: '#5b3a9a', boardB: '#52348c', trim: '#2a1a4a', key: '#e6eaff', keyIntensity: 1.9, fillSky: '#8a98e0', fillGround: '#4a4a7a', fillIntensity: 0.95, rim: '#a78bfa', rimIntensity: 1.6, exposure: 1.05 },
     sky: '#2e1065', ground: '#2a1650', grid: '#581c87',
     ambientIntensity: 0.4, lightColor: '#c4b5fd', sunColor: '#f8fafc', sunPosition: [40, 20, -40],
     fogColor: '#2e1065', fogNear: 10, fogFar: 60, treeColor: '#7c3aed', hillColor: '#4c1d95', prop: 'tree',
@@ -75,7 +75,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   DESERT: {
     id: 'DESERT', name: 'Desert Sands',
-    art: { skyTop: '#f7b267', skyHorizon: '#fde7b8', boardA: '#f6cf7a', boardB: '#efc36a', trim: '#a0642c', key: '#fff0cc', keyIntensity: 2.08, fillSky: '#ffe8c2', fillGround: '#d9a45a', fillIntensity: 0.68, rim: '#ffc98a', rimIntensity: 1.1, exposure: 1.0 },
+    art: { skyTop: '#4fb0d6', skyHorizon: '#fdebc4', boardA: '#f6cf7a', boardB: '#efc36a', trim: '#a0642c', key: '#fff0cc', keyIntensity: 2.08, fillSky: '#ffe8c2', fillGround: '#d9a45a', fillIntensity: 0.68, rim: '#ffc98a', rimIntensity: 1.1, exposure: 1.0 },
     sky: '#fde68a', ground: '#e9b764', grid: '#f59e0b',
     ambientIntensity: 1.0, lightColor: '#ffffff', sunColor: '#fb923c', sunPosition: [-40, 10, -40],
     fogColor: '#fef3c7', fogNear: 15, fogFar: 70, treeColor: '#84cc16', hillColor: '#d97706', prop: 'cactus',
@@ -99,7 +99,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   VOLCANO: {
     id: 'VOLCANO', name: 'Volcano Core',
-    art: { skyTop: '#3a0a0a', skyHorizon: '#9a2a12', boardA: '#6b2a16', boardB: '#5e2412', trim: '#1c0f0a', key: '#ffb27a', keyIntensity: 1.44, fillSky: '#7a2a12', fillGround: '#2a0f08', fillIntensity: 0.52, rim: '#ff5a2a', rimIntensity: 1.8, exposure: 1.05 },
+    art: { skyTop: '#2a1030', skyHorizon: '#e0562a', boardA: '#6b2a16', boardB: '#5e2412', trim: '#1c0f0a', key: '#ffe0c4', keyIntensity: 1.95, fillSky: '#b58aa0', fillGround: '#8a3a1c', fillIntensity: 0.85, rim: '#ff7a3a', rimIntensity: 1.5, exposure: 1.05 },
     sky: '#7f1d1d', ground: '#3a1a0c', grid: '#7c2d12',
     ambientIntensity: 0.7, lightColor: '#fb923c', sunColor: '#ef4444', sunPosition: [0, 8, -40],
     fogColor: '#450a0a', fogNear: 10, fogFar: 60, treeColor: '#1c1917', hillColor: '#7c2d12', prop: 'rock',

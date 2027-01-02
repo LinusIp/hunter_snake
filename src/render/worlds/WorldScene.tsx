@@ -135,7 +135,7 @@ function fallsGeometry(falls: FallSpec[]): THREE.BufferGeometry {
   const parts = falls.map((f) => {
     const g = new THREE.PlaneGeometry(f.w, f.h, 1, 8);
     const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.35 * Math.sqrt(0.5 - pos.getY(i) / f.h));
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.35 * Math.sqrt(Math.max(0, 0.5 - pos.getY(i) / f.h)));
     return g.translate(0, -f.h / 2, 0).rotateY(f.ry).translate(f.pos.x, f.pos.y, f.pos.z);
   });
   const g = mergeGeometries(parts) as THREE.BufferGeometry;
