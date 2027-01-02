@@ -45,8 +45,8 @@ export const CRIMSON: DragonSpec = {
 /** docs/concepts/12-skin-glacier-sheet.webp: the same sculpt in white clay and ice. */
 export const GLACIER: DragonSpec = {
   ...CRIMSON,
-  clay: { top: '#e9edf8', under: '#8fb1dc', cavity: '#3c4a66' },
-  bone: { top: '#d8e2f4', under: '#cdd9f0', cavity: '#9db8e2', accent: '#8fb6ea' },
+  clay: { top: '#e9ecf6', under: '#a6c2e6', cavity: '#3c4a66' },
+  bone: { top: '#e3e7f3', under: '#e3e7f3', cavity: '#a9bddd', accent: '#b4d4f6' },
   web: { top: '#ffffff', under: '#ffffff', cavity: '#8fb0e0' },
   eye: { ball: ['#f4f8ff', '#a9c2e6'], iris: ['#4fb6ff', '#1453b8'], rim: '#0b2c6b', pupil: '#061433', iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
   breath: ['#ffffff', '#dff2ff', '#9fd4ff', '#5f9fe6'],
