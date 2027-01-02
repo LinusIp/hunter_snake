@@ -283,7 +283,7 @@ export const shadow: Kin = {
     else if (clay === 'body') {
       gilt(m, 0.15, '#9a58ff');
       rimmed(m, low ? 0 : 0.35);
-    } else if (clay === 'arm') rimmed(m, low ? 0 : 0.5);
+    } else if (clay === 'arm') rimmed(m, low ? 0 : 0.2);
     else if (m instanceof THREE.MeshPhysicalMaterial) {
       if (clay === 'ink') {
         m.specularIntensity = 0.2;
