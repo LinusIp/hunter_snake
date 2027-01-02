@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
 import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
-import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
+import { crest, earFans, embered, featherClay, featherWing, gem, gemClay, gilded, haloMat, leafClay, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
 import { halo as iceHalo, haloMat as iceHaloMat, iceCrest, iceHorn, iceMat, iceNape, icePlate, iceSpike } from './crystals.ts';
 import { frostWeb, snowClay } from './frost.ts';
 import type { Dir, Vec } from '../../game/types.ts';
@@ -95,6 +95,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   const M = useMemo(() => {
     const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
+    if (spec.particles === 'embers') embered(clay, '#ffae3a');
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
@@ -112,7 +113,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
       leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low) : null,
       ink: sculptClay(spec.ink ?? { top: spec.clay.cavity, under: spec.clay.cavity, cavity: spec.clay.cavity }, { low, roughness: 0.5, sheen: 0 }),
-      gem: new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, specularIntensity: 0.5, emissive: '#ff8a1a', emissiveIntensity: 0.05 }),
+      gem: gemClay(),
     };
     if (spec.ice) {
       for (const m of [mats.clay, mats.chain]) snowClay(m);

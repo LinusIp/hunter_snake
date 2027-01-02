@@ -240,8 +240,10 @@ function paintBall(g: CanvasRenderingContext2D, S: number, p: EyePaint) {
 /** The material of an eye: glassy, or matter for the lens and the round eye, which carry their own catch lights. */
 export function eyeMaterial(p: EyePaint, side = 1): THREE.MeshPhysicalMaterial {
   const map = eyeTexture(p, side);
-  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.45, 0.35, 0.3, 0.3] : p.look ? [0.3, 0.15, 0.05, 0.26] : [0.12, 1, 0.05, 0.18];
-  return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
+  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.45, 0.35, 0.3, 0.3] : p.look ? [0.4, 0.06, 0.05, 0.3] : [0.12, 1, 0.05, 0.18];
+  // the round eye's catch lights are painted: a reflected sky would only veil its darks
+  const specularIntensity = p.look ? 0.3 : 1;
+  return new THREE.MeshPhysicalMaterial({ map, roughness, specularIntensity, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
 }
 
 /**
@@ -276,6 +278,7 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   g.fillStyle = ball;
   g.fillRect(0, 0, S, S);
   const H = R * 1.2;
+  oval(X, Y, R * 1.08, H * 1.06, '#fff4e4', 3); // a thin line of light round the iris
   oval(X, Y, R * 1.03, H * 1.025, p.rim, 2);
   const ir = g.createLinearGradient(0, Y - H, 0, Y + H);
   ir.addColorStop(0, p.rim);
@@ -293,6 +296,31 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   pool.addColorStop(0.3, p.iris[0]);
   pool.addColorStop(1, `${p.iris[0]}00`);
   oval(X, Y, R, H, pool, 0);
+  g.restore();
+  // fine rays in the glow, and the deep shade that the lid and the nose throw across it
+  g.save();
+  g.beginPath();
+  g.ellipse(X, Y, R * 0.97, H * 0.975, 0, 0, Math.PI * 2);
+  g.clip();
+  for (let i = 0; i < 46; i++) {
+    const w = (i / 46) * Math.PI * 2;
+    const r = 0.86 + 0.1 * Math.sin(i * 2.4);
+    g.globalAlpha = 0.1 + 0.08 * Math.sin(i * 5.1);
+    g.strokeStyle = i % 2 ? p.iris[0] : p.rim;
+    g.lineWidth = R * 0.045;
+    g.filter = 'blur(2px)';
+    g.beginPath();
+    g.moveTo(X + Math.cos(w) * R * 0.66, Y + Math.sin(w) * H * 0.68);
+    g.lineTo(X + Math.cos(w) * R * r, Y + Math.sin(w) * H * r);
+    g.stroke();
+  }
+  g.globalAlpha = 0.85;
+  const dim = g.createRadialGradient(X - R * 0.55, Y + H * 0.75, R * 0.95, X - R * 0.55, Y + H * 0.75, R * 2.1);
+  dim.addColorStop(0, `${p.rim}00`);
+  dim.addColorStop(0.6, `${p.rim}c0`);
+  dim.addColorStop(1, p.rim);
+  oval(X, Y, R, H, dim, 0);
+  g.globalAlpha = 1;
   g.restore();
   oval(X + R * 0.05, Y - H * 0.02, R * 0.64, H * 0.67, p.pupil, 3);
   // the brow's shade over the top of the eye

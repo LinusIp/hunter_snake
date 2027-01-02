@@ -2,9 +2,31 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { geo } from './clay.ts';
+import { leafPaint, PAINTED, TILE } from './leafpaint.ts';
 import { ARM, ARM_FAR, PLUME, WING, WING_FAR, type Blade, type Pt } from './traced.ts';
 
 type V = [number, number, number];
+
+/**
+ * The concept's studio, for clay that should look lit by it under any sun: a broad key from the right, and the
+ * bright window over the viewer's shoulder that draws every rolled edge. `grain` gives the clay its fine tooth.
+ */
+const STUDIO = `
+  float sHash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float sNoise(vec3 p) {
+    vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(sHash(i), sHash(i + vec3(1, 0, 0)), f.x), mix(sHash(i + vec3(0, 1, 0)), sHash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(sHash(i + vec3(0, 0, 1)), sHash(i + vec3(1, 0, 1)), f.x), mix(sHash(i + vec3(0, 1, 1)), sHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  // it melts away before it could shimmer at a distance
+  float sNear(vec3 p) { return clamp(1.4 - length(fwidth(p)), 0.0, 1.0); }
+  vec3 sBump(vec3 n, vec3 p) { return (vec3(sNoise(p), sNoise(p + 31.0), sNoise(p + 57.0)) - 0.5) * sNear(p); }
+  float sKey(vec3 n) { return smoothstep(-0.25, 0.95, dot(n, vec3(0.76, 0.42, 0.5))); }
+  float sWindow(vec3 n, float p) { return pow(max(dot(n, vec3(0.05, 0.49, 0.87)), 0.0), p); }
+  // the embers' light, from below on the left: it only shows along an outline
+  float sEmber(vec3 n, vec3 v) { return smoothstep(0.3, 0.95, dot(n, vec3(-0.78, -0.58, -0.05))) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.5); }
+  float sEdge(vec3 n, vec3 v) { return pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.5); }
+`;
 
 // ------------------------------------------------------------------ traced blades: the wings and the plume
 /** Evenly spaced points along a smooth curve through `pts`. */
@@ -194,41 +216,43 @@ export const wingArm = (far = false) => geo(`plumage-arm-${far}`, () => {
  * at its tip (0 quill colour, 0.5 middle, 1 tip colour), how much its first edge falls towards the quill colour (-1: the paint is mirrored), then stations from quill to tip: the middle of the leaf
  * and half its width, as a vector from the middle to one edge.
  */
-type Leaf = [number, number, number, number[][]];
+type Leaf = [number, number, number, number[][], tile?: number];
 // --- traced leaves
 const TRACED: Record<string, Leaf> = {
-  A: [0.5, 0, 0, [[0.147, 0.418, -0.45, -0.001, 0.004, 0], [0.209, 0.49, -0.37, -0.041, 0.032, 0.03], [0.292, 0.593, -0.2, -0.074, 0.073, 0.05], [0.367, 0.671, 0.04, -0.08, 0.117, 0.06], [0.442, 0.73, 0.25, -0.07, 0.125, 0.06], [0.502, 0.805, 0.41, -0.065, 0.112, 0.05], [0.543, 0.897, 0.51, -0.065, 0.077, 0.035], [0.539, 0.978, 0.56, -0.049, 0.035, 0.015], [0.511, 1.017, 0.575, -0.031, 0.001, 0.005], [0.501, 1.049, 0.58, 0, 0, 0]]],
-  B: [0.3, 0, 0, [[0.143, 0.417, -0.46, 0, 0.003, 0], [0.225, 0.463, -0.4, -0.004, 0.031, 0.025], [0.324, 0.509, -0.27, -0.009, 0.058, 0.04], [0.397, 0.517, -0.07, -0.043, 0.081, 0.05], [0.487, 0.528, 0.1, -0.064, 0.07, 0.05], [0.549, 0.56, 0.25, -0.048, 0.041, 0.04], [0.582, 0.594, 0.34, -0.024, 0.015, 0.015], [0.588, 0.599, 0.35, -0.014, 0.011, 0.005], [0.592, 0.61, 0.37, 0, 0, 0]]],
-  C: [0.76, 0.68, 0.14, [[0.027, 0.516, -0.1, -0.001, 0.02, 0], [0.066, 0.628, 0.02, -0.059, 0.037, 0.04], [0.146, 0.734, 0.16, -0.066, 0.049, 0.05], [0.225, 0.819, 0.29, -0.076, 0.039, 0.05], [0.287, 0.889, 0.38, -0.049, 0.02, 0.03], [0.296, 0.924, 0.425, -0.022, 0.01, 0.01], [0.298, 0.945, 0.44, 0, 0, 0]]],
-  D: [0.95, 0.76, 0.3, [[0.087, 0.529, -0.24, 0, 0.02, 0], [0.113, 0.615, -0.18, -0.039, 0.032, 0.025], [0.173, 0.712, -0.09, -0.05, 0.03, 0.035], [0.235, 0.786, 0, -0.055, 0.024, 0.035], [0.271, 0.819, 0.07, -0.03, 0.015, 0.02], [0.304, 0.824, 0.04, -0.012, 0.005, 0.005], [0.31, 0.834, 0.05, 0, 0, 0]]],
-  E: [1, 0.8, 0.32, [[-0.031, 0.538, -0.12, -0.04, 0.017, 0], [-0.066, 0.653, 0, -0.107, 0.017, 0.02], [-0.034, 0.752, 0.08, -0.137, 0.023, 0.03], [0.014, 0.836, 0.19, -0.149, 0.034, 0.04], [0.074, 0.923, 0.3, -0.143, 0.036, 0.05], [0.12, 1, 0.42, -0.101, 0.019, 0.04], [0.144, 1.067, 0.5, -0.045, 0.006, 0.02], [0.147, 1.085, 0.52, -0.028, 0.004, 0.01], [0.152, 1.109, 0.53, 0, 0, 0]]],
-  F: [1, 0.95, 0, [[-0.138, 0.692, 0.05, -0.043, 0.008, 0], [-0.155, 0.838, 0.25, -0.049, 0.003, 0.01], [-0.154, 0.919, 0.37, -0.036, 0.007, 0.01], [-0.153, 0.957, 0.425, -0.016, 0.004, 0.005], [-0.15, 0.976, 0.44, 0, 0, 0]]],
-  G: [1, 0.85, 0, [[-0.154, 0.527, -0.15, -0.033, 0.006, 0], [-0.192, 0.609, -0.05, -0.042, -0.002, -0.01], [-0.211, 0.698, 0.06, -0.034, 0.001, -0.015], [-0.209, 0.792, 0.18, -0.03, -0.009, -0.01], [-0.21, 0.828, 0.23, -0.011, 0.003, -0.005], [-0.207, 0.847, 0.24, 0, 0, 0]]],
-  H: [0.5, 0.04, -1, [[-0.073, 0.39, -0.45, -0.003, 0.003, 0], [-0.149, 0.492, -0.36, -0.061, -0.023, 0.04], [-0.249, 0.614, -0.16, -0.116, -0.012, 0.08], [-0.332, 0.706, 0.08, -0.135, -0.017, 0.09], [-0.416, 0.793, 0.31, -0.089, -0.01, 0.07], [-0.452, 0.866, 0.49, -0.043, -0.003, 0.025], [-0.457, 0.888, 0.54, -0.02, 0.005, 0.01], [-0.464, 0.904, 0.57, 0, 0, 0]]],
-  I: [0.5, 0.05, -1, [[-0.075, 0.387, -0.45, -0.004, 0.003, 0], [-0.168, 0.455, -0.36, -0.024, -0.025, 0.025], [-0.291, 0.495, -0.23, -0.041, -0.065, 0.04], [-0.422, 0.564, -0.04, -0.059, -0.054, 0.05], [-0.52, 0.626, 0.17, -0.05, -0.031, 0.035], [-0.554, 0.677, 0.29, -0.016, 0.003, 0.01], [-0.567, 0.695, 0.33, 0, 0, 0]]],
-  e1: [0.25, 0.02, 0, [[0.36, 0.213, 0.278, 0.001, 0.018, 0], [0.433, 0.227, 0.37, -0.045, 0.054, 0.025], [0.512, 0.281, 0.46, -0.08, 0.079, 0.048], [0.572, 0.345, 0.58, -0.077, 0.072, 0.048], [0.606, 0.426, 0.7, -0.058, 0.054, 0.036], [0.612, 0.482, 0.77, -0.03, 0.02, 0.012], [0.606, 0.501, 0.79, -0.017, 0.011, 0.005], [0.605, 0.514, 0.8, 0, 0, 0]]],
-  e2: [0.3, 0.02, 0, [[0.37, 0.154, 0.219, 0.002, 0.02, 0], [0.483, 0.149, 0.34, -0.01, 0.044, 0.015], [0.572, 0.151, 0.43, -0.017, 0.055, 0.025], [0.628, 0.172, 0.53, -0.019, 0.042, 0.018], [0.657, 0.21, 0.58, -0.012, 0.009, 0.005], [0.669, 0.22, 0.59, 0, 0, 0]]],
-  e3: [0.32, 0.02, 0, [[0.38, 0.082, 0.21, 0.003, 0.025, 0], [0.503, 0.031, 0.33, -0.002, 0.066, 0.012], [0.59, 0.024, 0.42, -0.001, 0.069, 0.012], [0.644, 0.035, 0.5, -0.01, 0.038, 0.012], [0.67, 0.05, 0.54, -0.007, 0.013, 0.005], [0.686, 0.054, 0.55, 0, 0, 0]]],
-  e4: [0.25, 0, 0, [[0.38, -0.008, 0.189, 0.003, 0.025, 0], [0.468, -0.073, 0.3, 0.007, 0.071, 0], [0.532, -0.1, 0.37, -0.008, 0.045, 0], [0.56, -0.12, 0.42, -0.005, 0.017, 0], [0.579, -0.122, 0.43, 0, 0, 0]]],
-  e5: [0, 0.05, 0, [[0.3, 0.29, 0.354, -0.001, 0.021, 0], [0.384, 0.359, 0.42, -0.035, 0.043, 0.015], [0.428, 0.402, 0.49, -0.03, 0.018, 0.01], [0.444, 0.414, 0.52, 0, 0, 0]]],
+  A: [0.5, 0, 0, [[0.141, 0.416, -0.45, 0, 0, 0], [0.186, 0.485, -0.375, -0.046, -0.004, 0.022], [0.23, 0.545, -0.289, -0.084, 0, 0.038], [0.279, 0.601, -0.184, -0.119, 0.014, 0.049], [0.328, 0.646, -0.062, -0.148, 0.044, 0.055], [0.375, 0.674, 0.07, -0.163, 0.081, 0.059], [0.426, 0.728, 0.205, -0.172, 0.083, 0.058], [0.476, 0.786, 0.33, -0.159, 0.06, 0.053], [0.515, 0.841, 0.431, -0.123, 0.038, 0.044], [0.535, 0.91, 0.502, -0.086, 0.021, 0.031], [0.53, 0.974, 0.546, -0.053, 0.006, 0.017], [0.511, 1.024, 0.569, -0.027, -0.001, 0.006], [0.495, 1.043, 0.579, 0, 0, 0]]],
+  B: [0.3, 0, 0, [[0.147, 0.415, -0.46, 0, 0, 0], [0.178, 0.44, -0.42, -0.015, 0.006, 0.013], [0.233, 0.469, -0.36, -0.044, 0.012, 0.026], [0.3, 0.494, -0.268, -0.065, 0.034, 0.037], [0.367, 0.506, -0.148, -0.083, 0.063, 0.045], [0.43, 0.516, -0.021, -0.092, 0.08, 0.049], [0.489, 0.529, 0.098, -0.081, 0.069, 0.048], [0.54, 0.544, 0.202, -0.061, 0.046, 0.04], [0.579, 0.574, 0.283, -0.036, 0.024, 0.025], [0.593, 0.599, 0.336, -0.017, 0.007, 0.009], [0.59, 0.609, 0.366, 0, 0, 0]]],
+  C: [0.76, 0.68, 0.14, [[0.03, 0.474, -0.1, 0, 0, 0], [0.078, 0.571, -0.008, -0.05, 0.02, 0.025], [0.131, 0.657, 0.092, -0.073, 0.033, 0.042], [0.191, 0.743, 0.193, -0.094, 0.041, 0.049], [0.236, 0.814, 0.275, -0.099, 0.032, 0.047], [0.263, 0.858, 0.335, -0.084, 0.022, 0.039], [0.287, 0.889, 0.38, -0.05, 0.011, 0.027], [0.299, 0.924, 0.414, -0.024, 0.006, 0.013], [0.294, 0.944, 0.439, 0, 0, 0]]],
+  D: [0.95, 0.76, 0.3, [[0.072, 0.49, -0.24, -0.001, 0.003, 0], [0.089, 0.532, -0.2, -0.033, 0.015, 0.025], [0.118, 0.597, -0.15, -0.054, 0.021, 0.025], [0.146, 0.667, -0.08, -0.06, 0.03, 0.025], [0.177, 0.728, -0.01, -0.056, 0.035, 0.025], [0.217, 0.778, 0.05, -0.052, 0.033, 0.025], [0.25, 0.813, 0.09, -0.031, 0.024, 0.012], [0.273, 0.839, 0.11, -0.017, 0.01, 0.012], [0.287, 0.852, 0.12, 0, 0, 0]]],
+  E: [1, 0.8, 0.32, [[-0.07, 0.48, -0.12, 0, 0, 0], [-0.08, 0.54, -0.093, -0.067, 0.018, 0.003], [-0.078, 0.612, -0.042, -0.086, 0.031, 0.012], [-0.065, 0.698, 0.028, -0.099, 0.033, 0.023], [-0.038, 0.775, 0.103, -0.113, 0.028, 0.032], [0.002, 0.839, 0.181, -0.123, 0.033, 0.039], [0.053, 0.889, 0.259, -0.129, 0.043, 0.045], [0.096, 0.939, 0.335, -0.123, 0.042, 0.045], [0.125, 0.99, 0.406, -0.094, 0.032, 0.039], [0.145, 1.039, 0.466, -0.058, 0.021, 0.025], [0.155, 1.089, 0.506, -0.023, 0.009, 0.011], [0.15, 1.109, 0.53, 0, 0, 0]]],
+  F: [1, 0.95, 0, [[-0.162, 0.733, 0.098, 0, 0, 0], [-0.169, 0.795, 0.178, -0.021, 0.002, 0.006], [-0.165, 0.85, 0.256, -0.034, 0.004, 0.009], [-0.157, 0.897, 0.326, -0.039, 0.004, 0.009], [-0.148, 0.934, 0.383, -0.031, 0.006, 0.007], [-0.141, 0.965, 0.419, -0.012, 0.003, 0.003], [-0.147, 0.975, 0.44, 0, 0, 0]]],
+  G: [1, 0.85, 0, [[-0.189, 0.484, -0.15, 0, 0, 0], [-0.185, 0.537, -0.113, -0.03, -0.011, -0.003], [-0.197, 0.602, -0.052, -0.036, -0.008, -0.008], [-0.209, 0.676, 0.028, -0.036, -0.009, -0.012], [-0.21, 0.743, 0.108, -0.034, -0.005, -0.012], [-0.203, 0.796, 0.174, -0.028, -0.001, -0.009], [-0.199, 0.833, 0.217, -0.009, 0.007, -0.004], [-0.204, 0.848, 0.24, 0, 0, 0]]],
+  H: [0.5, 0.04, -1, [[-0.09, 0.423, -0.422, 0, 0, 0], [-0.137, 0.476, -0.355, -0.036, 0.009, 0.034], [-0.196, 0.544, -0.266, -0.074, 0.014, 0.056], [-0.258, 0.608, -0.145, -0.103, 0.009, 0.075], [-0.309, 0.676, 0.005, -0.118, 0.01, 0.083], [-0.356, 0.74, 0.168, -0.113, 0.012, 0.078], [-0.409, 0.802, 0.318, -0.076, 0.009, 0.06], [-0.436, 0.853, 0.437, -0.044, 0.009, 0.035], [-0.444, 0.888, 0.517, -0.022, 0.007, 0.013], [-0.462, 0.901, 0.566, 0, 0, 0]]],
+  I: [0.5, 0.05, -1, [[-0.094, 0.417, -0.42, 0, 0, 0], [-0.165, 0.447, -0.361, -0.037, -0.014, 0.021], [-0.238, 0.464, -0.29, -0.064, -0.031, 0.032], [-0.313, 0.498, -0.199, -0.077, -0.033, 0.04], [-0.391, 0.542, -0.082, -0.076, -0.022, 0.044], [-0.461, 0.592, 0.054, -0.059, -0.007, 0.04], [-0.512, 0.641, 0.18, -0.037, 0.004, 0.027], [-0.54, 0.679, 0.269, -0.018, 0.006, 0.012], [-0.562, 0.692, 0.324, 0, 0, 0]]],
+  e1: [0.25, 0.02, 0, [[0.405, 0.131, 0.317, 0, 0, 0], [0.41, 0.166, 0.341, -0.027, 0.01, 0.016], [0.433, 0.213, 0.374, -0.064, 0.023, 0.025], [0.471, 0.249, 0.417, -0.094, 0.042, 0.036], [0.514, 0.279, 0.471, -0.114, 0.064, 0.045], [0.548, 0.319, 0.535, -0.112, 0.069, 0.047], [0.577, 0.362, 0.603, -0.1, 0.055, 0.045], [0.598, 0.407, 0.67, -0.079, 0.029, 0.037], [0.613, 0.455, 0.73, -0.048, 0.013, 0.022], [0.613, 0.501, 0.773, -0.019, 0.006, 0.008], [0.606, 0.514, 0.8, 0, 0, 0]]],
+  e2: [0.3, 0.02, 0, [[0.426, 0.111, 0.28, 0, 0, 0], [0.463, 0.13, 0.323, -0.037, 0.019, 0.013], [0.511, 0.141, 0.371, -0.053, 0.04, 0.018], [0.559, 0.148, 0.425, -0.063, 0.05, 0.022], [0.601, 0.168, 0.483, -0.058, 0.035, 0.02], [0.636, 0.193, 0.535, -0.038, 0.02, 0.013], [0.663, 0.217, 0.57, -0.013, 0.008, 0.005], [0.662, 0.224, 0.588, 0, 0, 0]]],
+  e3: [0.32, 0.02, 0, [[0.432, 0.046, 0.264, 0, 0, 0], [0.461, 0.038, 0.3, -0.02, 0.052, 0.009], [0.508, 0.033, 0.342, -0.025, 0.073, 0.011], [0.56, 0.03, 0.392, -0.025, 0.073, 0.012], [0.608, 0.034, 0.445, -0.022, 0.059, 0.012], [0.647, 0.038, 0.494, -0.021, 0.032, 0.01], [0.68, 0.051, 0.529, -0.009, 0.009, 0.005], [0.683, 0.053, 0.548, 0, 0, 0]]],
+  e4: [0.25, 0, 0, [[0.424, -0.06, 0.254, 0, 0, 0], [0.445, -0.068, 0.283, -0.002, 0.068, 0], [0.479, -0.084, 0.316, -0.008, 0.068, 0], [0.516, -0.097, 0.354, -0.008, 0.058, 0], [0.548, -0.107, 0.389, -0.012, 0.037, 0], [0.574, -0.113, 0.414, -0.008, 0.011, 0], [0.58, -0.113, 0.43, 0, 0, 0]]],
+  e5: [0, 0.05, 0, [[0.354, 0.253, 0.367, 0, 0, 0], [0.365, 0.325, 0.4, -0.039, 0.032, 0.009], [0.393, 0.365, 0.436, -0.041, 0.024, 0.012], [0.423, 0.394, 0.472, -0.029, 0.018, 0.01], [0.443, 0.407, 0.501, -0.013, 0.009, 0.004], [0.449, 0.411, 0.52, 0, 0, 0]]],
   // behind, out of the concept's sight: a second row that closes the flame from the back
   k0: [0.5, 0.05, 0, [[0, 0.44, -0.2, 0.02, 0, 0], [0.02, 0.56, 0.02, 0.1, 0, 0], [0.04, 0.68, 0.26, 0.12, 0, 0], [0.06, 0.78, 0.46, 0.07, 0, 0], [0.07, 0.82, 0.6, 0, 0, 0]]],
   k1: [0.5, 0, 0, [[0.08, 0.43, -0.16, 0.01, 0.01, 0], [0.16, 0.51, 0.02, 0.07, 0.03, 0], [0.24, 0.58, 0.22, 0.09, 0.05, 0], [0.31, 0.64, 0.38, 0.05, 0.03, 0], [0.34, 0.68, 0.5, 0, 0, 0]]],
   k2: [0.45, 0, 0, [[0, 0.43, -0.02, 0.02, 0, 0], [0.01, 0.5, 0.16, 0.09, 0, 0], [0.01, 0.55, 0.34, 0.09, 0, 0], [0, 0.57, 0.48, 0.04, 0, 0], [0, 0.57, 0.56, 0, 0, 0]]],
 };
 // --- end of traced leaves
-/** Thick soft clay leaves: rounded edges, a pressed midrib. `leaf` = along, across, quill tone, tip tone. */
-function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.BufferGeometry {
-  const N = 24;
-  const M = 14;
+/** Across a leaf, from edge to edge over its face and back underneath: rolled rims, and one half riding over the other at the midrib. */
+const LEAF: [number, number][] = [[-1, 0], [-0.975, 0.5], [-0.87, 0.9], [-0.5, 1.06], [-0.1, 1.14], [-0.035, 1.04], [0.015, 0.55], [0.1, 0.88], [0.5, 1], [0.87, 0.86], [0.975, 0.48], [1, 0], [0.8, -0.8], [0, -1], [-0.8, -0.8]];
+/** Thick soft clay leaves. `leaf` = along, across, quill tone, tip tone; `tile` = its place in the painting, or -1. */
+function leaves(list: Leaf[], out: (x: number) => V, thick = 0.036, N = 30): THREE.BufferGeometry {
+  const M = LEAF.length;
   const P: number[] = [];
   const L: number[] = [];
+  const T: number[] = [];
   const I: number[] = [];
   const c = new THREE.Vector3();
   const w = new THREE.Vector3();
   const n = new THREE.Vector3();
   const v = new THREE.Vector3();
-  for (const [t0, t1, lean, st] of list) {
+  for (const [t0, t1, lean, st, tile = -1] of list) {
     const line = new THREE.CatmullRomCurve3(st.map((k) => new THREE.Vector3(k[0], k[1], k[2])), false, 'centripetal');
     const half = new THREE.CatmullRomCurve3(st.map((k) => new THREE.Vector3(k[3], k[4], k[5])), false, 'catmullrom', 0.5);
     const face = new THREE.Vector3(...out(st[Math.floor(st.length / 2)]![0]!));
@@ -240,25 +264,26 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
       // stations close up towards the tip, so its hook stays round
       const t = 1 - (1 - u / N) ** 1.6;
       line.getPoint(t, c);
-      // round caps: the width runs out in a curve after the last station
-      const past = Math.max(0, t * (st.length - 1) - (st.length - 2));
-      half.getPoint(Math.min(t, (st.length - 2) / (st.length - 1)), w).multiplyScalar(Math.sqrt(1 - past * past));
+      // the width runs out to a point, blunted by a small round cap
+      const last = (st.length - 2) / (st.length - 1);
+      const past = Math.max(0, (t - last) / (1 - last));
+      half.getPoint(Math.min(t, last), w);
+      w.multiplyScalar(Math.max(1 - past, Math.min(1, 0.011 / (w.length() + 1e-6)) * Math.sqrt(1 - past * past)));
       const wide = w.length();
       line.getTangent(t, v);
       n.crossVectors(v, w).normalize();
       if (n.dot(face) < 0) n.negate();
-      const h = Math.min(thick, wide * 0.75 + 0.002) * (u === N ? 0 : 1);
+      const h = Math.min(thick, wide * 0.7 + 0.002) * (u === N ? 0 : 1);
       const al = along(t);
       const turn = lean < 0 ? -1 : 1;
       const side = Math.max(0, lean) * THREE.MathUtils.smoothstep(al, 0.25, 0.45) * (1 - 0.7 * THREE.MathUtils.smoothstep(al, 0.65, 0.85));
-      for (let k = 0; k < M; k++) {
-        const a = (k / M) * Math.PI * 2;
-        const s = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.75;
-        const up = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6;
-        const rib = up > 0 ? 0.3 * Math.exp(-((s / 0.16) ** 2)) * Math.sin(Math.PI * t) : 0;
-        v.copy(c).addScaledVector(w, s).addScaledVector(n, h * up * (1 - rib) + wide * 0.16 * (1 - s * s) * Math.sin(Math.PI * t));
+      const ribbed = Math.sin(Math.PI * Math.min(1, t * 1.15));
+      for (const [s, up] of LEAF) {
+        const flat = Math.sign(up) * Math.min(1, Math.abs(up)); // the rib fades out at both ends
+        v.copy(c).addScaledVector(w, s).addScaledVector(n, h * (Math.abs(s) < 0.6 && up > 0 ? 1 + (up - 1) * ribbed : flat) + wide * 0.16 * (1 - s * s) * Math.sin(Math.PI * t));
         P.push(v.x, v.y, v.z);
         L.push(al, s * turn, t0 - side * THREE.MathUtils.smoothstep(-s, 0.1, 0.6), t1 - side * THREE.MathUtils.smoothstep(-s, 0.1, 0.6));
+        T.push(tile);
       }
     }
     for (let u = 0; u < N; u++) for (let k = 0; k < M; k++) {
@@ -271,93 +296,131 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
     const at = (i: number) => new THREE.Vector3().fromArray(P, i * 3);
     const j = base + Math.floor(N / 2) * M + 3;
     const turn = at(j + 1).sub(at(j)).cross(at(j + M).sub(at(j)));
-    if (turn.dot(at(j).sub(at(j + M / 2))) < 0) for (let k = I.length - N * M * 6; k < I.length; k += 3) [I[k + 1], I[k + 2]] = [I[k + 2]!, I[k + 1]!];
+    if (turn.dot(at(j).sub(at(j + M - 4))) < 0) for (let k = I.length - N * M * 6; k < I.length; k += 3) [I[k + 1], I[k + 2]] = [I[k + 2]!, I[k + 1]!];
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('leaf', new THREE.Float32BufferAttribute(L, 4));
+  g.setAttribute('tile', new THREE.Float32BufferAttribute(T, 1));
   g.setIndex(I);
   g.computeVertexNormals();
   return g;
 }
-const mirror = ([t0, t1, lean, st]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!])];
-const traced = (...k: string[]): Leaf[] => k.map((n) => TRACED[n]!);
+const mirror = ([t0, t1, lean, st, tile]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!]), tile];
+const traced = (...k: string[]): Leaf[] => k.map((n) => { const [a, b, c, d] = TRACED[n]!; return [a, b, c, d, PAINTED.indexOf(n)]; });
 /** The crest: a flame swept up and back from the forehead gem; head space. */
 export const crest = (horned: boolean) => geo(`plumage-crest-${horned}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : [...traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'k0', 'k1', 'k2'), mirror(TRACED.k1!)], (x) => [x * 2, 0.6, -1]));
 /** A fan of small leaves behind each cheek. */
 export const earFans = () => geo('plumage-ears', () => { const l = traced('e1', 'e2', 'e3', 'e4', 'e5'); return leaves([...l, ...l.map(mirror)], (x) => [x, 0.1, -1], 0.028); });
-/** Clay for the head's leaves: quill, middle and tip colours in soft painted scallops, a pressed midrib. */
+/** Clay for the head's leaves: their painting in quill, middle and tip colours (plain scallops where there is none), a pressed midrib, satin light. */
 export function leafClay(c: [string, string, string], glow = 0.1, low = false): THREE.MeshStandardMaterial {
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
-  m.roughness = 0.55;
+  m.roughness = 0.5;
   if (m instanceof THREE.MeshPhysicalMaterial) m.specularIntensity = 0.4; // matt clay: a white sheen would wash the reds out
-  const u = { f0: { value: new THREE.Color(c[0]) }, f1: { value: new THREE.Color(c[1]) }, f2: { value: new THREE.Color(c[2]) }, fGlow: { value: glow } };
+  const u = { f0: { value: new THREE.Color(c[0]) }, f1: { value: new THREE.Color(c[1]) }, f2: { value: new THREE.Color(c[2]) }, fGlow: { value: glow }, tLeaf: { value: leafPaint() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 leaf;\nvarying vec4 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 leaf; attribute float tile;\nvarying vec4 vLeaf; varying float vTile; varying vec3 vLeafP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf; vTile = tile; vLeafP = position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vLeaf;\nuniform vec3 f0; uniform vec3 f1; uniform vec3 f2; uniform float fGlow;')
+      .replace('#include <common>', `#include <common>\nvarying vec4 vLeaf; varying float vTile; varying vec3 vLeafP;\nuniform vec3 f0; uniform vec3 f1; uniform vec3 f2; uniform float fGlow; uniform sampler2D tLeaf;${STUDIO}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float lt = vLeaf.x;
-        float ls = abs(vLeaf.y);
-        float b1 = 0.3 + 0.07 * vLeaf.y + 0.08 * abs(sin(vLeaf.y * 3.1 + 0.5));
-        float b2 = 0.52 + 0.09 * vLeaf.y + 0.08 * abs(sin(vLeaf.y * 2.6 + 1.0));
-        float k = 0.14 * lt + 0.34 * smoothstep(b1 - 0.02, b1 + 0.025, lt) + 0.52 * smoothstep(b2 - 0.025, b2 + 0.03, lt);
-        float lx = mix(vLeaf.z, vLeaf.w, k);
-        vec3 fc = mix(mix(f0, f1, smoothstep(0.0, 0.5, lx)), f2, smoothstep(0.5, 1.0, lx));
-        fc *= 1.0 - 0.5 * smoothstep(0.06, 0.02, ls) * smoothstep(0.03, 0.1, lt) * smoothstep(0.97, 0.85, lt);
-        fc *= 1.0 + 0.16 * smoothstep(0.05, 0.09, vLeaf.y) * smoothstep(0.17, 0.1, vLeaf.y) * smoothstep(0.1, 0.25, lt) * smoothstep(0.95, 0.75, lt);
-        fc = mix(fc, mix(f1, f2, 0.15 + 0.5 * lx), smoothstep(0.86, 1.0, -vLeaf.y) * 0.45);
-        fc = mix(fc, f1, smoothstep(0.9, 1.0, vLeaf.y) * 0.3);
+        float ls = vLeaf.y;
+        float lx; float lv = 1.0;
+        if (vTile > -0.5) {
+          float row = clamp(ls / 0.88 * 0.5 + 0.5, ${(0.5 / TILE[1]).toFixed(4)}, ${(1 - 0.5 / TILE[1]).toFixed(4)});
+          vec2 ink = texture2D(tLeaf, vec2(lt, (floor(vTile + 0.5) + row) / ${PAINTED.length}.0)).rg;
+          lx = ink.r; lv = mix(1.0, 0.55 + 0.7 * ink.g, 0.75);
+        } else {
+          float b1 = 0.3 + 0.07 * ls + 0.08 * abs(sin(ls * 3.1 + 0.5));
+          float b2 = 0.52 + 0.09 * ls + 0.08 * abs(sin(ls * 2.6 + 1.0));
+          lx = mix(vLeaf.z, vLeaf.w, 0.14 * lt + 0.34 * smoothstep(b1 - 0.02, b1 + 0.025, lt) + 0.52 * smoothstep(b2 - 0.025, b2 + 0.03, lt));
+        }
+        // the tones lie in washes with soft edges
+        float wash = lx * 6.0;
+        lx = mix(lx, (floor(wash) + smoothstep(0.32, 0.68, fract(wash))) / 6.0, 0.75);
+        vec3 fc = mix(mix(f0, f1, smoothstep(0.0, 0.5, lx)), f2, smoothstep(0.5, 1.0, lx)) * lv;
+        // the midrib: a fine line in a deeper shade of the leaf's own colour, its raised side catching the light
+        float ribbed = smoothstep(0.03, 0.12, lt) * smoothstep(0.97, 0.8, lt);
+        fc *= mix(vec3(1.0), vec3(0.74, 0.45, 0.3), smoothstep(0.05, 0.015, abs(ls - 0.02)) * ribbed);
+        fc *= 1.0 + 0.14 * smoothstep(0.02, 0.045, -ls) * smoothstep(0.13, 0.06, -ls) * ribbed;
         diffuseColor.rgb *= fc;`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fc * fGlow;');
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + sBump(normal, vLeafP * 95.0) * 0.06);
+        diffuseColor.rgb *= mix(vec3(0.8, 0.62, 0.42), vec3(0.95, 0.95, 0.8), sKey(normal)) * vec3(1.0, 1.0, 1.0 - 0.35 * smoothstep(0.25, 0.6, lx));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += fc * (fGlow + 0.24 * smoothstep(0.6, 1.0, lx));
+        totalEmissiveRadiance += diffuseColor.rgb * sWindow(normal, 22.0) * 0.16;
+        totalEmissiveRadiance += mix(f1, f2, 0.2) * sEmber(normal, normalize(vViewPosition)) * 0.9;`);
   };
   m.customProgramCacheKey = () => 'leaf-clay';
   return m;
 }
-/** The forehead gem: a kite of gold in a bevelled orange rim, lying back along the brow. */
+/** The forehead gem: a closed kite-shaped frame with bevelled sides, and a smaller cut gold kite rising out of it to a ridge. */
 export const gem = () => geo('plumage-gem', () => {
-  const low = new THREE.Vector3(0, 0.3, -0.5);
-  const high = new THREE.Vector3(0, 0.74, -0.11);
-  const axis = high.clone().sub(low);
-  const up = new THREE.Vector3(0, axis.z * -1, axis.y).normalize().negate();
-  // a kite's corner: top, right, bottom, left, at a size and a height above the brow
-  const kite = (size: number, wide: number, h: number): THREE.Vector3[] => ([[0.5, 0], [0, wide], [-0.5, 0], [0, -wide]] as const).map(([t, x]) => low.clone().addScaledVector(axis, 0.5 + t * size).add(new THREE.Vector3(x, 0, 0)).addScaledVector(up, h));
-  const rings = [kite(1, 0.128, -0.1), kite(1, 0.128, 0.008), kite(0.965, 0.122, 0.022), kite(0.66, 0.082, 0.05), kite(0.63, 0.078, 0.066)];
-  const ridge = kite(0.56, 0, 0.088);
+  // its own axes: from the frame's lower point on the brow, along its length, and out of its face
+  const low = new THREE.Vector3(0, 0.28, -0.479);
+  const axis = new THREE.Vector3(0, 0.75, 0.6614);
+  const face = new THREE.Vector3(0, 0.6614, -0.75);
+  /** a kite's top, waist and lower point along the axis, and its half width at the waist */
+  type Kite = [top: number, waist: number, low: number, wide: number];
+  const FRAME: Kite = [0.6, 0.27, 0, 0.127];
+  const GOLD: Kite = [0.43, 0.25, 0.086, 0.085];
+  const ARC = 4;
+  /** one ring round the kite: pulled towards its middle by `k`, its corners rounded by `r`, `h` above the brow */
+  const ring = ([t, m, l, x]: Kite, k: number, r: number, h: number): THREE.Vector3[] => {
+    const C = [[0, t], [x, m], [0, l], [-x, m]].map(([p, q]) => new THREE.Vector2(p! * (1 - k), m + (q! - m) * (1 - k)));
+    return C.flatMap((c, i) => {
+      const a = C[(i + 3) % 4]!.clone().sub(c).setLength(r).add(c);
+      const b = C[(i + 1) % 4]!.clone().sub(c).setLength(r).add(c);
+      return Array.from({ length: ARC + 1 }, (_, j) => {
+        const p = a.clone().lerp(c, j / ARC).lerp(c.clone().lerp(b, j / ARC), j / ARC);
+        return low.clone().addScaledVector(axis, p.y).addScaledVector(face, h).setX(p.x);
+      });
+    });
+  };
+  const rings: [THREE.Vector3[], string, string?][] = [
+    [ring(FRAME, 0, 0.016, -0.12), '#e0560c'], [ring(FRAME, 0, 0.016, 0.02), '#ec6a14'], [ring(FRAME, 0.03, 0.014, 0.03), '#ff9038'], [ring(FRAME, 0.06, 0.012, 0.033), '#f57a1e'],
+    [ring(GOLD, -0.09, 0.008, 0.05), '#f0701a'], [ring(GOLD, -0.03, 0.007, 0.047), '#b84404'], [ring(GOLD, 0, 0.007, 0.055), '#ee8a10'], [ring(GOLD, 0.03, 0.006, 0.061), '#ffcf48'],
+    [ring(GOLD, 0.09, 0.011, 0.064), '#fcae1c', '#fff0a8'], [ring(GOLD, 0.94, 0.003, 0.1), '#fdb524', '#fff3b4'],
+  ];
   const P: number[] = [];
   const C: number[] = [];
+  const I: number[] = [];
   const c = new THREE.Color();
-  const tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, ...hex: string[]) => {
-    P.push(...a.toArray(), ...b.toArray(), ...d.toArray());
-    for (let i = 0; i < 3; i++) C.push(...c.set(hex[i] ?? hex[0]!).toArray());
-  };
-  // facets in the order top right, low right, low left, top left
-  const rim = ['#f58a30', '#ee6a1c', '#ec641a', '#f0701e'];
-  const tone = [['#f07c30', '#e8661e', '#e2601c', '#ec6c22'], ['#f28226', '#ee7620', '#ec701e', '#f07c24'], rim, ['#e8801f', '#e8801f', '#e07a1c', '#e8861f']];
-  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
-    const [a, b] = [rings[r]!, rings[r + 1]!];
-    const j = (k + 1) % 4;
-    tri(a[k]!, a[j]!, b[k]!, tone[r]![k]!);
-    tri(a[j]!, b[j]!, b[k]!, tone[r]![k]!);
-  }
-  const top = rings[4]!;
-  const [hi, , lo] = ridge as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
-  // the gold roof, brightest along its ridge
-  const glint = '#ffdb62';
-  for (const [k, hex] of [[1, '#fdc640'], [3, '#fbab22']] as const) {
-    const side = top[k]!;
-    const fan = (a: THREE.Vector3, b: THREE.Vector3, ca: string, cb: string) => (k === 1 ? tri(a, side, b, ca, hex, cb) : tri(a, b, side, ca, cb, hex));
-    fan(top[0]!, hi, hex, glint);
-    fan(hi, lo, glint, glint);
-    fan(lo, top[2]!, glint, hex);
-  }
+  const n = (ARC + 1) * 4;
+  rings.forEach(([pts, hex, ridge], r) => pts.forEach((p, i) => {
+    P.push(p.x, p.y, p.z);
+    // the ridge runs bright from point to point
+    C.push(...c.set(ridge && i % 10 === ARC / 2 ? ridge : hex).toArray());
+    if (!r) return;
+    const [a, b] = [(r - 1) * n + i, (r - 1) * n + ((i + 1) % n)];
+    I.push(a, b, a + n, b, b + n, a + n);
+  }));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
   g.computeVertexNormals();
   return g;
 });
+/** Polished gold and orange glaze. */
+export function gemClay(): THREE.MeshPhysicalMaterial {
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, specularIntensity: 0.3 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGemP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGemP = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGemP;${STUDIO}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float gold = smoothstep(0.3, 0.45, diffuseColor.g);
+        normal = normalize(normal + sBump(normal, vGemP * 110.0) * mix(0.05, 0.16, gold));
+        diffuseColor.rgb *= mix(vec3(0.95, 0.8, 0.6), vec3(1.02, 1.08, 1.0), sKey(normal));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * (0.04 + 0.1 * gold) + mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.6), 0.5) * sWindow(normal, 20.0) * (0.08 + 0.1 * gold);`);
+  };
+  m.customProgramCacheKey = () => 'gem-clay';
+  return m;
+}
 /** The plume at the end of the tail, pointing back along +z, its face up; a smaller fan droops behind it for fullness. */
 export const tailPlume = () => geo('plumage-tail', () => {
   const at = (x: number, y: number, h: number): V => [x, h - 0.1, y];
@@ -391,9 +454,32 @@ export function featherClay(c: [string, string, string], glow = 0.12, low = fals
   return m;
 }
 
+/** The Phoenix's head clay: deep orange in the shade, peach in the light, and the embers' glow along its rims. */
+export function embered(m: THREE.MeshStandardMaterial, warm: string): THREE.MeshStandardMaterial {
+  const own = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  const u = { gWarm: { value: new THREE.Color(warm) } };
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 gWarm;${STUDIO}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + sBump(normal, vClayP * 95.0) * 0.07);
+        float lit = sKey(normal);
+        diffuseColor.rgb *= mix(vec3(0.9, 0.72, 0.5), vec3(1.03, 1.16, 1.3), lit);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.62, 0.34), 0.45) * sWindow(normal, 22.0) * 0.34 * (1.0 - vRegion.g);
+        totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.55, 0.25), 0.4) * smoothstep(0.35, 1.0, dot(normal, vec3(0.93, 0.28, 0.24))) * 0.3; // and the far side's own light
+        totalEmissiveRadiance += gWarm * (sEdge(normal, normalize(vViewPosition)) * 0.25 + sEmber(normal, normalize(vViewPosition)) * 0.5);`);
+  };
+  m.customProgramCacheKey = () => `${key}-embered`;
+  return m;
+}
+
 /**
- * The feathered dragons' body clay: blocks curve with the spine instead of only wedging, the belly is satin and
- * catches the light, and a warm glow lies in the seams and along the rims.
+ * The feathered dragons' body clay: blocks curve with the spine instead of only wedging, the belly is satin
+ * gilding with a fine sparkle, and the joints sink into a deep warm shade.
  */
 export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string): THREE.MeshStandardMaterial {
   const own = m.onBeforeCompile;
@@ -402,31 +488,30 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend, position.xy);', 'transformed.z *= 1.0 + dot(bend, position.xy);\ntransformed.xy -= bend * position.z * position.z * 0.36;');
+    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend.xy, position.xy);', 'transformed.z *= 1.0 + dot(bend.xy, position.xy);\ntransformed.xy -= bend.xy * position.z * position.z * 0.36;');
     // the belly meets the back at one height: cut the colours there in the shader, crisper than the mesh could
-    s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'gBelly').replaceAll('vRegion.g', 'gSeam')
+    s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'gBelly').replaceAll('vRegion.g', '0.0')
       .replace('#include <common>', `#include <common>
-        uniform float gGlow; uniform vec3 gWarm;
-        #define gBelly smoothstep(-0.160, -0.170, vClayP.y)
-        #define gSeam (smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.8)
-        float gHash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }`)
-      // light gathers in the seam instead of shade
-      .replace('float occ = vRegion.a;', 'float occ = mix(vRegion.a, 1.0, smoothstep(0.1, 0.0, abs(vClayP.y + 0.165)) * 0.85);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - 0.12 * vRegion.b, 0.34, gBelly);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.12, gBelly);')
+        uniform float gGlow; uniform vec3 gWarm;${STUDIO}
+        #define gBelly smoothstep(-0.155, -0.175, vClayP.y)
+        #define gSeam smoothstep(0.11, 0.0, abs(vClayP.y + 0.165))`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - 0.1, 0.36, gBelly);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.1, gBelly);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        diffuseColor.rgb *= 1.0 + vRegion.b * vec3(0.22, 0.3, 0.26);
-        // gold dust in the belly's clay; it melts away before it could shimmer at a distance
-        vec3 gp = vClayP * 72.0;
-        float fine = clamp(1.3 - length(fwidth(gp)), 0.0, 1.0) * gBelly;
-        float dust = gHash(floor(gp));
-        diffuseColor.rgb *= 1.0 + fine * ((dust - 0.5) * 0.16 + step(0.93, dust) * 0.22);
-        // pale where it faces the sky, and lit warm from the glow below
-        float sky = dot(normal, viewMatrix[1].xyz) * 0.5 + 0.5;
-        diffuseColor.rgb *= mix(vec3(1.0), mix(mix(vec3(1.0, 1.25, 0.9), vec3(0.86, 0.66, 0.4), gBelly), mix(vec3(1.0), vec3(1.06, 1.16, 1.3), gBelly), smoothstep(0.1, 0.85, sky)), min(1.0, gGlow * 2.0));`)
+        vec3 gp = vClayP * 46.0;
+        normal = normalize(normal + sBump(normal, gp) * mix(0.07, 0.3, gBelly));
+        float lit = sKey(normal);
+        float ember = min(1.0, gGlow * 2.0);
+        vec3 inShade = mix(vec3(0.82, 0.6, 0.5), vec3(0.94, 0.7, 0.36), gBelly);
+        vec3 inLight = mix(vec3(0.98, 1.05, 1.1), vec3(1.06, 1.16, 1.5), gBelly);
+        diffuseColor.rgb *= mix(vec3(1.0), mix(inShade, inLight, lit), ember);
+        // the gold deepens to orange where it turns in to the joint
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.8, 0.62, 0.5), vec3(0.97, 0.72, 0.4), gBelly), gSeam * (0.35 + 0.65 * ember) * mix(0.35, 1.0, gBelly));
+        diffuseColor.rgb *= 1.0 + vRegion.b * (1.0 - gBelly) * (0.25 + 0.75 * lit) * ember * vec3(0.35, 1.1, 1.0);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float rim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0);
-        totalEmissiveRadiance += gWarm * gGlow * (gSeam * 0.9 + rim * 1.1);`);
+        float spark = pow(sNoise(gp * 1.7), 6.0) * sNear(gp * 1.7);
+        totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.9, 0.55), 0.55 * gBelly) * (sWindow(normal, 34.0) * mix(0.16, 0.4, gBelly) + spark * gBelly * 0.55 * (0.25 + lit)) * (0.3 + 0.7 * ember);
+        totalEmissiveRadiance += gWarm * gGlow * (sEdge(normal, normalize(vViewPosition)) * 0.5 + sEmber(normal, normalize(vViewPosition)) * 1.1);`);
   };
   const key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => `${key}-gilded`;

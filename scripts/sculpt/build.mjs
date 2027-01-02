@@ -81,7 +81,7 @@ PARTS['bat-wing'] = () => writeGlb(`${OUT}/bat-wing.glb`, {
 });
 PARTS['phoenix-head'] = async () => writeGlb(`${OUT}/phoenix-head.glb`, {
   head: await thinPainted(jawed(mesh(F.head, { ...F.BOX, cell: CELL * 0.8, paint: F.paint, aoGain: 0.55 }), F), 0.24, 0.004),
-  ink: await thinPainted(browed(F.lines().reduce(joined, mesh(F.ink, { ...F.BOX, cell: CELL / 2, paint: F.inkPaint })), F), 0.4, 0.002),
+  ink: { ...browed([...F.lines(), ...F.marks()].reduce(joined), F), raw: true },
   horn: C.horn(),
 });
 PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
