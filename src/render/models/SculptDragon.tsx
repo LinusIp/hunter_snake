@@ -261,7 +261,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         h.position.set((tmp.px[0] as number) + Math.sin(t * 70) * 0.08 * hit, 0.22 + (anim ? Math.sin(t * 7) * 0.02 : 0) - (f.alive ? 0 : 0.15), tmp.pz[0] as number);
         h.rotation.set(0.14 - r.open * 0.12, st.yaw + hit * Math.sin(t * 50) * 0.12, st.lean, 'YXZ');
       }
-      const big = spine ? (spec.feathers ? spine.big ?? 1.22 : 1) : HEAD; // on the board, seen from high up, the face needs the size
+      const big = spine ? spine.big ?? (spec.feathers ? 1.22 : 1) : HEAD; // on the board, seen from high up, the face needs the size
       h.scale.set(big * (1 + bite * 0.1), big * (1 - bite * 0.1), big * (1 + bite * 0.06));
       h.visible = visible;
       const inf = skull.current?.morphTargetInfluences;
@@ -362,7 +362,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
             {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
-        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow receiveShadow />}
+        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.1, 0.455]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
             <mesh geometry={make()} material={iceMat()} castShadow />

@@ -83,7 +83,7 @@ const SHEET_VIEWS: typeof FRAMES = {
   row: [-Math.PI / 2, 0.19, [0, 0.0, 3.13], 8.75],
 };
 Object.assign(FRAMES, SHEET_VIEWS);
-const FRONT: Spine = { ...STANCE, look: [0, 0, 0], wings: WINGS_LOW };
+const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW };
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';
   const spec = DRAGONS[skin] ?? CRIMSON;

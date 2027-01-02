@@ -175,7 +175,7 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   g.fillStyle = p.pupil;
   const top = iv + rv * 0.9;
   const tip = iv - rv * 0.7;
-  const w = ru * 0.47;
+  const w = ru * 0.54;
   g.beginPath();
   g.moveTo(X(iu - w * 0.7), Y(top));
   g.bezierCurveTo(X(iu - w * 1.15), Y(iv + rv * 0.3), X(iu - w * 0.85), Y(iv - rv * 0.5), X(iu), Y(tip));
@@ -191,6 +191,13 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   lid.addColorStop(0, 'rgba(60,20,4,0.6)');
   lid.addColorStop(1, 'rgba(60,20,4,0)');
   g.fillStyle = lid;
+  g.fillRect(0, 0, S, S);
+  // and the ball turning away into the dark at the rim of the opening
+  const turn = g.createRadialGradient(X(0), Y(-0.05), S * 0.27, X(0), Y(0), S * 0.43);
+  turn.addColorStop(0, `${p.rim}00`);
+  turn.addColorStop(0.6, `${p.rim}38`);
+  turn.addColorStop(1, `${p.rim}c0`);
+  g.fillStyle = turn;
   g.fillRect(0, 0, S, S);
   g.filter = 'none';
 }
