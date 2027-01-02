@@ -303,3 +303,9 @@ What the mood changes:
 ## Floors next to pools and lava
 
 Falling into a pool or a lava crack ends the run, so no tile you can walk on may be taken for one. Keep blue, teal and orange glow off the floor in every world; accents are terracotta, ochre, cream, moss, lavender or snow. Ice is frosty white, never blue.
+
+Arrow pads are violet (amber in Clockwork), so they don't match the drops in Sky Islands. `src/render/worlds/pools.ts` draws the edges: a lip of stones just under the floor's top, lilies on warm water, floes on cold, a glowing line where lava meets its crust, and clouds round the drops in Sky Islands. All of it stays inside the pool's own cells.
+
+## Fog levels
+
+`src/render/worlds/haze.tsx`. From above, a dark sheet hides everything beyond the level's radius. Behind the snake the air closes in instead: at least 5.5 cells in front of the head are clear, then everything fades out over 4.5 more, with only the tallest landmarks showing faintly above. Dangerous enemies show glowing eyes before they come out of the haze (amber for knights, red for hunters and bosses, green for ghosts); villagers don't.

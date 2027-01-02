@@ -9,6 +9,7 @@ import { arrowTexture, patternTexture } from './textures.ts';
 import { Kit, hash, noise2, type Built } from './worlds/kit.ts';
 import { kitMaterials, waterMaterial, withClock } from './worlds/materials.ts';
 import { styleFor } from './worlds/index.ts';
+import { SURFACE, poolKit } from './worlds/pools.ts';
 import { useWorldMood } from './worlds/mood.ts';
 import { iceTile, setTileWidth } from './worlds/tiles.ts';
 import type { WallPiece, WorldStyle } from './worlds/island.ts';
@@ -56,7 +57,7 @@ const LIQUID: Partial<Record<Theme['id'], { deep: string; shallow: string; glow:
 };
 
 /** One flat sheet with a square per cell: the water shader works in world space and knows nothing of instances. */
-function Liquid({ cells, material }: { cells: Vec[]; material: THREE.Material }) {
+function Liquid({ cells, material, y }: { cells: Vec[]; material: THREE.Material; y: number }) {
   const geo = useMemo(() => {
     const pos: number[] = [], at: number[] = [], r = 0.51;
     cells.forEach((c, i) => {
@@ -70,7 +71,15 @@ function Liquid({ cells, material }: { cells: Vec[]; material: THREE.Material })
     return g;
   }, [cells]);
   useEffect(() => () => geo.dispose(), [geo]);
-  return cells.length ? <mesh geometry={geo} material={material} position={[0, -0.68, 0]} /> : null;
+  return cells.length ? <mesh geometry={geo} material={material} position={[0, y, 0]} /> : null;
+}
+
+/** The stones, lilies or clouds round the pools; see worlds/pools.ts. */
+function PoolEdge({ cells, theme, low }: { cells: Vec[]; theme: Theme; low: boolean }) {
+  const built = useMemo(() => poolKit(theme.id, cells, low)?.build() ?? [], [cells, theme, low]);
+  useEffect(() => () => built.forEach((b) => b.geometry.dispose()), [built]);
+  const mats = kitMaterials();
+  return <>{built.map((b) => <mesh key={b.mat} geometry={b.geometry} material={mats[b.mat]} receiveShadow />)}</>;
 }
 
 const planeGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
@@ -96,7 +105,8 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
       <Floor tiles={tiles} theme={theme} low={quality === 'low'} />
       <Litter tiles={tiles} theme={theme} low={quality === 'low'} />
       <Walls tiles={tiles} theme={theme} />
-      {LIQUID[theme.id] ? <Liquid cells={pits} material={mats.pit} /> : <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-1.0} cast={false} />}
+      {LIQUID[theme.id] ? <Liquid cells={pits} material={mats.pit} y={SURFACE} /> : <Liquid cells={pits} material={mats.pit} y={-1.0} />}
+      <PoolEdge cells={pits} theme={theme} low={quality === 'low'} />
       <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.495} cast={false} />
       {lasers.length > 0 && <Lasers cells={lasers} state={state} />}
       {arrows.map((c) => (
@@ -113,7 +123,7 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
   );
 }
 
-const ICE_TILE = iceTile('#d6f1ff');
+const ICE_TILE = iceTile('#f0edf8');
 
 /**
  * The board's floor: one chunky bevelled block per cell, instanced per tile variant. Each instance gets a seeded
@@ -298,7 +308,7 @@ function portalPairIndex(s: GameState, c: Vec, fallback: number): number {
 
 function ArrowTile({ pos, tile, theme }: { pos: Vec; tile: Tile; theme: Theme }) {
   const tex = useMemo(() => {
-    const t = arrowTexture(theme.id === 'CLOCKWORK' ? '#fbbf24' : theme.id === 'SKY' ? '#ffffff' : '#e0f2fe').clone();
+    const t = arrowTexture(theme.id === 'CLOCKWORK' ? '#fbbf24' : theme.id === 'SKY' ? '#ffffff' : '#f3edff').clone();
     t.needsUpdate = true;
     return t;
   }, [theme]);
@@ -311,7 +321,7 @@ function ArrowTile({ pos, tile, theme }: { pos: Vec; tile: Tile; theme: Theme })
     <group position={[pos.x, -0.47, pos.z]} rotation={[0, rot, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[0.94, 0.94]} />
-        <meshStandardMaterial color={theme.id === 'CLOCKWORK' ? '#78350f' : '#0ea5e9'} transparent opacity={0.55} />
+        <meshStandardMaterial color={theme.id === 'CLOCKWORK' ? '#78350f' : '#8b5cf6'} transparent opacity={0.75} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <planeGeometry args={[0.9, 0.9]} />
@@ -526,30 +536,5 @@ function ShrinkRing({ state }: { state: () => GameState }) {
   );
 }
 
-/** Darkness everywhere but a circle around the head. */
-export function FogOfWar({ state, radius }: { state: () => GameState; radius: number }) {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: { uHead: { value: new THREE.Vector2() }, uR: { value: radius } },
-        vertexShader: 'varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: 'uniform vec2 uHead; uniform float uR; varying vec2 vP; void main(){ float d = distance(vP, uHead); float a = smoothstep(uR, uR + 3.5, d); a *= 1.0 - smoothstep(12.0, 24.0, length(vP)); gl_FragColor = vec4(0.04,0.03,0.1, a * 0.82); }',
-      }),
-    [radius],
-  );
-  useEffect(() => () => mat.dispose(), [mat]);
-  const pos = useRef(new THREE.Vector2());
-  useFrame((_, d) => {
-    const h = state().snake[0];
-    if (!h) return;
-    pos.current.lerp(new THREE.Vector2(h.x, h.z), Math.min(1, d * 10));
-    mat.uniforms.uHead!.value.copy(pos.current);
-  });
-  return (
-    <mesh position={[0, 1.0, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat} renderOrder={10}>
-      <planeGeometry args={[60, 60]} />
-    </mesh>
-  );
-}
+// lives with the worlds; GameScene gets it from here
+export { FogOfWar } from './worlds/haze.tsx';
