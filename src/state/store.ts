@@ -47,6 +47,8 @@ interface AppState {
   busy: boolean;
   /** Why we're asking the player to sign in with Google (shows the sign-in prompt), or null. */
   signInPrompt: string | null;
+  /** Why the last sign-in failed. Stays on screen until the next try. */
+  signInError: string | null;
 }
 
 const PROGRESS_KEY = 'hs_progress_v2';
@@ -123,7 +125,7 @@ let state: AppState = {
   account: { status: 'offline' },
   toasts: [],
   busy: false,
-  signInPrompt: null,
+  signInPrompt: null, signInError: null,
 };
 setAudio({ sfx: state.settings.sfx, music: state.settings.music });
 
@@ -237,8 +239,12 @@ async function mutate(local: (p: Progress) => { ok: boolean; achievements?: Achi
 
 export const BUY_SIGN_IN = 'Sign in with Google to buy and keep your skins';
 
+export function setSignInError(message: string | null): void {
+  set({ signInError: message });
+}
+
 export function askSignIn(reason: string | null): void {
-  set({ signInPrompt: reason });
+  set({ signInPrompt: reason, signInError: null });
 }
 
 /** Buying needs a Google account: purchases live on the server, so they follow you to any device. */

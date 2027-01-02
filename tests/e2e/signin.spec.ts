@@ -73,3 +73,22 @@ test('a guest who taps Buy signs in with Google, keeps their progress and buys a
   expect(saved.equipped.skin).toBe('moss');
   expect(saved.levels['1'].stars).toBe(2);
 });
+
+test('a sign-in that fails says why, and the message stays', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('hs_settings', JSON.stringify({ quality: 'low', sfx: false }));
+    (window as any).__hsFakeAuth = {
+      ready: async () => undefined, current: () => null, onChange: () => undefined, guest: async () => undefined,
+      google: async () => { throw Object.assign(new Error('blocked'), { code: 'auth/popup-blocked' }); },
+      email: async () => undefined, reset: async () => undefined, signOut: async () => undefined,
+    };
+  });
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: /Profile and settings/ }).click();
+  await page.getByRole('button', { name: /Continue with Google/ }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'Allow pop-ups' });
+  await expect(alert).toBeVisible();
+  await page.waitForTimeout(7000); // longer than any toast
+  await expect(alert).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});
