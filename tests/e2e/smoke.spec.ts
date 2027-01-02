@@ -169,3 +169,35 @@ test('cameras: four to choose from, each with its own steering, and the mouse tu
   await page.keyboard.press('c');
   expect(await camera()).toBe('chase');
 });
+
+test('a long swipe turns the snake once, in every camera', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem('hs_settings', JSON.stringify({ quality: 'low', dpad: false })));
+  await page.goto('/?debug&menu');
+  await page.waitForFunction(() => !!(window as any).__hs);
+  await page.evaluate(() => (window as any).__hs.start(100_001));
+  await page.waitForFunction(() => (window as any).__hs.session?.countdown <= 0, null, { timeout: 60_000 });
+  const cdp = await context.newCDPSession(page);
+  const swipe = async (...stops: [number, number][]) => {
+    await page.evaluate(() => { const s = (window as any).__hs.session.state; s.nextStepAt = 1e12; s.queue.length = 0; s.dir = 'UP'; });
+    let [x, y] = [190, 400];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const [dx, dy] of stops) {
+      for (let i = 0; i < 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: (x += dx / 5), y: (y += dy / 5) }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    return page.evaluate(() => (window as any).__hs.session.state.queue.join());
+  };
+  for (const [key, own] of [['1', true], ['2', false], ['3', false], ['4', true]] as const) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    expect(await swipe([150, 0]), `camera ${key}, right`).toBe('RIGHT');
+    expect(await swipe([-150, 0]), `camera ${key}, left`).toBe('LEFT');
+    expect(await swipe([0, -150]), `camera ${key}, up`).toBe('');
+    // there and back is two turns: the snake's own, or the two sides of the board around a step down
+    if (own) expect(await swipe([100, 0], [-100, 0]), `camera ${key}, there and back`).toBe('RIGHT,UP');
+    else expect(await swipe([100, 0], [0, 100]), `camera ${key}, round a corner`).toBe('RIGHT,DOWN');
+  }
+  await context.close();
+});

@@ -68,7 +68,7 @@ export function useGameInput(session: Session | null, camera: CameraMode, onPaus
  */
 function SwipeLayer({ session, camera }: { session: Session; camera: CameraMode }) {
   const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const start = useRef<{ x: number; y: number; id: number; last?: Dir } | null>(null);
   const gap = useRef(0);
   const free = camera === 'free';
   const lift = (e: React.PointerEvent) => {
@@ -108,8 +108,11 @@ function SwipeLayer({ session, camera }: { session: Session; camera: CameraMode 
         if (!s || s.id !== e.pointerId) return;
         const dx = now.x - s.x, dy = now.y - s.y;
         if (Math.hypot(dx, dy) > 26) {
-          steer(session, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP', camera);
-          start.current = { ...now, id: e.pointerId };
+          const d: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP';
+          const means = steering(camera, d) !== null;
+          // one stroke, one turn, however long it is; the finger has to change course to steer again
+          if (means && d !== s.last) steer(session, d, camera);
+          start.current = { ...now, id: e.pointerId, last: means ? d : s.last };
         }
       }}
       onPointerUp={lift}
