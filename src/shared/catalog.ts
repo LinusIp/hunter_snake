@@ -208,7 +208,7 @@ function priceFor(rarity: Rarity, i: number): number {
 }
 
 /** Models still being made: kept here with their prices, but not in the game yet. */
-const DRAFTS = new Set(['x_shadow', 'x_sakura', 'x_jade']);
+const DRAFTS = new Set(['x_glacier', 'x_shadow', 'x_sakura', 'x_jade']);
 
 export const SKINS: SkinItem[] = [
   ...SKIN_ROWS.map(([id, name, rarity, pattern, head, body, accent, eye, desc], i): SkinItem => ({
