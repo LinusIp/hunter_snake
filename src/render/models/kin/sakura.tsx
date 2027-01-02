@@ -4,20 +4,20 @@ import type { Kin, View } from './index.ts';
 import { Both } from './Both.tsx';
 import { gilt } from './gilt.ts';
 import { shared, taperedTube } from '../clay.ts';
-import { raised } from '../plumage.ts';
+import { leafClay, mane, raised } from '../plumage.ts';
 import { keeping } from '../sculpt.ts';
 import { softDot } from '../sprites.ts';
 import { Air, DRIFT } from './sakura-air.tsx';
 import { CARD, SAKURA_POSE } from './sakura-pose.ts';
-import { bloom, bunch, once, DEEP, PALE, petal, petalClay, petals, type Petal, type Tint, type V3 } from './sakura-petals.ts';
+import { bloom, bunch, once, DEEP, PALE, PINK, petal, petalClay, petals, type Petal, type Tint, type V3 } from './sakura-petals.ts';
 import { GLOW_AT, sakuraPlume, sakuraWing, WIDE } from './sakura-plumes.ts';
 
 // ------------------------------------------------------------------ the horns
 /** up out of the brow, swept far back and turned up at the tip; placed from both horns in the picture */
 const HORN: V3[] = [[0.3, 0.38, -0.02], [0.38, 0.506, 0.11], [0.46, 0.565, 0.24], [0.545, 0.625, 0.466], [0.6, 0.713, 0.685], [0.625, 0.86, 0.835], [0.625, 1.01, 0.94]];
 const THICK = [0.12, 0.16, 0.163, 0.143, 0.108, 0.07, 0.024];
-const horn = () => once('horn', () => {
-  const [N, M] = [44, 16];
+const horn = (low: boolean) => once(`horn-${low}`, () => {
+  const [N, M] = low ? [20, 8] : [44, 16];
   const g = taperedTube(HORN, 1, 1, M, N);
   const line = new THREE.CatmullRomCurve3(HORN.map((v) => new THREE.Vector3(...v)));
   const wide = new THREE.SplineCurve(THICK.map((r, i) => new THREE.Vector2(i, r)));
@@ -78,22 +78,25 @@ const FEET = both(
   { line: [[0.5, 0.39, 0.1], [0.46, 0.44, -0.06], [0.34, 0.475, -0.19], [0.215, 0.452, -0.27]], half: [0.05, 0.085, 0.07, 0], face: [0.5, 0.35, -0.75], tint: CUFF, cup: -0.25, thick: 0.03 },
   { line: [[0.43, 0.71, -0.03], [0.435, 0.655, -0.13], [0.37, 0.575, -0.215], [0.225, 0.452, -0.295]], half: [0.05, 0.1, 0.09, 0], face: [0.5, 0.4, -0.75], tint: FOLD, cup: -0.35, thick: 0.035 },
 );
-const crest = (play: boolean) => once(`crest-${play}`, () => { const g = bunch(CREST.map(petal)); return play ? raised(g) : g; });
-const dressing = (play: boolean) => once(`dressing-${play}`, () => bunch([
-  crest(play), ...FEET.map(petal),
+const crest = (low: boolean, play: boolean) => { const g = bunch(CREST.map((p) => petal(p, low))); return play ? raised(g) : g; };
+const dressing = (low: boolean, play: boolean) => once(`dressing-${low}-${play}`, () => bunch([
+  crest(low, play), ...FEET.map((p) => petal(p, low)),
   // the near side, as the picture shows it: a big blossom for an ear, another half hidden under it
-  bloom([0.668, 0.272, 0.13], [0.77, 0.15, -0.57], 0.27, 1.15),
-  bloom([0.37, -0.09, 0.36], [0.75, -0.15, -0.5], 0.3, 0.75, DEEP, 7),
+  bloom([0.668, 0.272, 0.13], [0.77, 0.15, -0.57], 0.27, 1.15, PINK, 9, low),
+  bloom([0.37, -0.09, 0.36], [0.75, -0.15, -0.5], 0.3, 0.75, DEEP, 7, low),
   // the far side: two at the foot of the horn, and the ear's own
-  bloom([-0.43, 0.58, -0.15], [-0.15, 0.25, -0.9], 0.235, 0.35),
-  bloom([-0.42, 0.665, 0.12], [-0.1, 0.4, -0.9], 0.18, 0.7, PALE, 7),
-  bloom([-0.55, 0.18, 0.1], [-0.85, 0, -0.4], 0.26, 0.5),
+  bloom([-0.43, 0.58, -0.15], [-0.15, 0.25, -0.9], 0.235, 0.35, PINK, 9, low),
+  bloom([-0.42, 0.665, 0.12], [-0.1, 0.4, -0.9], 0.18, 0.7, PALE, 7, low),
+  bloom([-0.55, 0.18, 0.1], [-0.85, 0, -0.4], 0.26, 0.5, PINK, 9, low),
 ]));
 
+/** petals down the back of its head, which only the player sees */
+const maneMat = (low: boolean) => shared(`sakura-mane-${low}`, () => leafClay(['#ffe2ee', '#ee7aa8', '#f7a6c6'], 0.12, low));
 const Head = ({ low, play }: View) => (
   <>
-    <Both><mesh geometry={horn()} material={hornMaterial(low)} castShadow receiveShadow /></Both>
-    <mesh geometry={dressing(play)} material={petals(low)} castShadow receiveShadow />
+    <Both><mesh geometry={horn(low)} material={hornMaterial(low)} castShadow receiveShadow /></Both>
+    <mesh geometry={dressing(low, play)} material={petals(low)} castShadow receiveShadow />
+    {play && <mesh geometry={mane(true, low, true)} material={maneMat(low)} castShadow receiveShadow />}
   </>
 );
 

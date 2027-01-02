@@ -101,7 +101,7 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 - `scripts/sculpt/`: each part is a smooth blend of shapes (a signed distance field) built to coordinates
   measured off the concept. `node scripts/sculpt/build.mjs [part]` meshes it, bakes its ambient shading and
   writes `public/models/sculpt/*.glb`. Edit the numbers in `crimson-head.mjs`, `phoenix-head.mjs`,
-  `phoenix-body.mjs` or `body.mjs`.
+  `phoenix-body.mjs`, `body.mjs` or the relatives' own files.
 - `src/render/models/dragons.ts`: colours, eyes and options per dragon. Meshes carry region weights, not
   colours, so one sculpt serves several skins.
 - `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
@@ -126,9 +126,9 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 - The Phoenix's blocks are two pillows each, a red back and a gilded belly (`pillows` in `phoenix-body.mjs`,
   `phoenix-pillows.glb`). The board draws both as one `block`; in `POSE` every pillow has its own place, size and wedge
   (`Spine.pillows`), fitted to their outlines traced off the concept. `gild` in `plumage.ts` shades them by which way the
-  clay faces the camera, so the picture's light stays on them under any sun. Its relatives keep the older block,
-  `phoenix-body.glb`. `STUDIO` adds the concept's key light and fine grain to the gem and the relatives' gilding. In a
-  strong light the tone mapping hides changes of brightness: grain and shading there have to change the hue.
+  clay faces the camera, so the picture's light stays on them under any sun. `STUDIO` adds the concept's key light and
+  fine grain to the gem. In a strong light the tone mapping hides changes of brightness: grain and shading there have to
+  change the hue.
 - The haze and the embers round its tail are points in `FloatCloud.tsx`; none on low quality.
 - `SHUT` in `SculptDragon.tsx` says how folded wings lie: the Phoenix's down its flanks, its relatives' on the back.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
@@ -153,12 +153,42 @@ Angles without a concept (from behind, as the third-person camera sees the snake
 run round a loop, `t=0.5` stops it halfway between two cells, `fast=1`, `low=1`, `dead=1` and `eaten=0.3` do as they say,
 and `bg=3a1f6b` sets the backdrop.
 
-The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
-else of their own (horns, brows, blossoms, gold, card pose) in `kin/`. A relative may also bring its own wings, plume and
-things in the air, and name its card's camera (`card`), which the `sheet-card` view then uses.
+The poses are in `poses.ts`.
 
-Shadow has a head, a body block and a stance of its own: `shadow-head.mjs`, `shadow-body.mjs` and `shadow-pose.mjs` in
-`scripts/sculpt/`, and its wing and tail in `kin/shadow-feathers.ts`. All are traced in pixels of its card.
+### The Phoenix's relatives: Shadow, Sakura and Jade
+
+Their only concept is their card. Each has a head and a body block of its own (`scripts/sculpt/<name>-head.mjs` and
+`<name>-body.mjs`), its colours and eyes in `dragons.ts` (`EyePaint.plain` is the relatives' way to paint the round eye),
+and everything else in `src/render/models/kin/<name>*`. `SculptDragon.tsx` does all that moves: it lays and turns the
+blocks, folds and beats the wings, swings the tail, moves the face. A relative only says what its parts look like,
+through one interface, `Kin` in `kin/index.ts`:
+
+| Member | What it is |
+|---|---|
+| `Head` | a component: everything the head wears (horns with `Both`, crest, ears, blossoms), in head space |
+| `feathers` | `wing`, `arm?` and `plume` geometry, with `halo?`, `clay?` (when not `featherClay`) and `shine?` |
+| `finish?` | last touches to a clay: called once for each of `head`, `body`, `ink`, `eye`, `arm`, `feather` |
+| `trims?` | ornaments on body blocks: named meshes of its own block file, and which blocks wear them |
+| `press?` | how long a block is drawn against its share of the body (1.11) |
+| `pose`, `card` | how it stands on its card, and its card's camera: the height it looks at, and the height of its frame |
+| `Body?` | the posed body in one piece, instead of the blocks (Shadow's coil) |
+| `Air?` | what hangs or falls round it, besides the spec's `particles` |
+
+- Everything is told `low` (low quality), and `Head`, `Body` and `Air` also `play` (on the board, seen from behind).
+  In play the crest stands up (`raised`) and leaves cover the back of the head: Shadow and Sakura wear the shared
+  `mane`, Jade has rows of its own. A pose shows neither, so the card stays as it was traced.
+- Low quality swaps in the `-low` meshes of a GLB by itself; geometry made at run time takes `low`. In play a dragon has
+  to stay under about 24,000 triangles there (`node scripts/cost.mjs`).
+- The wings' materials are made once per wing and patched to fold (`flapping`), so `feathers.clay` has to return a new one
+  each time. Clay with its colours on its vertices goes through `keeping` (`sculpt.ts`), so that it keeps them in every land.
+- `gilt` (`kin/gilt.ts`) is the two-coloured body clay of Shadow and Sakura; Jade finishes its own.
+- A pose with `turns` bends its blocks into pieces of a ring (`bend: 'ring'` in `sculptClay`), so they meet face to face. On
+  the board `bends.ts` turns the blocks, for all dragons alike.
+- `shot` (`kin/shot.ts`) turns pixels of a card into places and directions, through that card's camera. The `sheet-card` view
+  and the shop (`portrait`) use the same `card` numbers, so no `cam` is needed: Shadow's card is `CARD=2,0`, Sakura's
+  `1,1`, Jade's `2,1`.
+
+Shadow's pose is generated by `scripts/sculpt/shadow-pose.mjs`: edit the numbers there.
 
 ### What the third-person camera needs (decided 2027-01-02; overrides older numbers)
 

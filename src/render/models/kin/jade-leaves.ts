@@ -30,10 +30,10 @@ const ARM: { up: Pt[]; lo: Pt[] } = {
   lo: flat([[43.5, 63.5], [46.5, 68], [51, 72.5], [53.8, 78.5], [54, 87], [56, 94.8], [60.3, 102], [65.4, 107], [71.5, 110], [76, 111]]),
 };
 /** The arm: a smooth limb, green with a gold edge along its front (tone 1 is the arm's second colour). */
-function arm(): THREE.BufferGeometry {
-  const line = (p: Pt[]) => new THREE.SplineCurve(p.map(([x, y]) => new THREE.Vector2(x, y))).getSpacedPoints(40);
+function arm(low: boolean): THREE.BufferGeometry {
+  const line = (p: Pt[]) => new THREE.SplineCurve(p.map(([x, y]) => new THREE.Vector2(x, y))).getSpacedPoints(low ? 14 : 40);
   const [up, lo] = [line(ARM.up), line(ARM.lo)];
-  const M = 18;
+  const M = low ? 8 : 18;
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -59,17 +59,18 @@ function arm(): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-/** the card's leaves are plain: fills in the midribs pressed by `blades` (its rows: 11 points across the front, 5 across the back, 17 each) */
-function plain(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  for (const a of [g.attributes.position, g.attributes.tone] as THREE.BufferAttribute[]) for (let b = 0; b < a.count; b += 17 * 16) for (let r = 0; r < 17; r++) {
-    const q = b + r * 11 + 5;
+/** the card's leaves are plain: fills in the midribs pressed by `blades` (its rows: 11 points across the front, 5 across the back, 17 each; low: 5, 3 and 8) */
+function plain(g: THREE.BufferGeometry, low: boolean): THREE.BufferGeometry {
+  const [rows, face, back] = low ? [8, 5, 3] : [17, 11, 5];
+  for (const a of [g.attributes.position, g.attributes.tone] as THREE.BufferAttribute[]) for (let b = 0; b < a.count; b += rows * (face + back)) for (let r = 0; r < rows; r++) {
+    const q = b + r * face + (face >> 1);
     a.setXYZ(q, (a.getX(q - 1) + a.getX(q + 1)) / 2, (a.getY(q - 1) + a.getY(q + 1)) / 2, (a.getZ(q - 1) + a.getZ(q + 1)) / 2);
   }
   g.computeVertexNormals();
   return g;
 }
-export const jadeWing = () => geo('jade-wing', () => plain(blades(WING, 0.034, (x, y, h) => [x, y, 0.1 - h], 1)));
-export const jadeArm = () => geo('jade-arm', arm);
+export const jadeWing = (_far: boolean, low: boolean) => geo(`jade-wing-${low}`, () => plain(blades(WING, 0.034, (x, y, h) => [x, y, 0.1 - h], 1, low), low));
+export const jadeArm = (_far: boolean, low: boolean) => geo(`jade-arm-${low}`, () => arm(low));
 
 // ------------------------------------------------------------------ the plume: a curl of pale leaves, its tip a thin blade
 /** pixels round the tail's end: x to the card's right, y back along the tail */
@@ -79,10 +80,10 @@ const PLUME: Blade[] = [
   tuft(2, [0.6, 1, 1], [[-1.3, 6.6], [-4, 4.6], [-4.8, 0], [-3.4, -6]], [[-1.3, 6.6], [1.5, 4.2], [2.3, 0], [2, -6]]),
   tuft(1, [0.3, 0.6, 0.8], [[5.4, 2], [3.2, 1.4], [1.5, -1.5], [0.5, -6]], [[5.4, 2], [6, -1], [4.8, -3.8], [2, -6.5]]),
 ];
-export const jadePlume = () => geo('jade-plume', () => {
+export const jadePlume = (low: boolean) => geo(`jade-plume-${low}`, () => {
   const place = (x: number, y: number, h: number): [number, number, number] => [x, h - 0.05, y];
   const back = PLUME.slice(1).map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.9, y * 0.85]), lo: b.lo.map(([x, y]) => [-x * 0.9, y * 0.85]) }));
-  return mergeGeometries([plain(blades(PLUME, 0.045, place)), blades(back, 0.04, (x, y, h) => place(x, y, h - 0.09))])!;
+  return mergeGeometries([plain(blades(PLUME, 0.045, place, 0, low), low), blades(back, 0.04, (x, y, h) => place(x, y, h - 0.09), 0, low)])!;
 });
 
 // ------------------------------------------------------------------ crest and ears
@@ -105,8 +106,8 @@ function stations({ on, axis, e, lean = 0 }: Spear): V6[] {
   });
 }
 /** Crisp pointed leaves with a raised spine, one flank lit and the other in shade, painted in vertex colours. */
-function spears(list: [V6[], Spear, boolean][], out: (x: number) => [number, number, number], thick: number): THREE.BufferGeometry {
-  const N = 18;
+function spears(list: [V6[], Spear, boolean][], out: (x: number) => [number, number, number], thick: number, low: boolean): THREE.BufferGeometry {
+  const N = low ? 8 : 18;
   const COLS = [-1, -0.9, -0.5, 0, 0, 0.5, 0.9, 1]; // the spine twice: its crease stays sharp
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const [c, w, n, v, t] = Array.from({ length: 5 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
@@ -169,19 +170,19 @@ const OUT = (k: number) => 0.075 * Math.max(0, 1 - 2 * k);
 const TEAL: Spear['c'] = ['#008058', '#00bf8c', '#2cf0c0'];
 const DEEP: Spear['c'] = ['#004a34', '#00724f', '#00946a'];
 /** The crest; in play its leaves stand up, over the rows that lie down the back of the head. */
-export const jadeCrest = (play: boolean) => geo(`jade-crest-${play}`, () => {
+export const jadeCrest = (low: boolean, play: boolean) => geo(`jade-crest-${low}-${play}`, () => {
   // four leaves fan out of one point on the forehead
   const main: Spear = { axis: 'x', on: (k) => 0.01 + OUT(k), e: [ROOT, [116, 55.5, 121.5, 54], [109, 46, 118.5, 43], [103.5, 37, 115, 33.5], [102.3, 32, 111.5, 28], [103.8, 26.5, 108.3, 25], [105.8, 22.6, 105.8, 22.6]], c: TEAL, lit: 0.25 };
   const right: Spear = { axis: 'x', on: (k) => -0.05 + 1.6 * OUT(k), e: [ROOT, [119.3, 53.5, 124, 54.5], [117.3, 43.5, 124, 47], [116.6, 38.5, 121.3, 42], [117.4, 35.2, 117.4, 35.2]], c: ['#0b9a70', '#3fe0b0', '#86f4d2'], lit: 0.2 };
   const left: Spear = { axis: 'x', on: (k) => 0.01 + 0.15 * k + OUT(k), e: [ROOT, [118, 60.6, 120, 58.6], [114.3, 56.5, 118.5, 53], [105, 47.5, 111, 43], [98, 40, 103, 36], [94.3, 33.2, 94.3, 33.2]], c: ['#006b4a', '#00a676', '#20d8a4'], lit: 0.3 };
-  const low: Spear = { axis: 'x', on: (k) => 0.02 + 0.22 * k + 1.2 * OUT(k), e: [ROOT, [117, 61.2, 119.6, 59.6], [112.4, 57.8, 116, 55], [103.8, 50.5, 108, 46.5], [97.2, 43, 100.6, 39.6], [94.2, 36.4, 94.2, 36.4]], c: DEEP, lit: 0.3 };
+  const last: Spear = { axis: 'x', on: (k) => 0.02 + 0.22 * k + 1.2 * OUT(k), e: [ROOT, [117, 61.2, 119.6, 59.6], [112.4, 57.8, 116, 55], [103.8, 50.5, 108, 46.5], [97.2, 43, 100.6, 39.6], [94.2, 36.4, 94.2, 36.4]], c: DEEP, lit: 0.3 };
   // out of the card's sight: rows down the back of the head, which the player sees on the board
   const nape = (x: number, y: number, c: Spear['c'], flip = false): [V6[], Spear, boolean] => [([[0, y, -0.12, 0.03], [x * 0.5, y + 0.14, 0.1, 0.13], [x, y + 0.19, 0.34, 0.15], [x * 1.25, y + 0.15, 0.56, 0.1], [x * 1.4, y + 0.1, 0.74, 0]] as const).map(([a, b, d, w]): V6 => [new THREE.Vector3(a, b, d), new THREE.Vector3(w, 0, 0)]), { ...left, c }, flip];
   const rows = [nape(0, 0.47, TEAL), nape(0.21, 0.4, left.c), nape(0.21, 0.4, left.c, true), nape(0, 0.3, DEEP), nape(0.24, 0.24, DEEP), nape(0.24, 0.24, DEEP, true)];
-  const [flame, back] = [[grown(main), grown(right), grown(left), grown(low), ...[left, low].map((l, i) => grown({ ...l, on: (k: number) => (0.14 + 0.06 * i) * k }, true))], rows].map((l) => spears(l, (x) => [x * 2, 0.6, -1], 0.05)) as [THREE.BufferGeometry, THREE.BufferGeometry];
+  const [flame, back] = [[grown(main), grown(right), grown(left), grown(last), ...[left, last].map((l, i) => grown({ ...l, on: (k: number) => (0.14 + 0.06 * i) * k }, true))], rows].map((l) => spears(l, (x) => [x * 2, 0.6, -1], 0.05, low)) as [THREE.BufferGeometry, THREE.BufferGeometry];
   return mergeGeometries([play ? raised(flame) : flame, back])!;
 });
-export const jadeEars = () => geo('jade-ears', () => {
+export const jadeEars = (low: boolean) => geo(`jade-ears-${low}`, () => {
   const long: Spear = { axis: 'z', on: (k) => 0.16 + 0.3 * k, e: [[84.5, 58, 84, 64.5], [76, 53, 77, 63.3], [69, 50, 70.5, 60.5], [64.5, 48.8, 65, 55.5], [61, 48.2, 61, 48.2]], c: ['#005a3f', '#00825b', '#06a878'], lit: 0.22 };
   const e: Spear[] = [
     long,
@@ -192,5 +193,5 @@ export const jadeEars = () => geo('jade-ears', () => {
   ];
   // the tip of the far ear, peeping out beyond its horn on the card
   const peep: Spear = { axis: 'z', on: (k) => 0.1 + 0.1 * k, e: [[135.5, 61, 137, 63], [137.5, 56.5, 141, 60], [142.2, 54.6, 142.2, 54.6]], c: ['#0a8a80', '#14a89c', '#2cc8ba'], lit: 0.1 };
-  return spears([...e.flatMap((l) => [grown(l), grown(l, true)]), grown(peep)], (x) => [x, 0.1, -1], 0.04);
+  return spears([...e.flatMap((l) => [grown(l), grown(l, true)]), grown(peep)], (x) => [x, 0.1, -1], 0.04, low);
 });

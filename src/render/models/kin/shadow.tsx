@@ -6,7 +6,8 @@ import type { Kin, View } from './index.ts';
 import { Both } from './Both.tsx';
 import { gilt } from './gilt.ts';
 import { geo, shared } from '../clay.ts';
-import { raised } from '../plumage.ts';
+import { leafClay, mane, raised } from '../plumage.ts';
+import { keeping } from '../sculpt.ts';
 import { softDot } from '../sprites.ts';
 import { arm, feathers, plume, plumeHalo, wingHalo } from './shadow-feathers.ts';
 import { coilGeo, coilMat } from './shadow-coil.ts';
@@ -28,13 +29,13 @@ const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.17], [0.325, 0.42, -0.155
 /** where one ring of horn ends and the next one starts, as fractions of its length */
 const RINGS = [0.19, 0.32, 0.455, 0.6];
 const DEEP = [0.6, 1, 1, 0.3];
-const horn = () => geo('shadow-horn', () => {
+const horn = (low: boolean) => geo(`shadow-horn-${low}`, () => {
   const line = new THREE.CatmullRomCurve3(HORN.map(v), false, 'centripetal');
   const wide = new THREE.CatmullRomCurve3(HORN.map((h, i) => new THREE.Vector3(i, h[3], 0)), false, 'centripetal');
-  const ts = Array.from({ length: 33 }, (_, i) => i / 32).filter((t) => RINGS.every((r) => Math.abs(r - t) > 0.016));
-  for (const r of RINGS) ts.push(r - 0.014, r - 0.007, r - 0.0025, r + 0.001, r + 0.005, r + 0.014);
+  const ts = Array.from({ length: low ? 13 : 33 }, (_, i) => i / (low ? 12 : 32)).filter((t) => RINGS.every((r) => Math.abs(r - t) > 0.016));
+  for (const r of RINGS) ts.push(...(low ? [-0.01, 0.001, 0.012] : [-0.014, -0.007, -0.0025, 0.001, 0.005, 0.014]).map((d) => r + d));
   ts.sort((a, b) => a - b);
-  const M = 18;
+  const M = low ? 9 : 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const [dark, body, edge] = ['#121018', '#262636', '#5a5874'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
@@ -143,12 +144,15 @@ const glowMat = (dye = false) => shared(`shadow-glow-${dye}`, () => {
   return m;
 });
 
-const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45));
+const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45)));
+/** the back of its head, which only the player sees: dark leaves with violet tips, like its wings */
+const maneMat = (low: boolean) => shared(`shadow-mane-${low}`, () => leafClay(['#8a34ea', '#38294f', '#4a3470'], 0.08, low));
 /** horns and crest; its ears are in the head's sculpt */
 const Head = ({ low, play }: View) => (
   <>
-    <Both><mesh geometry={horn()} material={hornMat(low)} castShadow receiveShadow /></Both>
+    <Both><mesh geometry={horn(low)} material={hornMat(low)} castShadow receiveShadow /></Both>
     <mesh geometry={play ? geo('shadow-crest-play', () => raised(crest())) : crest()} material={crestMat(low)} castShadow />
+    {play && <mesh geometry={mane(true, low, true)} material={maneMat(low)} castShadow receiveShadow />}
     {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.05, 0.84, 0.2], 1.0, '#4038ff']])} material={glowMat(true)} frustumCulled={false} />}
   </>
 );

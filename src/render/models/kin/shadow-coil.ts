@@ -2,6 +2,7 @@
  *  blocks can be. A round dark back over a bevelled belly plate; the light of the card is baked into the plates. */
 import * as THREE from 'three';
 import { geo, shared } from '../clay.ts';
+import { keeping } from '../sculpt.ts';
 import { rimmed } from './shadow-rim.ts';
 import { SPINE } from './shadow-pose.ts';
 
@@ -99,5 +100,5 @@ const coil = () => geo('shadow-coil', () => {
 export const coilGeo = coil;
 export const coilMat = (low: boolean) => shared(`shadow-coil-${low}`, () => {
   const o = { vertexColors: true, roughness: 0.46 };
-  return rimmed(low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.25, clearcoatRoughness: 0.4, specularIntensity: 0.55 }), low ? 0 : 0.5);
+  return keeping(rimmed(low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.25, clearcoatRoughness: 0.4, specularIntensity: 0.55 }), low ? 0 : 0.5));
 });

@@ -416,7 +416,8 @@ export const earsBehind = (low = false) => geo(`plumage-ears-play-${low}`, () =>
   g.computeVertexNormals();
   return g;
 });
-/** Clay for the head's leaves: `own` = the Phoenix's, painted from the concept; the others take quill, middle and tip colours in plain scallops. */
+/** Clay for the head's leaves: `own` = the Phoenix's, painted from the concept; its relatives' take their colours from `c`
+ *  in plain scallops: the longest leaves' tips the first, their roots the second, the small ones at the crown the third. */
 export function leafClay(c: [string, string, string], glow = 0.1, low = false, own = false): THREE.MeshStandardMaterial {
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = 0.5;
@@ -439,18 +440,16 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false, o
         vec3 fc = mix(mix(f0, f1, smoothstep(0.0, 0.5, lx)), f2, smoothstep(0.5, 1.0, lx));
         // the midrib: a fine line in a deeper shade of the leaf's own colour, its raised side catching the light
         float ribbed = smoothstep(0.03, 0.12, lt) * smoothstep(0.97, 0.8, lt);
-        vec3 rib = mix(vec3(1.0), mix(vec3(0.5, 0.22, 0.16), vec3(0.78, 0.5, 0.3), smoothstep(0.3, 0.8, lx)), smoothstep(0.075, 0.025, abs(ls - 0.01)) * ribbed);
+        vec3 rib = mix(vec3(1.0), ${own ? 'mix(vec3(0.5, 0.22, 0.16), vec3(0.78, 0.5, 0.3), smoothstep(0.3, 0.8, lx))' : 'fc * 0.4 + 0.35'}, smoothstep(0.075, 0.025, abs(ls - 0.01)) * ribbed);
         rib *= 1.0 + 0.3 * smoothstep(0.045, 0.07, -ls) * smoothstep(0.17, 0.09, -ls) * ribbed;
         fc *= rib;
         ${own ? 'diffuseColor.rgb = vec3(0.5);' : 'diffuseColor.rgb *= fc;'}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + sBump(normal, vLeafP * 95.0) * 0.06);
         float lit = sKey(normal);
-        ${own ? `vec3 ink = vTile > -0.5 ? leafInk(vTile, vec2(lt, ls * 0.5 + 0.5)) : fc * mix(vec3(0.66, 0.5, 0.4), vec3(1.0), lit);` : 'diffuseColor.rgb *= mix(vec3(0.74, 0.5, 0.34), vec3(0.82, 0.82, 0.68), lit);'}`)
+        ${own ? `vec3 ink = vTile > -0.5 ? leafInk(vTile, vec2(lt, ls * 0.5 + 0.5)) : fc * mix(vec3(0.66, 0.5, 0.4), vec3(1.0), lit);` : 'diffuseColor.rgb *= mix(fc * 0.4 + 0.45, vec3(0.95), lit);'}`)
       .replace('#include <emissivemap_fragment>', own ? '' : `#include <emissivemap_fragment>
-        totalEmissiveRadiance += fc * (fGlow + vec3(0.34, 0.26, 0.1) * smoothstep(0.45, 1.0, lx));
-        totalEmissiveRadiance += diffuseColor.rgb * sWindow(normal, 22.0) * 0.16;
-        totalEmissiveRadiance += f1 * vec3(1.2, 1.0, 0.6) * pow(sEmber(normal, normalize(vViewPosition)), 2.2) * 2.4;`);
+        totalEmissiveRadiance += fc * fGlow + diffuseColor.rgb * sWindow(normal, 22.0) * 0.16;`);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', own ? PAINT_OUT('ink') : ownColour('fc'));
   };
   m.customProgramCacheKey = () => `leaf-clay-${own}`;

@@ -32,18 +32,19 @@ const WING: Blade[] = [
   { l: 2, t: [0.02, 0.02, 0.03], up: wing([57, 97.5], [59.5, 94.5], [63, 95], [66, 98], [70, 104]), lo: wing([57, 97.5], [59.5, 101], [62.5, 103], [66, 104.5], [70, 104]) },
 ];
 const plane = (x: number, y: number, h: number): [number, number, number] => [x, y, 0.06 - h];
-export const feathers = () => geo('shadow-wing', () => {
-  const g = blades(WING, 0.026, plane, 0);
+export const feathers = (_far: boolean, low: boolean) => geo(`shadow-wing-${low}`, () => {
+  const g = blades(WING, 0.026, plane, 0, low);
   // from behind, as the player sees it, the longest dark ones cover the quills too
-  const behind = blades(WING.filter((b) => b.l === 1).slice(0, 5), 0.026, (x, y, h) => [x, y, 0.03 + h], 0);
-  // `blades` lays down 17 rows of 11 points for a blade's face, then 17 of 5 for its back. The long feathers have no dark
+  const behind = blades(WING.filter((b) => b.l === 1).slice(0, 5), 0.026, (x, y, h) => [x, y, 0.03 + h], 0, low);
+  // `blades` lays down 17 rows of 11 points for a blade's face, then 17 of 5 for its back (low: 8 of 5, then of 3). The long feathers have no dark
   // quill on the card, and pale along their leading edge.
   const tone = g.attributes.tone as THREE.BufferAttribute;
+  const [rows, face, back] = low ? [8, 5, 3] : [17, 11, 5];
   WING.forEach((b, k) => {
-    for (let u = 0; u < 17; u++) for (let j = 0; j < 11; j++) {
-      const i = k * 17 * 16 + u * 11 + j;
-      if (j === 5) tone.setY(i, Math.min(tone.getY(i), b.l ? 0.6 : Math.max(0.12, tone.getY(i - 1))));
-      if (!b.l) tone.setX(i, Math.min(1, tone.getX(i) + 0.42 * THREE.MathUtils.smoothstep(j, 6, 10) * THREE.MathUtils.smoothstep(u, 5, 12)));
+    for (let u = 0; u < rows; u++) for (let j = 0; j < face; j++) {
+      const i = k * rows * (face + back) + u * face + j;
+      if (j === face >> 1) tone.setY(i, Math.min(tone.getY(i), b.l ? 0.6 : Math.max(0.12, tone.getY(i - 1))));
+      if (!b.l) tone.setX(i, Math.min(1, tone.getX(i) + 0.42 * THREE.MathUtils.smoothstep(j / (face - 1), 0.6, 1) * THREE.MathUtils.smoothstep(u / (rows - 1), 5 / 16, 12 / 16)));
     }
   });
   return mergeGeometries([g, behind])!;
@@ -51,10 +52,10 @@ export const feathers = () => geo('shadow-wing', () => {
 export const wingHalo = () => geo('shadow-wing-halo', () => halo(WING.filter((b) => b.l === 0), 0.12, plane));
 
 /** A limb along a traced line: squarish, its radii in pixels; `tone` colours it from root to tip. */
-function limb(line: [x: number, y: number, r: number][], place: (...p: Pt[]) => Pt[], z: number): THREE.BufferGeometry {
+function limb(line: [x: number, y: number, r: number][], place: (...p: Pt[]) => Pt[], z: number, low: boolean): THREE.BufferGeometry {
   const c = new THREE.CatmullRomCurve3(line.map(([x, y]) => { const [u, v] = place([x, y])[0]!; return new THREE.Vector3(u, v, z); }), false, 'centripetal');
   const r = new THREE.CatmullRomCurve3(line.map((p, i) => new THREE.Vector3(i, p[2] * PX, 0)), false, 'centripetal');
-  const [N, M] = [36, 12];
+  const [N, M] = low ? [12, 6] : [36, 12];
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -80,7 +81,7 @@ function limb(line: [x: number, y: number, r: number][], place: (...p: Pt[]) => 
   return g;
 }
 /** the arm: thick at the shoulder, in an S up to the first long feather, whose front edge it runs out on */
-export const arm = () => geo('shadow-arm', () => limb([[75, 109, 3.9], [70.5, 103.5, 3.7], [66, 98.5, 3.3], [62.3, 92.5, 2.9], [60.3, 85, 2.6], [59, 77, 2.5], [56, 69.5, 2.3], [51.3, 62.5, 2], [45.5, 56, 1.5], [40, 48, 0.9], [35.5, 40.5, 0.35]], wing, -0.03));
+export const arm = (_far: boolean, low: boolean) => geo(`shadow-arm-${low}`, () => limb([[75, 109, 3.9], [70.5, 103.5, 3.7], [66, 98.5, 3.3], [62.3, 92.5, 2.9], [60.3, 85, 2.6], [59, 77, 2.5], [56, 69.5, 2.3], [51.3, 62.5, 2], [45.5, 56, 1.5], [40, 48, 0.9], [35.5, 40.5, 0.35]], wing, -0.03, low));
 
 // ------------------------------------------------------------------ the tail: dark fur, and a violet flame at its end
 const FLAME: Blade[] = [
@@ -88,9 +89,9 @@ const FLAME: Blade[] = [
   { l: 1, t: [0.3, 0.8, 1], up: tail([15.3, 102], [17.5, 107], [20.5, 112], [25, 116.5], [33, 119.5]), lo: tail([15.3, 102], [14.6, 107], [16.8, 112.5], [20.8, 117], [26, 119.8], [33, 119.5]) },
 ];
 /** a tuft: a soft pointed tongue from `at` towards `to`, bowed by `bow` */
-function tuft(P: number[], C: number[], I: number[], at: THREE.Vector3, to: THREE.Vector3, bow: THREE.Vector3, r: number, tone: number): void {
+function tuft(P: number[], C: number[], I: number[], at: THREE.Vector3, to: THREE.Vector3, bow: THREE.Vector3, r: number, tone: number, low: boolean): void {
   const base = P.length / 3;
-  const [N, M] = [5, 6];
+  const [N, M] = low ? [3, 4] : [5, 6];
   const axis = to.clone().sub(at);
   const a = new THREE.Vector3(1, 0, 0).cross(axis).normalize();
   const b = axis.clone().normalize().cross(a);
@@ -107,9 +108,9 @@ function tuft(P: number[], C: number[], I: number[], at: THREE.Vector3, to: THRE
     }
   }
 }
-export const plume = () => geo('shadow-tail', () => {
+export const plume = (low: boolean) => geo(`shadow-tail-${low}`, () => {
   const at = (x: number, y: number, h: number): [number, number, number] => [h, y, x];
-  const flame = [blades(FLAME, 0.05, (x, y, h) => at(x, y, h - 0.03)), blades(FLAME.slice(0, 1).map((b): Blade => ({ ...b, up: b.up.map(([x, y]) => [x * 0.94, y * 0.8]), lo: b.lo.map(([x, y]) => [x * 0.94, y * 0.8]) })), 0.045, (x, y, h) => at(x, y, -h + 0.05 - y * 0.35))];
+  const flame = [blades(FLAME, 0.05, (x, y, h) => at(x, y, h - 0.03), 0, low), blades(FLAME.slice(0, 1).map((b): Blade => ({ ...b, up: b.up.map(([x, y]) => [x * 0.94, y * 0.8]), lo: b.lo.map(([x, y]) => [x * 0.94, y * 0.8]) })), 0.045, (x, y, h) => at(x, y, -h + 0.05 - y * 0.35), 0, low)];
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -118,8 +119,8 @@ export const plume = () => geo('shadow-tail', () => {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const line = new THREE.CatmullRomCurve3(tail([61, 121.6], [54, 118.6], [47, 117.2], [39, 117.2], [31, 118.6], [24, 120]).map(([x, y]) => new THREE.Vector3(0, y, x)));
   const glow = (y: number) => 0.04 + 0.4 * THREE.MathUtils.smoothstep(y, 0, 0.9);
-  for (let i = 0; i < 4; i++) tuft(P, C, I, line.getPoint(0.1 + i * 0.15), line.getPoint(i * 0.15 + 0.46), new THREE.Vector3(), 0.17 - i * 0.022, 0.1);
-  const [rings, ring] = [10, 11];
+  for (let i = 0; i < 4; i++) tuft(P, C, I, line.getPoint(0.1 + i * 0.15), line.getPoint(i * 0.15 + 0.46), new THREE.Vector3(), 0.17 - i * 0.022, 0.1, low);
+  const [rings, ring] = low ? [6, 7] : [10, 11];
   for (let k = 0; k < rings; k++) for (let j = 0; j < ring; j++) {
     const t = k / (rings - 1);
     const c = line.getPoint(t * 0.78);
@@ -130,10 +131,10 @@ export const plume = () => geo('shadow-tail', () => {
     const len = 0.24 + rnd() * 0.12;
     const from = c.clone().addScaledVector(out, r * 0.66);
     const curl = new THREE.Vector3(-out.y, out.x, 0).multiplyScalar((rnd() - 0.5) * 0.12).addScaledVector(out, 0.015 + rnd() * 0.03);
-    tuft(P, C, I, from, from.clone().addScaledVector(dir, len).addScaledVector(out, r * 0.12), curl, r * 0.36, glow(out.y));
+    tuft(P, C, I, from, from.clone().addScaledVector(dir, len).addScaledVector(out, r * 0.12), curl, r * (low ? 0.56 : 0.36), glow(out.y), low);
   }
   // thin dark licks ride up the flame's inner side
-  for (const [x, y, z, w] of [[0.02, 0.3, 0.72, 0.036], [0.05, 0.2, 0.66, 0.03], [-0.03, 0.24, 0.76, 0.026]] as const) tuft(P, C, I, new THREE.Vector3(x, 0.03, 0.44), new THREE.Vector3(x * 0.5, y, z), new THREE.Vector3(0, 0.13, 0.05), w, 0.16);
+  for (const [x, y, z, w] of [[0.02, 0.3, 0.72, 0.036], [0.05, 0.2, 0.66, 0.03], [-0.03, 0.24, 0.76, 0.026]] as const) tuft(P, C, I, new THREE.Vector3(x, 0.03, 0.44), new THREE.Vector3(x * 0.5, y, z), new THREE.Vector3(0, 0.13, 0.05), w, 0.16, low);
   const fur = new THREE.BufferGeometry();
   fur.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   fur.setAttribute('tone', new THREE.Float32BufferAttribute(C, 3));

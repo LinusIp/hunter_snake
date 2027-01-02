@@ -112,11 +112,11 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const parts = useMemo(() => low ? light(all) : all, [all, low]);
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: spec.glow ?? 0.26 } : { low, ...SATIN });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: spec.glow ?? 0.26, finished: !!kin } : { low, ...SATIN });
     const lash = spec.feathers ? clay : sculptClay(spec.clay, { low, ...SATIN, line: true });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     if (spec.particles === 'embers') embered(clay);
-    const chain = sculptClay(spec.body ?? spec.clay, spec.feathers ? { low, bend: kin?.pose.turns ? 'ring' : true } : { low, bend: true, ...SATIN });
+    const chain = sculptClay(spec.body ?? spec.clay, spec.feathers ? { low, bend: kin?.pose.turns ? 'ring' : true, finished: !!kin } : { low, bend: true, ...SATIN });
     if (spec.feathers && !kin) gilded(chain);
     const lid = plainClay(spec.clay.top);
     const last = <T extends THREE.Material>(part: Clay, m: T): T => { if (m instanceof THREE.MeshStandardMaterial) kin?.finish?.(part, m, !!low); return m; };

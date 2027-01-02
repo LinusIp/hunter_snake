@@ -108,10 +108,6 @@ PARTS['phoenix-head'] = async () => {
     'ink-low': thin(ink, 1500),
   });
 };
-PARTS['phoenix-body'] = () => {
-  const block = mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.022, paint: FB.blockPaint });
-  return writeGlb(`${OUT}/phoenix-body.glb`, { block: { ...block, keep: 0.1, error: 0.002 }, 'block-low': thin(block, 340) });
-};
 PARTS['phoenix-pillows'] = () => writeGlb(`${OUT}/phoenix-pillows.glb`, Object.fromEntries(Object.entries(FB.pillows()).map(([k, m]) => [k, { ...m, raw: true, keep: 1 }])));
 // ------------------------------------------------------------------ the Phoenix's relatives (docs/concepts/09-shop-screen-v2.webp)
 /** A relative's head, and the lines drawn on it. */

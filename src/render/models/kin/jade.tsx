@@ -16,12 +16,13 @@ const HORN: [number, number, number, number][] = [
   [0.374, 0.394, -0.166, 0.142], [0.392, 0.43, -0.129, 0.142], [0.433, 0.5, -0.027, 0.157], [0.468, 0.566, 0.093, 0.122], [0.534, 0.59, 0.284, 0.123],
   [0.571, 0.633, 0.437, 0.117], [0.591, 0.729, 0.573, 0.1], [0.594, 0.885, 0.651, 0.062], [0.594, 0.97, 0.668, 0.036], [0.594, 1.03, 0.675, 0.012],
 ];
-function horn(): THREE.BufferGeometry {
+function horn(low: boolean): THREE.BufferGeometry {
   const line = new THREE.CatmullRomCurve3(HORN.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
   const last = HORN.length - 1;
-  const ks = [0, 0.05, 0.2, 0.45, 0.7, 1, 1.35, 1.7, 2, 2.3, 2.6, 2.8, 2.88, 2.95, 3.02, 3.1, 3.22, 3.5, 3.8, 4.1, 4.4, 4.7, 4.86, 4.94, 5.02, 5.15, 5.4, 5.7, 6, 6.3, 6.6, 7, 7.35, 7.7, 8, 8.35, 8.7, 8.9, 9];
+  const all = [0, 0.05, 0.2, 0.45, 0.7, 1, 1.35, 1.7, 2, 2.3, 2.6, 2.8, 2.88, 2.95, 3.02, 3.1, 3.22, 3.5, 3.8, 4.1, 4.4, 4.7, 4.86, 4.94, 5.02, 5.15, 5.4, 5.7, 6, 6.3, 6.6, 7, 7.35, 7.7, 8, 8.35, 8.7, 8.9, 9];
+  const ks = low ? all.filter((_, i) => i % 2 === 0) : all;
   const near = (k: number, at: number, w: number) => Math.exp(-(((k - at) / w) ** 2));
-  const M = 20;
+  const M = low ? 9 : 20;
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -133,9 +134,9 @@ const leafMat = (low: boolean) => shared(`jade-leaf-${low}`, () => keeping(new T
 /** horns, crest and ear leaves */
 const Head = ({ low, play }: View) => (
   <>
-    <Both><mesh geometry={geo('jade-horn', horn)} material={hornMat(low)} castShadow receiveShadow /></Both>
-    <mesh geometry={jadeCrest(play)} material={leafMat(low)} castShadow receiveShadow />
-    <mesh geometry={jadeEars()} material={leafMat(low)} castShadow receiveShadow />
+    <Both><mesh geometry={geo(`jade-horn-${low}`, () => horn(low))} material={hornMat(low)} castShadow receiveShadow /></Both>
+    <mesh geometry={jadeCrest(low, play)} material={leafMat(low)} castShadow receiveShadow />
+    <mesh geometry={jadeEars(low)} material={leafMat(low)} castShadow receiveShadow />
   </>
 );
 

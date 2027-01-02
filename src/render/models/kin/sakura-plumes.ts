@@ -41,9 +41,9 @@ const FEATHERS: Feather[] = [
   [[[67, 107], [61, 107], [57, 107.5], [53.5, 108]], [3, 3.8, 3, 1], [0.11, 0.12], COVER],
 ];
 const ARM_LINE: [number, number][] = [[75, 108.5], [70, 105.5], [64, 99], [60, 92.3], [57.9, 85.5], [55.3, 77.7], [51.2, 70.8], [46, 65.5]];
-export const sakuraWing = () => once('wing', () => bunch([
-  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03 * WIDE), face: [0, 0, -1], tint, thick: 0.036 * WIDE, cup: 0.04, rows: 10 })),
-  petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [3.4, 4.2, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT * WIDE), face: [0, 0, -1], tint: ARM, thick: 0.085 * WIDE, cup: 0, rows: 20 }),
+export const sakuraWing = (_far: boolean, low: boolean) => once(`wing-${low}`, () => bunch([
+  ...FEATHERS.map(([line, half, [h0, h1], tint]) => petal({ line: line.map(([x, y], i) => wing(x, y, h0 + ((h1 - h0) * i) / (line.length - 1))), half: half.map((v) => v * UNIT * 1.03 * WIDE), face: [0, 0, -1], tint, thick: 0.036 * WIDE, cup: 0.04, rows: 10 }, low)),
+  petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [3.4, 4.2, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT * WIDE), face: [0, 0, -1], tint: ARM, thick: 0.085 * WIDE, cup: 0, rows: 20 }, low),
 ]));
 /** the middle of the shining petal, for its halo */
 export const GLOW_AT = wing(48.3, 61.5, -0.03);
@@ -61,8 +61,8 @@ const TUFTS: [number, number, number][] = [
   [0.53, -1.35, 1.05], [0.54, 2.9, 0.95], [0.71, -0.6, 1], [0.72, 0.75, 1.05], [0.74, 2.1, 0.9], [0.7, -2.1, 0.95], [0.88, 0.1, 0.9], [0.89, 1.6, 0.85], [0.87, -1.5, 0.9], [0.9, 3, 0.8],
 ];
 /** The plume's down: one soft body of round tufts that swell into each other. */
-function down(): THREE.BufferGeometry {
-  const [N, M] = [30, 24];
+function down(low: boolean): THREE.BufferGeometry {
+  const [N, M] = low ? [14, 12] : [30, 24];
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -92,7 +92,7 @@ function down(): THREE.BufferGeometry {
   return solid(P, C, I);
 }
 /** The plume at the tail's end, pointing back along +z, its face up. */
-export const sakuraPlume = () => once('plume', () => {
+export const sakuraPlume = (low: boolean) => once(`plume-${low}`, () => {
   const parts: Petal[] = [];
   // pale tufts hang out below
   for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
@@ -109,5 +109,5 @@ export const sakuraPlume = () => once('plume', () => {
     // the long coral ribbon that waves up from the end
     { line: [from(0, 0.06, -0.1), from(0.03, 0.15, 0.06), from(0.01, 0.24, 0.12), from(0.04, 0.34, 0.2), from(0.02, 0.44, 0.24), from(0, 0.56, 0.33)], half: [0.05, 0.075, 0.05, 0.06, 0.05, 0], face: [0.75, 0.45, -0.45], tint: CORAL, thick: 0.045, rows: 16 },
   );
-  return bunch([down(), ...parts.map(petal)]);
+  return bunch([down(low), ...parts.map((p) => petal(p, low))]);
 });

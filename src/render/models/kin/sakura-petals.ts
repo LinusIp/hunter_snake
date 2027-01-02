@@ -28,9 +28,13 @@ const smooth = THREE.MathUtils.smoothstep;
 /** around a petal: across its face from rim to rim, then back underneath */
 const ACROSS: [s: number, h: number][] = [[-1, 0], [-0.9, 0.55], [-0.5, 0.95], [-0.07, 1], [0, 0.72], [0.07, 1], [0.5, 0.95], [0.9, 0.55], [1, 0], [0.75, -0.5], [0, -0.7], [-0.75, -0.5]];
 
-export function petal(p: Petal): THREE.BufferGeometry {
-  const M = ACROSS.length;
-  const N = p.rows ?? 10;
+/** the same for low quality */
+const FEW: typeof ACROSS = [[-1, 0], [-0.5, 0.95], [0, 0.8], [0.5, 0.95], [1, 0], [0, -0.7]];
+
+export function petal(p: Petal, low = false): THREE.BufferGeometry {
+  const around = low ? FEW : ACROSS;
+  const M = around.length;
+  const N = Math.ceil((p.rows ?? 10) * (low ? 0.45 : 1));
   const line = new THREE.CatmullRomCurve3(p.line.map((v) => new THREE.Vector3(...v)), false, 'centripetal');
   const half = new THREE.SplineCurve(p.half.map((w, i) => new THREE.Vector2(i, w)));
   const face = new THREE.Vector3(...p.face).normalize();
@@ -52,7 +56,7 @@ export function petal(p: Petal): THREE.BufferGeometry {
     const cap = p.blunt && t > p.blunt ? Math.sqrt(Math.max(0, 1 - ((t - p.blunt) / (1 - p.blunt)) ** 2)) : 1;
     const wide = Math.max(0, half.getPoint(p.blunt ? Math.min(t, p.blunt) : t).y) * cap * (u === N ? 0 : 1);
     const h = Math.min(thick, wide * 0.6 + 0.002) * (u === N ? 0 : 1);
-    for (const [s, up] of ACROSS) {
+    for (const [s, up] of around) {
       const a = Math.abs(s);
       const rib = a < 0.05 && up > 0 ? 1 - smooth(t, 0.7, 0.95) : 0;
       v.copy(c).addScaledVector(w, s * wide).addScaledVector(n, h * (up > 0 ? up + (1 - 0.72) * (a < 0.05 ? 1 - rib : 0) : up) + (p.cup ?? 0.15) * wide * s * s);
@@ -98,26 +102,26 @@ export const PALE: Tint = { run: [[0, '#e0506f'], [0.16, '#f78fb0'], [0.42, '#ff
 /** a blossom in the shade */
 export const DEEP: Tint = { run: [[0, '#b82c5c'], [0.3, '#dc5a8c'], [0.7, '#f088b0'], [1, '#ffb4d0']], rim: '#ffc4da' };
 /** One cherry blossom of radius 1, facing +y: five notched petals round a deep pink heart. */
-export function blossom(tint = PINK, rows = 9, stamens = true): THREE.BufferGeometry {
+export function blossom(tint = PINK, rows = 9, stamens = true, low = false): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     const at = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     // every other petal lies a little higher, so that they overlap without fighting
     const y = [0, 0.035, 0.01, 0.045, 0.02][i]!;
-    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.1, 0.26, 0.345, 0.3, 0.13], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.05, blunt: 0.84, rows }));
+    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.1, 0.26, 0.345, 0.3, 0.13], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.05, blunt: 0.84, rows }, low));
   }
-  parts.push(bead([0, 0.05, 0], [0.1, 0.07, 0.1], '#b02848', 8));
-  if (stamens) for (let i = 0; i < 5; i++) {
+  parts.push(bead([0, 0.05, 0], [0.1, 0.07, 0.1], '#b02848', low ? 5 : 8));
+  if (stamens && !low) for (let i = 0; i < 5; i++) {
     const a = ((i + 0.5) / 5) * Math.PI * 2;
     parts.push(bead([Math.cos(a) * 0.17, 0.12, Math.sin(a) * 0.17], [0.03, 0.03, 0.03], '#f58fa8', 5));
   }
   return bunch(parts);
 }
 /** ...set somewhere: its middle, where it looks, its radius and its turn. */
-export function bloom(at: V3, look: V3, r: number, turn = 0, tint = PINK, rows = 9): THREE.BufferGeometry {
+export function bloom(at: V3, look: V3, r: number, turn = 0, tint = PINK, rows = 9, low = false): THREE.BufferGeometry {
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...look).normalize());
-  return blossom(tint, rows).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn)), new THREE.Vector3(r, r, r)));
+  return blossom(tint, rows, true, low).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn)), new THREE.Vector3(r, r, r)));
 }
 
 /** Petal clay: matt, its colours on the vertices, and a little light shining through so that no fold goes grey. A new one each time. */

@@ -100,6 +100,13 @@ export const ownColour = (own: string): string => `
       }
       #include <opaque_fragment>`;
 
+/** What a clay keeps whose colour is only settled by the last of its patches. The darker it is the more of what one sees is the
+ *  sky's neutral gloss on it, so near-black clay keeps less of its tint: it would turn navy. */
+const LAST = (() => {
+  const c = 'max(diffuseColor.rgb, vec3(0.004))'; // at a triangle's edge a vertex colour can run below 0
+  const l = `dot(${c}, vec3(0.2126, 0.7152, 0.0722))`;
+  return `mix(vec3(${l}), ${c}, mix(0.4, 1.0, smoothstep(0.03, 0.12, ${l})))`;
+})();
 /** The same for clay whose colours lie on its vertices. */
 export function keeping<T extends THREE.Material>(m: T): T {
   const own = m.onBeforeCompile;
@@ -107,7 +114,7 @@ export function keeping<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
     s.uniforms.uOwn = OWN;
-    s.fragmentShader = `uniform float uOwn;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', ownColour('diffuseColor.rgb'));
+    s.fragmentShader = `uniform float uOwn;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', ownColour(LAST));
   };
   m.customProgramCacheKey = () => `${key}-keeping`;
   return m;
@@ -125,7 +132,7 @@ export function plainClay(color: string): THREE.MeshStandardMaterial {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute, or bend into pieces of a `ring` */ bend?: boolean | 'ring'; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute, or bend into pieces of a `ring` */ bend?: boolean | 'ring'; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; /** a later patch changes `diffuseColor`: that is then the colour it keeps in every land */ finished?: boolean; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
@@ -148,7 +155,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
         diffuseColor.rgb *= clayC;`)
       .replace('#include <emissivemap_fragment>', o.glow ? `#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayC * vec3(1.0, 0.62, 0.36) * ${o.glow.toFixed(3)} * (0.75 - 0.5 * normal.y) * (1.0 - vRegion.g) * (0.3 + 0.7 * occ);` : '#include <emissivemap_fragment>')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;\n#ifdef USE_SHEEN\nsheenSpecularIndirect *= occ * occ; sheenSpecularDirect *= occ;\n#endif')
-      .replace('#include <opaque_fragment>', ownColour('clayC'));
+      .replace('#include <opaque_fragment>', ownColour(o.finished ? LAST : 'clayC'));
   };
   // that line is a ribbon laid on the clay: it must not sink into it
   if (o.line) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -159,7 +166,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - ${o.rim!.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>`);
     };
   }
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${o.bend ?? false}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${o.bend ?? false}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}-${!!o.finished}`;
   return m;
 }
 

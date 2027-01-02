@@ -69,7 +69,7 @@ function cord(s, low = false) {
   const n = low ? 3 : 8;
   return sheet(Z.map((z) => Array.from({ length: n + 1 }, (_, j) => {
     const q = mix(-2, 2, j / n);
-    const r = 0.052 - roll(0.5 - Math.abs(z), 0.03) * 0.8 - 0.1 * ss(0.49, 0.5, Math.abs(z));
+    const r = (low ? 0.066 : 0.052) - roll(0.5 - Math.abs(z), 0.03) * 0.8 - 0.1 * ss(0.49, 0.5, Math.abs(z));
     return [s * (x - 0.018 + Math.cos(q) * r * 0.85 - 0.035 * (z / 0.5) ** 2), y + Math.sin(q) * r, z, 0, 1, 0, mix(0.25, 1, ss(1.9, 0.9, Math.abs(q)) * ss(0.5, 0.48, Math.abs(z)))];
   })), s < 0);
 }
