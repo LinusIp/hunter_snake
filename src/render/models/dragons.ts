@@ -28,6 +28,8 @@ export interface DragonSpec {
   crest?: [string, string, string];
   /** a relative of the Phoenix with horns and dressing of its own (kin/) */
   kin?: KinName;
+  /** warm light bounced into the head's shade (0.26 for the feathered) */
+  glow?: number;
   /** wing arm colours, root and tip */
   arm?: [string, string];
   particles?: Look['particles'];
@@ -92,10 +94,11 @@ export const SAKURA: DragonSpec = {
   ink: { top: '#21090f', under: '#5a2a2c', cavity: '#b28a8c', accent: '#b8142c' },
   eye: { ball: ['#f8eae8', '#c79a9a'], iris: ['#ea6c44', '#a83a20'], rim: '#2c0b08', pupil: '#120405', size: 0.2, look: [0.075, 0.03], wide: 0.76 },
   crest: undefined,
-  body: { top: '#d4527f', under: '#f3e2dd', cavity: '#dd88a4' },
+  body: { top: '#d4527f', under: '#f0e2e6', cavity: '#c9587f' },
   feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
   breath: ['#ffffff', '#ffe0ea', '#ff9fc0', '#e0608f'],
   kin: 'sakura',
+  glow: 0.1,
   particles: 'petals',
 };
 export const JADE: DragonSpec = {

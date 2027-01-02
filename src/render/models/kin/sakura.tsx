@@ -21,22 +21,22 @@ const horn = () => once('horn', () => {
   const c = new THREE.Vector3();
   const v = new THREE.Vector3();
   const C: number[] = [];
-  const [pale, rose, deep, tip] = ['#ffd2e0', '#ee84a8', '#c94f7e', '#de5688'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [pale, rose, deep, tip] = ['#ffc9dc', '#e46c97', '#b5386b', '#d5447c'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const col = new THREE.Color();
   for (let i = 0; i <= N; i++) {
     const u = i / N;
     line.getPointAt(u, c);
     const t = line.getUtoTmapping(u, 0);
     // soft swellings, closer together and fainter towards the tip
-    const ring = Math.abs(Math.sin(Math.PI * 5.2 * u ** 0.85)) ** 1.4;
+    const ring = Math.abs(Math.sin(Math.PI * 6.2 * u ** 0.85)) ** 0.7;
     const r = (i === N ? 0.002 : Math.sqrt(Math.min(1, (1 - u) * 22)) * wide.getPoint(t).y) * (0.95 + 0.085 * ring * (1 - u));
     for (let j = 0; j <= M; j++) {
       const k = i * (M + 1) + j;
       v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r);
       const up = v.y / r;
       pos.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z);
-      col.copy(rose).lerp(pale, THREE.MathUtils.smoothstep(up, -0.1, 0.5)).lerp(deep, (1 - THREE.MathUtils.smoothstep(up, -0.9, -0.2)) * 0.5);
-      col.lerp(tip, THREE.MathUtils.smoothstep(u, 0.5, 0.85) * 0.85).multiplyScalar(0.8 + 0.2 * ring);
+      col.copy(rose).lerp(pale, THREE.MathUtils.smoothstep(up, 0.15, 0.65)).lerp(deep, (1 - THREE.MathUtils.smoothstep(up, -0.8, 0.1)) * 0.6);
+      col.lerp(tip, THREE.MathUtils.smoothstep(u, 0.5, 0.85) * 0.85).multiplyScalar(1 - 0.34 * (1 - ring) * (1 - 0.5 * u));
       C.push(col.r, col.g, col.b);
     }
   }
@@ -48,16 +48,18 @@ const hornMaterial = (low: boolean) => shared(`sakura-horn-${low}`, () => (low ?
 
 // ------------------------------------------------------------------ the crest, the blossoms and the leaf at each horn's foot
 const WHITE: Tint = { run: [[0, '#eceae4'], [0.5, '#dfe2da'], [1, '#f6f2ef']], rim: '#fdfbf8', rib: -0.12 };
+const GREY: Tint = { run: [[0, '#c9cfc2'], [0.5, '#d9ded4'], [1, '#f1eeea']], rim: '#f8f6f2', rib: -0.1 };
 const LEAF: Tint = { run: [[0, '#dd5a88'], [0.45, '#f48fb2'], [1, '#ffc4d8']], rim: '#ffe2ec' };
 const BACK: Tint = { run: [[0, '#cf4a7a'], [0.5, '#e2749c'], [1, '#f6a6c2']], rim: '#f9bfd2' };
 const CUFF: Tint = { run: [[0, '#b83a68'], [0.5, '#d9588a'], [1, '#ec82aa']], rim: '#f2a0c0', rib: 0.25 };
+const FOLD: Tint = { run: [[0, '#d4568a'], [0.5, '#ea74a4'], [1, '#ffa6cc']], rim: '#ffc0da' };
 const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const both = (...list: Petal[]): Petal[] => list.flatMap((p) => [p, { ...p, line: p.line.map(flip), face: flip(p.face) }]);
 const CREST: Petal[] = [
-  { line: [[0, 0.335, -0.478], [0, 0.48, -0.37], [0, 0.64, -0.17], [0, 0.765, 0.0]], half: [0, 0.1, 0.125, 0], face: [0, 0.6, -0.8], tint: WHITE, thick: 0.035, cup: -0.35, rows: 14 },
+  { line: [[0, 0.335, -0.488], [0, 0.46, -0.385], [0, 0.63, -0.19], [0, 0.765, 0.0]], half: [0, 0.115, 0.125, 0], face: [0, 0.6, -0.8], tint: WHITE, thick: 0.035, cup: -0.35, rows: 14 },
   ...both(
-    { line: [[0.008, 0.345, -0.468], [0.085, 0.49, -0.335], [0.145, 0.58, -0.2], [0.185, 0.64, -0.1]], half: [0, 0.095, 0.085, 0], face: [0.45, 0.6, -0.6], tint: WHITE, cup: -0.2, rows: 12 },
-    { line: [[0.1, 0.43, -0.26], [0.2, 0.58, 0], [0.25, 0.69, 0.18], [0.262, 0.785, 0.345]], half: [0.06, 0.115, 0.095, 0], face: [0.7, 0.6, -0.3], tint: LEAF, rows: 12 },
+    { line: [[0.008, 0.345, -0.468], [0.095, 0.46, -0.345], [0.165, 0.56, -0.215], [0.205, 0.645, -0.09]], half: [0, 0.1, 0.085, 0], face: [0.45, 0.6, -0.6], tint: GREY, cup: -0.2, rows: 12 },
+    { line: [[0.13, 0.4, -0.24], [0.22, 0.56, -0.03], [0.258, 0.695, 0.14], [0.262, 0.785, 0.345]], half: [0.08, 0.135, 0.11, 0], face: [0.7, 0.6, -0.3], tint: LEAF, rows: 12 },
     // behind, out of the picture's sight: they close the crest from the back
     { line: [[0.09, 0.4, 0.06], [0.16, 0.55, 0.24], [0.2, 0.68, 0.42], [0.2, 0.76, 0.58]], half: [0.05, 0.11, 0.09, 0], face: [0.5, 0.7, 0.2], tint: BACK },
   ),
@@ -66,14 +68,14 @@ const CREST: Petal[] = [
 ];
 /** a leaf folded round the foot of each horn, pointing in along the brow */
 const FEET = both(
-  { line: [[0.53, 0.46, 0.13], [0.45, 0.5, -0.03], [0.34, 0.49, -0.14], [0.225, 0.465, -0.23]], half: [0.05, 0.12, 0.09, 0], face: [0.45, 0.75, -0.5], tint: CUFF, cup: -0.5, thick: 0.03 },
-  { line: [[0.5, 0.54, 0.1], [0.44, 0.63, 0.0], [0.35, 0.59, -0.1], [0.25, 0.49, -0.21]], half: [0.05, 0.1, 0.09, 0], face: [0.3, 0.5, -0.8], tint: LEAF, cup: -0.2 },
+  { line: [[0.57, 0.38, 0.08], [0.5, 0.44, -0.09], [0.37, 0.475, -0.18], [0.225, 0.462, -0.255]], half: [0.05, 0.1, 0.085, 0], face: [0.55, 0.55, -0.6], tint: CUFF, cup: -0.25, thick: 0.03 },
+  { line: [[0.55, 0.42, 0.02], [0.51, 0.57, -0.06], [0.4, 0.56, -0.14], [0.245, 0.47, -0.24]], half: [0.07, 0.14, 0.08, 0], face: [0.35, 0.45, -0.8], tint: FOLD, cup: -0.2 },
 );
 const dressing = () => once('dressing', () => bunch([
   ...[...CREST, ...FEET].map(petal),
   // the near side, as the picture shows it: a big blossom for an ear, another half hidden under it
   bloom([0.714, 0.298, 0.03], [0.75, 0.15, -0.6], 0.29, 0.65),
-  bloom([0.5, -0.02, 0.16], [0.75, -0.2, -0.5], 0.27, 0.95, PINK, 9),
+  bloom([0.44, -0.01, 0.2], [0.7, -0.1, -0.6], 0.31, 0.1, PINK, 9),
   // the far side: two at the foot of the horn, and the ear's own
   bloom([-0.54, 0.56, 0.1], [-0.45, 0.35, -0.8], 0.25, 0.2),
   bloom([-0.3, 0.63, -0.1], [-0.1, 0.4, -0.9], 0.17, 0.7, PALE, 9),
@@ -85,12 +87,12 @@ function Head({ low }: { low: boolean }) {
 }
 
 /** the light round the shining petal at each wing's tip */
-const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff86b6', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff86b6', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
 
 export const sakura: Kin = {
   horn,
   hornMaterial,
-  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.95, material: shine } },
+  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.44, material: shine } },
   Head,
   Air,
   pose: { ...SAKURA_POSE, embers: DRIFT },

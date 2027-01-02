@@ -4,13 +4,13 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CloudPose } from '../FloatCloud.tsx';
 import { blossom, once, petal, petalClay, PINK, type V3 } from './sakura-petals.ts';
-import { card, UNIT } from './sakura-pose.ts';
+import { card, TOWARDS, UNIT } from './sakura-pose.ts';
 
 /** what hangs in the air on the shop card: x, y, depth and radius in pixels; negative for a single petal */
 const HUNG: [number, number, number, number][] = [
   [26.5, 31.5, -0.5, 10.5], [137.5, 122.5, 0.2, 10.5], [17, 92, -0.3, -4.6], [18.5, 137, 0.4, -4], [126, 136, 0.5, -4.4], [128.5, 151.5, 0.3, -5.5], [118.5, 110.5, 0.2, -1.7], [27, 148, -0.6, -2.5], [143, 72, -0.9, -3], [44, 20, -1.2, -2.6],
   // behind the dragon, for whoever walks round it
-  [60, 40, -2.6, 8], [112, 90, -2.9, 9], [95, 130, -3, -5], [140, 40, -2.4, -4.5], [35, 75, -2.7, -5],
+  [100, 58, -2.6, 8], [112, 90, -2.9, 9], [95, 130, -3, -5], [140, 40, -2.4, -4.5], [35, 75, -2.7, -5],
 ];
 /** the same as the poses list them: x, y, z, size (negative for a petal), turn */
 export const DRIFT = HUNG.map(([x, y, d, r], i): [number, number, number, number, number] => [...(card(x, y, d).toArray() as V3), r * UNIT, i * 2.4]);
@@ -67,7 +67,7 @@ export function Air({ pose }: { pose: React.RefObject<CloudPose> }) {
           S.p.x += Math.sin(t * 0.5 + w * 2) * 0.05;
           // the flowers keep their faces to the viewer, more or less
           if (k) S.q.setFromEuler(S.e.set(-1.1 + Math.sin(w * 3) * 0.5 + Math.sin(t * 0.7 + w) * 0.4, w + t * 0.25, 0.3, 'XYZ'));
-          else S.q.setFromEuler(S.e.set((b.p.z > 1.2 ? 1.25 : -1.25) + Math.sin(t * 0.6 + w) * 0.15, 0, -0.5, 'YXZ')).multiply(ROLL.setFromAxisAngle(Y, 0.4 + w + t * 0.2));
+          else S.q.copy(b.p.z > 1.2 ? AWAY : FACE).multiply(ROLL.setFromEuler(S.e.set(Math.sin(t * 0.6 + w) * 0.2 + 0.15, 0.3 + w + t * 0.2, Math.sin(t * 0.5 + w) * 0.2, 'XZY')));
         } else {
           b.age += dt;
           size *= Math.max(0, Math.min(1, b.age * 4, (SPAN - b.age) * 2));
@@ -89,4 +89,5 @@ export function Air({ pose }: { pose: React.RefObject<CloudPose> }) {
   );
 }
 const ROLL = new THREE.Quaternion();
-const Y = new THREE.Vector3(0, 1, 0);
+const FACE = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), TOWARDS);
+const AWAY = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.3, 0.2, 0.93).normalize());

@@ -96,7 +96,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const own = kin?.own;
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: spec.glow ?? 0.26 } : { low });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);

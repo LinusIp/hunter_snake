@@ -18,7 +18,7 @@ const FIRST: Tint = { run: [[0, '#f08aac'], [0.4, '#ee6f9b'], [0.8, '#e6588c'], 
 const INNER: Tint = { run: [[0, '#d8487c'], [0.5, '#e4608e'], [1, '#f08cae']], rim: '#f7a9c2' };
 const COVER: Tint = { run: [[0, '#bb2e68'], [0.6, '#d8437c'], [1, '#e45a8c']], rim: '#ee77a0' };
 const ARM: Tint = { run: [[0, '#c83a70'], [0.5, '#d2487e'], [1, '#e0608f']], rim: '#e37aa2', rib: 0 };
-const GLOW: Tint = { run: [[0, '#ffd9e0'], [1, '#fff4ee']], rim: '#ffffff', rib: 0.05, lit: 0.5 };
+const GLOW: Tint = { run: [[0, '#ffc6d6'], [0.5, '#ffe6ea'], [1, '#fff3f0']], rim: '#ffffff', rib: 0.05 };
 /** root to tip in pixels, half widths in pixels, height of root and tip over the wing's plane, colours */
 type Feather = [line: [number, number][], half: number[], h: [number, number], tint: Tint];
 const FEATHERS: Feather[] = [
@@ -46,37 +46,36 @@ export const sakuraWing = () => once('wing', () => bunch([
 export const GLOW_AT = wing(48.3, 61.5, -0.03);
 
 // ------------------------------------------------------------------ the tail
-const TOP: Tint = { run: [[0, '#c23268'], [0.5, '#d8487c'], [1, '#ec7aa2']], rim: '#f7a6c2' };
-const UNDER: Tint = { run: [[0, '#d98b98'], [0.5, '#e8b0b2'], [1, '#f6dcd2']], rim: '#fbe9e0' };
+const TOP: Tint = { run: [[0, '#c43c74'], [0.5, '#d54c83'], [1, '#e26a9c']], rim: '#e67ea9', rib: 0.08 };
+const UNDER: Tint = { run: [[0, '#d27a94'], [0.5, '#eaaab4'], [1, '#f9d6d2']], rim: '#fbe2da' };
 const TIP: Tint = { run: [[0, '#d2447a'], [0.45, '#ea7aa4'], [0.75, '#fbc8d8'], [1, '#fff2f4']], rim: '#fff6f6' };
-const CORAL: Tint = { run: [[0, '#d8507a'], [0.4, '#f0707e'], [1, '#ff9a92']], rim: '#ffb8ac' };
+const CORAL: Tint = { run: [[0, '#d54c80'], [0.45, '#ec6c80'], [1, '#ff9690']], rim: '#ffb8ac' };
 /** The plume at the tail's end, pointing back along +z, its face up. */
 export const sakuraPlume = () => once('plume', () => {
-  // the quill runs back and bows up a little; petals stand round it in rings, each ring over the one behind
-  const quill = (t: number): V3 => [0, 0.02 + 0.13 * Math.sin(t * 2.2), t * 0.86];
+  // the quill runs back and bows up; round petals lie on it in rings, each ring over the one behind
+  const quill = (t: number): V3 => [0, -0.01 + 0.25 * Math.sin(t * 2.5), t * 0.92];
   const parts: Petal[] = [];
-  const RINGS = 5;
+  const RINGS = 6;
   for (let r = 0; r < RINGS; r++) {
-    const t = 0.72 * (1 - r / (RINGS - 1));
-    const n = r === RINGS - 1 ? 7 : 6;
-    for (let k = 0; k < n; k++) {
-      const a = ((k + (r % 2) * 0.5) / n) * Math.PI * 2;
+    const t = 0.7 * (1 - r / (RINGS - 1));
+    const c = quill(t);
+    const R = 0.14 + 0.03 * Math.sin(Math.min(1, t * 1.3 + 0.1) * Math.PI);
+    for (let k = 0; k < 6; k++) {
+      const a = ((k + (r % 2) * 0.5) / 6) * Math.PI * 2;
       const [sx, sy] = [Math.sin(a), Math.cos(a)];
-      const c = quill(t);
-      const up = sy > -0.3;
-      const long = (up ? 0.36 : 0.32) * (1 - t * 0.15);
-      const R = 0.085 + 0.05 * Math.sin(Math.min(1, t * 1.6 + 0.2) * Math.PI);
-      const at = (l: number, o: number): V3 => [c[0] + sx * o, c[1] + sy * o, c[2] + l];
-      parts.push({ line: [at(-0.02, R * 0.35), at(long * 0.35, R * 1.25), at(long * 0.7, R * 1.6), at(long, R * 1.75)], half: [0.05, 0.1, 0.095, 0.02], face: [sx, sy, 0.25], tint: up ? TOP : UNDER, thick: 0.025, cup: -0.25, rows: 7 });
+      const up = sy > -0.25;
+      const long = up ? 0.3 : 0.36;
+      const at = (l: number, o: number): V3 => [c[0] + sx * o, c[1] + sy * o * (up ? 1 : 1.25), c[2] + l];
+      parts.push({ line: [at(-0.1, R * 0.4), at(-0.02, R * 0.85), at(long * 0.3, R * 1.02), at(long * 0.65, R * 1.22), at(long, R * 1.3)], half: up ? [0.07, 0.125, 0.14, 0.12, 0.05] : [0.06, 0.1, 0.11, 0.09, 0.04], blunt: 0.66, face: [sx, sy, 0.3], tint: up ? TOP : UNDER, thick: 0.035, cup: -0.3, rows: 8 });
     }
   }
   const end = quill(0.72);
   const from = (x: number, y: number, z: number): V3 => [end[0] + x, end[1] + y, end[2] + z];
   parts.push(
-    { line: [from(0, -0.03, -0.12), from(0, -0.13, 0.16), from(0, -0.1, 0.36), from(0, 0.06, 0.52)], half: [0.07, 0.135, 0.1, 0], face: [0, 1, 0.3], tint: TIP, rows: 12 },
-    { line: [from(0.05, 0, -0.1), from(0.14, -0.02, 0.14), from(0.2, 0.06, 0.34)], half: [0.06, 0.1, 0], face: [0.3, 1, 0.1], tint: TIP },
-    { line: [from(-0.05, 0, -0.1), from(-0.14, -0.02, 0.14), from(-0.2, 0.06, 0.34)], half: [0.06, 0.1, 0], face: [-0.3, 1, 0.1], tint: TIP },
-    { line: [from(0, 0.06, -0.14), from(0.02, 0.2, 0.06), from(0, 0.34, 0.16), from(-0.03, 0.5, 0.24)], half: [0.05, 0.08, 0.065, 0], face: [0.6, 0.5, -0.5], tint: CORAL },
+    { line: [from(0, -0.03, -0.14), from(0, -0.14, 0.14), from(0, -0.1, 0.34), from(0, 0.08, 0.5)], half: [0.09, 0.15, 0.115, 0], face: [0.5, 1, 0.2], tint: TIP, thick: 0.045, rows: 12 },
+    { line: [from(0.05, 0.02, -0.1), from(0.14, 0, 0.14), from(0.17, 0.08, 0.34)], half: [0.07, 0.11, 0], face: [0.5, 1, 0.1], tint: TIP, thick: 0.04 },
+    { line: [from(-0.05, 0.02, -0.1), from(-0.14, 0, 0.14), from(-0.17, 0.08, 0.34)], half: [0.07, 0.11, 0], face: [-0.5, 1, 0.1], tint: TIP, thick: 0.04 },
+    { line: [from(0, 0.04, -0.06), from(0.02, 0.14, 0.13), from(0, 0.28, 0.24), from(-0.03, 0.47, 0.33)], half: [0.06, 0.09, 0.075, 0], face: [0.75, 0.45, -0.45], tint: CORAL, thick: 0.04 },
   );
   return bunch(parts.map(petal));
 });

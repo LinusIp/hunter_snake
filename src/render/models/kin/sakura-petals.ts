@@ -92,7 +92,7 @@ export function bead(at: V3, r: V3, color: string, fine = 8): THREE.BufferGeomet
 }
 export const bunch = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts)!;
 
-export const PINK: Tint = { run: [[0, '#d8345c'], [0.2, '#f4689a'], [0.5, '#ff98bf'], [1, '#ffbcd8']], rim: '#ffe6f2' };
+export const PINK: Tint = { run: [[0, '#d8345c'], [0.2, '#f4689a'], [0.5, '#ff9cc2'], [1, '#ffd0e3']], rim: '#ffe6f2' };
 export const PALE: Tint = { run: [[0, '#e0506f'], [0.16, '#f78fb0'], [0.42, '#ffc0d4'], [1, '#ffdfe8']], rim: '#fff2f4' };
 /** One cherry blossom of radius 1, facing +y: five notched petals round a deep pink heart. */
 export function blossom(tint = PINK, rows = 12, stamens = true): THREE.BufferGeometry {
@@ -102,7 +102,7 @@ export function blossom(tint = PINK, rows = 12, stamens = true): THREE.BufferGeo
     const at = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     // every other petal lies a little higher, so that they overlap without fighting
     const y = [0, 0.035, 0.01, 0.045, 0.02][i]!;
-    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.09, 0.22, 0.32, 0.35, 0.3], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.11, blunt: 0.62, rows }));
+    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.09, 0.24, 0.34, 0.33, 0.24], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.07, blunt: 0.76, rows }));
   }
   parts.push(bead([0, 0.05, 0], [0.13, 0.07, 0.13], '#a81c3e', 10));
   if (stamens) for (let i = 0; i < 5; i++) {
@@ -122,7 +122,7 @@ export const petalClay = (low = false): THREE.Material => shared(`sakura-petal-$
   const m = low ? new THREE.MeshStandardMaterial({ vertexColors: true }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, sheen: 0.2, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffdce6'), specularIntensity: 0.5 });
   m.roughness = 0.5;
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * (0.2 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vec3(1.0, 0.74, 0.86) * (0.26 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
   };
   m.customProgramCacheKey = () => 'sakura-petal';
   return m;

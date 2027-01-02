@@ -37,7 +37,7 @@ function lump(x, y, z) {
   const hw = 0.165;
   d = smin(d, roundBox(x * (0.24 / hw), y + 0.2, z + 0.405 - 0.25 * Math.max(0, -0.16 - y), 0.24, 0.145, 0.215, 0.125), 0.16);
   // and the lips between muzzle and cheek
-  return smin(d, ellipsoid(x - 0.19, y + 0.18, z + 0.38, 0.14, 0.15, 0.14), 0.13);
+  return smin(d, ellipsoid(x - 0.2, y + 0.185, z + 0.37, 0.155, 0.15, 0.17), 0.14);
 }
 /** a point in the eye's own axes: across (outward), up, and out of the head */
 function eyeSpace(x, y, z) {
@@ -65,10 +65,11 @@ export const shut = (X, y, z) => { const x = Math.abs(X); return smax(smax(lump(
 export function paint(X, y, z) {
   const x = Math.abs(X);
   const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
-  // the pink runs down the bridge to just above the nostrils; beside it the cream climbs round the eyes and cheeks
+  // the pink runs down the bridge to just above the nostrils; beside it the cream climbs round the eyes and
+  // cheeks; the nape is pink down to the neck
   const beside = ss(0.13, 0.2, x);
-  const line = mix(-0.035, mix(0.17, 0.05, ss(-0.15, 0.25, z)), beside);
-  const soft = mix(0.022, 0.13, beside);
+  const line = mix(mix(-0.035, 0.05, ss(-0.2, 0.1, z)), mix(0.17, 0.05, ss(-0.15, 0.25, z)), beside) - 0.4 * ss(0.22, 0.42, z) * ss(0.46, 0.3, x);
+  const soft = mix(0.022, 0.13, Math.max(beside, ss(-0.2, 0.1, z)));
   const low = ss(line + soft, line - soft, y);
   const dusk = 0.3 * ss(0.24, 0.36, x) * ss(0.12, 0.28, y) * ss(0.5, 0.36, y); // rose over the eyes
   const shine = Math.max(ss(0.34, 0.1, Math.hypot(x * 0.75, y - 0.4, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
