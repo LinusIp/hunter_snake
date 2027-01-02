@@ -161,7 +161,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const [crestGeo, earGeo] = useMemo(() => {
     if (!spec.feathers) return [null, null];
     const head = kin?.crest?.() ?? geo(`dragon-crest-${!!kin}-${!!low}-${play}`, () => {
-      const front = crest(!!kin, low);
+      const front = crest(!!kin, low, play);
       const back = mane(!!kin, low, play);
       return mergeGeometries(play ? [raised(front), back] : [front, back]);
     });
@@ -401,7 +401,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       const late = stroke(st.flap / (Math.PI * 2) - 0.16);
       const rising = Math.max(0, beat - late);
       const K = spec.feathers ? FLIGHT.feather : FLIGHT.bat;
-      const Z = spec.feathers ? SHUT.feather : SHUT.bat;
+      const Z = !spec.feathers ? SHUT.bat : kin ? SHUT.feather : SHUT.phoenix;
       const at = (k: keyof typeof K) => Z[k] + (K[k] - Z[k]) * open;
       if (spine) {
         if (spec.feathers && !spine.hung) {
@@ -564,9 +564,11 @@ const FLIGHT = {
   feather: { side: 0.26, up: 0.2, back: 0.2, turn: -1.2, pitch: -1.05, sweep: 0.3, dip: 0, lift: 0.16, size: 0.6 },
 };
 /** And how they lie shut in play: along the top of the back like a resting bird's, tips to the tail. */
-const SHUT: typeof FLIGHT = {
+const SHUT: typeof FLIGHT & { phoenix: (typeof FLIGHT)['bat'] } = {
   bat: { side: 0.36, up: 0.42, back: 0.2, turn: 0, pitch: -1.5, sweep: 0.1, dip: 0, lift: -0.7, size: 0.75 },
   feather: { side: 0.33, up: 0.6, back: 0.02, turn: -1.2, pitch: -1.5, sweep: 1.2, dip: -0.13, lift: -0.55, size: 0.62 },
+  // the phoenix's lie lower, down its flanks, as the bats' do
+  phoenix: { side: 0.46, up: 0.45, back: 0.05, turn: -1.2, pitch: -1.5, sweep: 1.45, dip: 0, lift: -0.97, size: 0.55 },
 };
 /** Glacier's head ice: [name, shape, which sides] */
 const ICE: [string, () => THREE.BufferGeometry, number[]][] = [['horn', iceHorn, [1, -1]], ['crest', iceCrest, [1]], ['nape', iceNape, [1]]];
