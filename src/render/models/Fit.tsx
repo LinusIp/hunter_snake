@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
-import { SculptDragon, useDragonParts } from './SculptDragon.tsx';
+import { SculptDragon, useDragonParts, type Spine } from './SculptDragon.tsx';
 import { COIL, POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './ShopPose.tsx';
 import { SoftEnvironment } from '../GameScene.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
@@ -79,7 +79,7 @@ const SHEET_VIEWS: Record<string, [number, number, [number, number, number], num
   row: [-Math.PI / 2, 0.19, [0, 0.0, 3.13], 8.75],
 };
 Object.assign(FRAMES, SHEET_VIEWS);
-const FRONT = { ...STANCE, wings: WINGS_LOW };
+const FRONT: Spine = { ...STANCE, look: [0, 0, 0], wings: WINGS_LOW };
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';
   const spec = DRAGONS[skin] ?? CRIMSON;
@@ -95,7 +95,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   });
   const spine = view.startsWith('board') ? undefined
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
-      : spec.feathers ? (view === 'sheet-phoenix' ? POSE : COIL)
+      : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : COIL)
         : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
   return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
 }

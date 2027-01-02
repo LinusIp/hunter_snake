@@ -33,23 +33,24 @@ const CHEST: Traced[] = [
  * view. The tail lies flat behind, hidden from the front.
  */
 export const STANCE: Spine = {
-  head: [0, (455 - 137) * PX - 0.5, (400.5 - 418) * PX],
-  look: [0, 0, 0],
+  head: [0, (455 - 137) * PX - 0.5, (396 - 418) * PX],
+  look: [0, 0.075, 0],
   blocks: traced([
     ...CHEST, [526, 412, 62, 78, 134, -0.3, 0, 18, 11], [578, 422, 48, 61, 86, -0.5, 0, 10, 4], [617.5, 430.5, 36, 48, 60, -0.6, 0, 7, 2], [648, 436.5, 25, 36, 42, -0.7], [668, 439, 18, 27, 31, -0.7], [683.5, 440.5, 14, 20, 23, -0.7], [693.5, 440.5, 8, 14, 15],
   ], PX, sheetAt),
   end: [0, ...sheetAt(726, 440).reverse()] as [number, number, number],
   wings: [{ at: [0.41, 1.55, 0.26], turn: [0.17, -1.07, 0.13] }],
 };
+/** The sheet's front view has the same wings let down a little, their knuckles clear of the jaw. */
+export const WINGS_LOW: WingPose[] = [{ at: [0.4, 1.2, 0.15], turn: [-0.02, -0.98, -0.18] }];
 /**
  * The same stance as the sheet draws it three-quarter, and as the shop shows it: the head turned a little further,
  * the far wing swung forward into view, and the tail swung round and curled up with its spike in the air.
  */
-/** The sheet's front view has the same wings let down a little, their knuckles clear of the jaw. */
-export const WINGS_LOW: WingPose[] = [{ at: [0.4, 1.2, 0.15], turn: [-0.02, -0.98, -0.18] }];
 export const STANCE_TURNED: Spine = {
   ...STANCE,
-  look: [0.16, 0, 0],
+  head: [-0.07, (455 - 137) * PX - 0.5, (396 - 418) * PX],
+  look: [0.04, 0.075, 0],
   blocks: traced([
     ...CHEST, [518, 413, 65, 78, 124, 0, 0.25], [563, 418.5, 49, 61, 86, -0.3, 0.44], [601, 416.5, 37, 48, 64, 0, 0.53], [630, 408.6, 27, 37, 48, 0, 0.56], [648, 400.6, 19, 28, 33, 0, 0.58], [660, 390.3, 15, 21, 25, 0, 0.57], [667, 382.5, 9, 14, 15, 0, 0.56],
   ], PX, sheetAt),
@@ -102,12 +103,12 @@ const POSE_BLOCKS: NonNullable<Spine['placed']> = [
 ];
 /** The phoenix as it stands on docs/concepts/03-phoenix.webp: every block, both wings and the plume placed through its camera. */
 export const POSE: Spine = {
-  head: [-0.445, 2.256, -0.476],
-  look: [0.02, 0.12, 0.1],
+  head: [-0.51, 2.257, -0.339],
+  look: [-0.154, -0.008, 0.204],
   curve: new THREE.CatmullRomCurve3(POSE_BLOCKS.map(([p]) => new THREE.Vector3(...p)), false, 'centripetal'),
   back: [0, 0, 1],
   placed: POSE_BLOCKS,
-  big: 1,
+  big: 1.172,
   hung: [[[0.188, 1.686, 0.32], [0.023, -0.317, -0.0], 1], [[-0.572, 1.333, 0.008], [0.156, -0.031, 0.42], 1]],
   plume: { at: [0.535, 0.585, 1.604], q: [-0.4332, 0.2414, -0.4615, 0.7356], size: 1 },
   embers: EMBERS,
