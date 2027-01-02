@@ -265,7 +265,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
       // neighbours press together; behind pillows that are placed one by one there is only a dark core, seen in the gaps between them
-      if (cushions) tmp.m.compose(k.p, k.q, tmp.s.setScalar(w * (i < 9 ? 0.72 : 0)));
+      if (cushions) tmp.m.compose(k.p, k.q, tmp.s.setScalar(w * (i < 8 ? 0.72 : 0)));
       else tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spine?.placed ? 1.04 : spec.feathers ? 1.11 : 1.03)));
       bend.setXYZ(i, k.bx, k.by, k.chest);
       turns.setXYZ(i, k.a, k.b, k.l);
@@ -312,15 +312,16 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     if (contact.current) {
       for (let i = 0; i < count; i++) {
         const k = links[i]!;
-        const near = Math.max(0, 1 - (k.p.y + 0.5 - k.w * 0.5) * 2);
-        contact.current.setMatrixAt(i, tmp.m.makeScale(k.w * 1.5 * near, 1, k.w * 1.5 * near).setPosition(k.p.x, -0.485, k.p.z));
+        const near = Math.max(0, 1 - (k.p.y + 0.5 - k.w * 0.5) * 2.2);
+        const wide = k.w * (cushions ? 2.1 : 1.5) * near;
+        contact.current.setMatrixAt(i, tmp.m.makeScale(wide, 1, wide).setPosition(k.p.x, -0.485, k.p.z));
       }
       contact.current.count = count;
       contact.current.instanceMatrix.needsUpdate = true;
       if (fire.current) {
         for (let i = 0; i < count; i++) {
           const k = links[i]!;
-          const r = k.w * 4.2 * Math.max(0, 1 - (k.p.y + 0.5 - k.w * 0.5));
+          const r = k.w * (cushions ? 5.5 : 4.2) * Math.max(0, 1 - (k.p.y + 0.5 - k.w * 0.5));
           fire.current.setMatrixAt(i, tmp.m.makeScale(r, 1, r).setPosition(k.p.x, -0.488, k.p.z));
         }
         fire.current.count = count;
@@ -473,7 +474,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       <instancedMesh ref={plates} args={[plateGeo, plateMat, MAX]} customDepthMaterial={turnShade()} castShadow receiveShadow frustumCulled={false} />
       {glowGeo && <instancedMesh ref={glowPlates} args={[glowGeo, turning(iceHaloMat()), MAX]} frustumCulled={false} />}
       <instancedMesh ref={contact} args={[CONTACT, spec.particles === 'embers' ? emberContact() : contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
-      {spec.particles === 'embers' && !low && <instancedMesh ref={fire} args={[CONTACT, fireMat(), MAX]} frustumCulled={false} />}
+      {spec.particles === 'embers' && !low && <instancedMesh ref={fire} args={[CONTACT, fireMat(!!spine), MAX]} frustumCulled={false} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={calm} />}
       <mesh ref={spike} geometry={spec.feathers ? tailPlume(low) : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow>
         {spec.feathers && !low && <mesh geometry={plumeHalo()} material={M.halo} renderOrder={2} />}
@@ -573,7 +574,7 @@ const turnShade = () => shared('turn-shade', () => turning(new THREE.MeshDepthMa
 const CONTACT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const contactMat = () => shared('dragon-contact', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#1a0e06', opacity: 0.45 }));
 const emberContact = () => shared('dragon-contact-ember', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#8a3a08', opacity: 0.4 }));
-const fireMat = () => shared('dragon-fire', () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#ff9a3a', opacity: 0.1 }));
+const fireMat = (posed: boolean) => shared(`dragon-fire-${posed}`, () => new THREE.MeshBasicMaterial({ map: softDot(), transparent: true, depthWrite: false, color: '#ff9a3a', opacity: posed ? 0.17 : 0.1 }));
 const UP = new THREE.Vector3(0, 1, 0);
 const INV = new THREE.Quaternion();
 /** How much each block leans into its neighbours, so a turning body closes up into wedges instead of gapping. */
