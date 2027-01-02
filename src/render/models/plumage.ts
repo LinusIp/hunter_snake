@@ -39,7 +39,7 @@ const COLS = [-1, -0.965, -0.86, -0.5, -0.09, 0, 0.09, 0.5, 0.86, 0.965, 1];
 /** and what low quality makes do with */
 const FEW = [-1, -0.7, 0, 0.7, 1];
 /** Builds thick, rounded blades from their traced outlines; `at` places a blade's point (x, y, height) in the mesh. */
-function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0, low = false): THREE.BufferGeometry {
+export function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0, low = false): THREE.BufferGeometry {
   const ROWS = low ? 7 : 16;
   const P: number[] = [];
   const C: number[] = [];
@@ -127,7 +127,7 @@ function blades(list: Blade[], thick: number, at: (x: number, y: number, h: numb
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** A soft light round the blades that end bright: flat skirts that fade out from their edges. */
-function halo(list: Blade[], reach: number, at: (x: number, y: number, h: number) => V): THREE.BufferGeometry {
+export function halo(list: Blade[], reach: number, at: (x: number, y: number, h: number) => V): THREE.BufferGeometry {
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -220,7 +220,7 @@ export const wingArm = (far = false, low = false) => geo(`plumage-arm-${far}-${l
  * at its tip (0 quill colour, 0.5 middle, 1 tip colour), how much its first edge falls towards the quill colour (-1: the paint is mirrored), then stations from quill to tip: the middle of the leaf
  * and half its width, as a vector from the middle to one edge.
  */
-type Leaf = [number, number, number, number[][], tile?: number];
+export type Leaf = [number, number, number, number[][], tile?: number];
 // --- traced leaves
 const TRACED: Record<string, Leaf> = {
   A: [0.5, 0, 0, [[0.141, 0.416, -0.45, 0, 0, 0], [0.186, 0.485, -0.375, -0.046, -0.004, 0.022], [0.23, 0.545, -0.289, -0.084, 0, 0.038], [0.279, 0.601, -0.184, -0.119, 0.014, 0.049], [0.328, 0.646, -0.062, -0.148, 0.044, 0.055], [0.375, 0.674, 0.07, -0.163, 0.081, 0.059], [0.426, 0.728, 0.205, -0.172, 0.083, 0.058], [0.49, 0.781, 0.325, -0.145, 0.055, 0.048], [0.515, 0.841, 0.431, -0.123, 0.038, 0.044], [0.535, 0.91, 0.502, -0.086, 0.021, 0.031], [0.54, 0.973, 0.543, -0.043, 0.005, 0.014], [0.517, 1.024, 0.568, -0.021, -0.001, 0.005], [0.495, 1.043, 0.579, 0, 0, 0]]],
@@ -244,7 +244,7 @@ const LEAF_FULL: [number, number][] = [[-1, 0], [-0.975, 0.5], [-0.87, 0.9], [-0
 /** the same for low quality, in eight points */
 const LEAF_LOW: [number, number][] = [[-1, 0], [-0.72, 0.95], [-0.08, 1.1], [0.08, 0.7], [0.72, 0.9], [1, 0], [0.55, -0.9], [-0.55, -0.9]];
 /** Thick soft clay leaves, `fine` thinner towards their tips. `leaf` = along, across, quill tone, tip tone; `tile` = its place in the painting, or -1. */
-function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.036, N = 30, LEAF = LEAF_FULL, fine = 0): THREE.BufferGeometry {
+export function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.036, N = 30, LEAF = LEAF_FULL, fine = 0): THREE.BufferGeometry {
   const M = LEAF.length;
   const P: number[] = [];
   const L: number[] = [];
@@ -310,7 +310,7 @@ function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.036, N = 30, LE
   g.computeVertexNormals();
   return g;
 }
-const mirror = ([t0, t1, lean, st, tile]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!]), tile];
+export const mirror = ([t0, t1, lean, st, tile]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!]), tile];
 const traced = (...k: string[]): Leaf[] => k.map((n) => { const [a, b, c, d] = TRACED[n]!; return [a, b, c, d, PAINTED.indexOf(n)]; });
 /** a low-quality leaf's loops and the points round each */
 const coarse = (low: boolean): [number, typeof LEAF_FULL] => low ? [7, LEAF_LOW] : [30, LEAF_FULL];
@@ -318,7 +318,7 @@ const coarse = (low: boolean): [number, typeof LEAF_FULL] => low ? [7, LEAF_LOW]
  * The crest: a flame swept up and back from the forehead gem; head space. The concept shows the far side's leaves
  * nearly edge on; from behind, in `play`, the near side's stand there in their place, so that the flame is full.
  */
-export const crest = (horned: boolean, low = false, play = false) => geo(`plumage-crest-${horned}-${low}-${play}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : play ? [...traced('A', 'B', 'C', 'D', 'E', 'F', 'G'), ...traced('A', 'B', 'C').map(mirror)] : traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'), ([x]) => [x! * 2, 0.6, -1], 0.032, ...coarse(low)));
+export const crest = (low = false, play = false) => geo(`plumage-crest-${low}-${play}`, () => leaves(play ? [...traced('A', 'B', 'C', 'D', 'E', 'F', 'G'), ...traced('A', 'B', 'C').map(mirror)] : traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'), ([x]) => [x! * 2, 0.6, -1], 0.032, ...coarse(low)));
 /** A fan of small leaves behind each cheek. */
 export const earFans = (low = false) => geo(`plumage-ears-${low}`, () => { const l = traced('e1', 'e2', 'e3', 'e4', 'e5'); return leaves([...l, ...l.map(mirror)], ([x]) => [x!, 0.1, -1], 0.028, ...coarse(low)); });
 
@@ -579,54 +579,17 @@ export function embered(m: THREE.MeshStandardMaterial): THREE.MeshStandardMateri
   return m;
 }
 
-/**
- * The feathered dragons' body clay: blocks curve with the spine instead of only wedging, the belly is satin
- * gilding with a fine sparkle, and the joints sink into a deep warm shade.
- */
-export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string, paint = false): THREE.MeshStandardMaterial {
+/** The Phoenix's body clay: `gild` on its pillows. */
+export function gilded(m: THREE.MeshStandardMaterial): void {
   const own = m.onBeforeCompile;
   if (m instanceof THREE.MeshPhysicalMaterial) m.sheen = 0.1;
-  const u = { gGlow: { value: glow }, gWarm: { value: new THREE.Color(warm) }, tPaint2: paintMap() };
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend.xy, position.xy);', `transformed.z *= 1.0 + dot(bend.xy, position.xy);${paint ? '' : '\ntransformed.xy -= bend.xy * position.z * position.z * 0.36;'}`);
-    if (paint) return gild(s);
-    // the belly meets the back at one height: cut the colours there in the shader, crisper than the mesh could
-    s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'gBelly').replaceAll('vRegion.g', '0.0')
-      .replace('#include <common>', `#include <common>
-        uniform float gGlow; uniform vec3 gWarm;${STUDIO}
-        #define gBelly smoothstep(-0.21, -0.23, vClayP.y)
-        #define gSeam smoothstep(0.11, 0.0, abs(vClayP.y + 0.22))`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - 0.1, 0.36, gBelly);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.1, gBelly);')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec3 gp = vClayP * 46.0;
-        float fine = sNoise(gp) * 0.6 + sNoise(gp * 1.9) * 0.4 - 0.5;
-        normal = normalize(normal + sBump(normal, gp) * mix(0.05, 0.2, gBelly));
-        float lit = sKey(normal);
-        float ember = min(1.0, gGlow * 2.0);
-        vec3 inShade = mix(vec3(0.86, 0.62, 0.5), vec3(1.0, 0.68, 0.3), gBelly);
-        vec3 inLight = mix(vec3(0.94, 0.92, 0.9), vec3(1.0, 1.1, 0.98), gBelly);
-        diffuseColor.rgb *= mix(vec3(1.0), mix(inShade, inLight, lit), ember);
-        diffuseColor.rgb *= 1.0 + fine * sNear(gp) * mix(vec3(0.2), mix(vec3(0.35), vec3(0.2, 0.6, 1.5), ember), gBelly); // in a strong light only a change of hue shows
-        // both clays deepen where they turn in to a joint: along the seam, and where block meets block
-        float joint = max(gSeam * mix(0.15, 1.0, gBelly), smoothstep(0.385, 0.475, abs(vClayP.z)));
-        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.72, 0.5, 0.4), vec3(0.96, 0.68, 0.32), gBelly), joint * (0.35 + 0.65 * ember));
-        diffuseColor.rgb *= 1.0 + vRegion.b * (1.0 - gBelly) * lit * ember * vec3(0.25, 0.8, 0.7);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float spark = smoothstep(0.74, 0.9, sNoise(gp * 1.5)) * sNear(gp * 1.2);
-        vec3 shine = mix(diffuseColor.rgb, mix(vec3(1.0), vec3(1.0, 0.9, 0.56), ember), 0.7 * gBelly);
-        totalEmissiveRadiance += shine * (sWindow(normal, mix(30.0, 48.0, gBelly)) * mix(0.2, 0.85, gBelly) + gBelly * 0.1 * sWindow(normal, 7.0) + spark * gBelly * 0.34 * (0.2 + 1.3 * lit)) * (0.3 + 0.7 * ember);
-        totalEmissiveRadiance += gWarm * gBelly * (1.0 - 0.7 * lit) * gGlow * 0.5; // its shade stays warm
-        // the gold throws its light back onto the clay beside it
-        float beside = smoothstep(-0.22, -0.175, vClayP.y) * smoothstep(-0.03, -0.14, vClayP.y) * (1.0 - smoothstep(0.38, 0.47, abs(vClayP.z)));
-        totalEmissiveRadiance += gWarm * vec3(0.95, 0.5, 0.5) * beside * gGlow * (0.3 + 0.55 * vRegion.b) * smoothstep(-0.2, 0.7, normal.z);
-        totalEmissiveRadiance += gWarm * gGlow * (sEdge(normal, normalize(vViewPosition)) * 0.5 + sEmber(normal, normalize(vViewPosition)) * 1.1);`);
+    s.uniforms.tPaint2 = paintMap();
+    gild(s);
   };
   const key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => `${key}-gilded-${paint}`;
-  return m;
+  m.customProgramCacheKey = () => `${key}-gilded`;
 }
 /**
  * The Phoenix's own finish on its pillows (scripts/sculpt/phoenix-body.mjs), as the concept's studio lights them: satin

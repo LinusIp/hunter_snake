@@ -75,6 +75,16 @@ const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 
 const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\nvRegionRaw.a = min(1.0, region.a + bend.w * 1.6);\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
+// The same for a block that is a piece of a ring: bend.xy is how far it curves (radians) and which way.
+const RING_N = `vec3 rSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); float rTurn = length(bend.xy);
+vec2 rOut = rTurn > 1e-3 ? bend.xy / rTurn : vec2(0.0, 1.0); float rC = cos(position.z * rTurn); float rS = sin(position.z * rTurn);
+vec3 rN = objectNormal / rSize; float rU = dot(rN.xy, rOut);
+objectNormal = vec3(rN.xy + rOut * (rU * (rC - 1.0) - rN.z * rS), rU * rS + rN.z * rC) * rSize;`;
+const RING = `if (rTurn > 1e-3) {
+  vec3 q = position * rSize; float R = rSize.z / rTurn; float d = dot(q.xy, rOut);
+  transformed = vec3(q.xy + rOut * ((R + d) * rC - R - d), (R + d) * rS) / rSize;
+}`;
+
 /**
  * A dragon keeps its own colour in every land: green jungle light would turn red clay brown. The light sets how bright
  * it is and tints it a little, deep shade is lifted a touch, and glossy highlights stay as they are.
@@ -90,6 +100,19 @@ export const ownColour = (own: string): string => `
       }
       #include <opaque_fragment>`;
 
+/** The same for clay whose colours lie on its vertices. */
+export function keeping<T extends THREE.Material>(m: T): T {
+  const own = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    s.uniforms.uOwn = OWN;
+    s.fragmentShader = `uniform float uOwn;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', ownColour('diffuseColor.rgb'));
+  };
+  m.customProgramCacheKey = () => `${key}-keeping`;
+  return m;
+}
+
 /** Plain clay of one colour that keeps it the same way: the eyelids. */
 export function plainClay(color: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.58 });
@@ -102,7 +125,7 @@ export function plainClay(color: string): THREE.MeshStandardMaterial {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute, or bend into pieces of a `ring` */ bend?: boolean | 'ring'; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
@@ -111,8 +134,8 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uOwn: OWN });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegionRaw;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;');
-    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec4 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegionRaw;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;\n' + (o.bend === 'ring' ? RING : BEND) : '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;');
+    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec4 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (o.bend === 'ring' ? RING_N : BEND_N));
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\n// at a triangle\'s edge the weights can run past 0..1, which showed as dark specks along folds and outlines\nvarying vec4 vRegionRaw;\n#define vRegion clamp(vRegionRaw, 0.0, 1.0)\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -136,7 +159,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - ${o.rim!.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>`);
     };
   }
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${o.bend ?? false}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
   return m;
 }
 
@@ -160,7 +183,19 @@ export interface EyePaint {
   glow?: number;
   /** the phoenix family's big round eye (`roundEye`): where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
   look?: [number, number];
+  /** a relative's own version of it, painted without the Phoenix's rays and deep shade */
+  plain?: {
+    /** where the iris sits in its twin (-x), when the two differ */
+    look2?: [number, number];
+    /** the pupil's share of the iris (0.64), and its middle in iris radii, towards the nose and down (0.05, -0.02) */
+    pupil?: [size: number, x: number, y: number];
+    /** how far down the brow's shade reaches (0.5 of the disc) and how dark it is (0.75); the iris is then black above its middle too */
+    shade?: [number, number];
+    /** the catch lights of the near (+x) eye and of its twin: x (towards the nose), y (up), half width and half height as parts of the iris's, colour, and turn */
+    glints: [near: Glint[], far: Glint[]];
+  };
 }
+type Glint = [x: number, y: number, w: number, h: number, color: string, turn?: number];
 const eyeTex = new Map<string, THREE.CanvasTexture>();
 /** The eye as painted in the concept: a luminous ball, a ringed iris with a soft lower glow, pupil, catch lights. */
 export function eyeTexture(p: EyePaint, side = 1): THREE.Texture {
@@ -335,7 +370,8 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const [lx, ly] = p.look ?? [0, 0];
+  const own = p.plain;
+  const [lx, ly] = (side < 0 && own?.look2) || p.look || [0, 0];
   const R = S * (p.size ?? 0.19);
   // +x on the canvas is towards the nose
   const X = S / 2 + lx * S;
@@ -354,7 +390,7 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   g.fillStyle = ball;
   g.fillRect(0, 0, S, S);
   const H = R * 1.2;
-  oval(X, Y, R * 1.08, H * 1.06, '#fff4e4', 3); // a thin line of light round the iris
+  if (!own) oval(X, Y, R * 1.08, H * 1.06, '#fff4e4', 3); // a thin line of light round the iris
   oval(X, Y, R * 1.03, H * 1.025, p.rim, 2);
   const ir = g.createLinearGradient(0, Y - H, 0, Y + H);
   ir.addColorStop(0, p.rim);
@@ -373,43 +409,54 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   pool.addColorStop(1, `${p.iris[0]}00`);
   oval(X, Y, R, H, pool, 0);
   g.restore();
-  // fine rays in the glow, and the deep shade that the lid and the nose throw across it
-  g.save();
-  g.beginPath();
-  g.ellipse(X, Y, R * 0.97, H * 0.975, 0, 0, Math.PI * 2);
-  g.clip();
-  for (let i = 0; i < 46; i++) {
-    const w = (i / 46) * Math.PI * 2;
-    const r = 0.86 + 0.1 * Math.sin(i * 2.4);
-    g.globalAlpha = 0.1 + 0.08 * Math.sin(i * 5.1);
-    g.strokeStyle = i % 2 ? p.iris[0] : p.rim;
-    g.lineWidth = R * 0.045;
-    g.filter = 'blur(2px)';
+  if (!own) {
+    // fine rays in the glow, and the deep shade that the lid and the nose throw across it
+    g.save();
     g.beginPath();
-    g.moveTo(X + Math.cos(w) * R * 0.66, Y + Math.sin(w) * H * 0.68);
-    g.lineTo(X + Math.cos(w) * R * r, Y + Math.sin(w) * H * r);
-    g.stroke();
+    g.ellipse(X, Y, R * 0.97, H * 0.975, 0, 0, Math.PI * 2);
+    g.clip();
+    for (let i = 0; i < 46; i++) {
+      const w = (i / 46) * Math.PI * 2;
+      const r = 0.86 + 0.1 * Math.sin(i * 2.4);
+      g.globalAlpha = 0.1 + 0.08 * Math.sin(i * 5.1);
+      g.strokeStyle = i % 2 ? p.iris[0] : p.rim;
+      g.lineWidth = R * 0.045;
+      g.filter = 'blur(2px)';
+      g.beginPath();
+      g.moveTo(X + Math.cos(w) * R * 0.66, Y + Math.sin(w) * H * 0.68);
+      g.lineTo(X + Math.cos(w) * R * r, Y + Math.sin(w) * H * r);
+      g.stroke();
+    }
+    g.globalAlpha = 0.85;
+    const dim = g.createRadialGradient(X - R * 0.55, Y + H * 0.75, R * 0.95, X - R * 0.55, Y + H * 0.75, R * 2.1);
+    dim.addColorStop(0, `${p.rim}00`);
+    dim.addColorStop(0.6, `${p.rim}c0`);
+    dim.addColorStop(1, p.rim);
+    oval(X, Y, R, H, dim, 0);
+    g.globalAlpha = 1;
+    g.restore();
   }
-  g.globalAlpha = 0.85;
-  const dim = g.createRadialGradient(X - R * 0.55, Y + H * 0.75, R * 0.95, X - R * 0.55, Y + H * 0.75, R * 2.1);
-  dim.addColorStop(0, `${p.rim}00`);
-  dim.addColorStop(0.6, `${p.rim}c0`);
-  dim.addColorStop(1, p.rim);
-  oval(X, Y, R, H, dim, 0);
-  g.globalAlpha = 1;
-  g.restore();
-  oval(X + R * 0.05, Y - H * 0.02, R * 0.64, H * 0.67, p.pupil, 3);
+  const [size, px, py] = own?.pupil ?? [0.64, 0.05, -0.02];
+  oval(X + R * px, Y + H * py, R * size, H * (size + 0.03), p.pupil, 3);
+  if (own?.shade) {
+    const dark = g.createLinearGradient(0, Y - H * 0.55, 0, Y + H * 0.3);
+    dark.addColorStop(0, p.pupil);
+    dark.addColorStop(1, `${p.pupil}00`);
+    oval(X, Y, R * 0.99, H, dark, 2);
+  }
   // the brow's shade over the top of the eye
-  const shade = g.createLinearGradient(0, S * 0.24, 0, S * 0.5);
+  const [reach, deep] = own?.shade ?? [0.5, 0.75];
+  const shade = g.createLinearGradient(0, S * 0.24, 0, S * reach);
   shade.addColorStop(0, p.rim);
   shade.addColorStop(1, `${p.rim}00`);
-  g.globalAlpha = 0.75;
+  g.globalAlpha = deep;
   g.fillStyle = shade;
   g.filter = 'none';
-  g.fillRect(0, 0, S, S * 0.5);
+  g.fillRect(0, 0, S, S * reach);
   g.globalAlpha = 1;
-  oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * 0.3, R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
-  if (side > 0) {
+  if (own) for (const [x, y, w, h, color, turn] of own.glints[side > 0 ? 0 : 1]) oval(X + R * x, Y - H * y, R * w, H * h, color, 2, turn);
+  else oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * 0.3, R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
+  if (side > 0 && !own) {
     g.globalAlpha = 0.75;
     oval(X - R * 0.46, Y - H * 0.48, R * 0.19, H * 0.15, '#e39452', 2);
     g.globalAlpha = 1;

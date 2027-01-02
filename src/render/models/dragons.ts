@@ -30,6 +30,8 @@ export interface DragonSpec {
   crest?: [string, string, string];
   /** a relative of the Phoenix with horns and dressing of its own (kin/) */
   kin?: KinName;
+  /** warm light bounced into the feathered head's shade (0.26) */
+  glow?: number;
   /** wing arm colours, root and tip */
   arm?: [string, string];
   particles?: Look['particles'];
@@ -76,15 +78,18 @@ export const PHOENIX: DragonSpec = {
 };
 export const SHADOW: DragonSpec = {
   ...PHOENIX,
-  block: 'phoenix-body',
-  clay: { top: '#35323d', under: '#35323d', cavity: '#121016' },
-  ink: { top: '#121016', under: '#121016', cavity: '#121016', accent: '#121016' },
-  crest: undefined,
-  body: { top: '#34313c', under: '#8a35c8', cavity: '#15121a' },
+  head: 'shadow-head',
+  block: 'shadow-body',
+  clay: { top: '#403f54', under: '#4d2070', cavity: '#14121b', accent: '#9193ae' },
+  body: { top: '#332f4e', under: '#a63ff3', cavity: '#9a58ff' },
+  ink: { top: '#0b090f', under: '#1a0c24', cavity: '#0b090f' },
   horn: { top: '#3a3641', under: '#2c2933', cavity: '#121016', accent: '#4a4553' },
-  eye: { ball: ['#f3e2ff', '#b98ad0'], iris: ['#ff5fe0', '#8a1fae'], rim: '#3a0850', pupil: '#16041f', size: 0.36 },
-  feathers: ['#2c2935', '#7a2fc0', '#d68aff'],
-  arm: ['#33303b', '#211e28'],
+  eye: { ball: ['#dc9cf0', '#9050c4'], iris: ['#f23cb4', '#6a0a5a'], rim: '#1e0320', pupil: '#0a0309', size: 0.205, look: [0.115, 0.03],
+    plain: { look2: [0.145, 0.03], glints: [[[-0.4, 0.3, 0.2, 0.217, '#fff4fb', 0.35], [0.48, 0.1, 0.19, 0.206, '#fff4fb', 0.35]], [[-0.46, 0.22, 0.2, 0.217, '#fff4fb', -0.35]]] } },
+  eyeAt: { p: [0.29, 0.1, -0.225], r: [0.182, 0.225, 0.1], yaw: -0.55 },
+  feathers: ['#38294f', '#7c26ea', '#c44ff8'],
+  crest: undefined,
+  arm: ['#332b47', '#2e2742'],
   breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
   kin: 'shadow',
   particles: 'wisps',
