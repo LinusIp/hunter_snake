@@ -106,6 +106,10 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 - `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
 - `crystals.ts` (Glacier's ice), `frost.ts` (its snow clay, frosted webs and eye, painted for whatever head and wing
   load) and `plumage.ts` (feather wings, crests, tail plumes) are built at run time.
+- The Phoenix's crest and ear leaves carry the concept's own brushwork: `leafpaint.ts` holds it as a small grid of tone
+  and light per leaf. Its clay, leaves, gem and gilding (`STUDIO` in `plumage.ts`) add the concept's key light and
+  window in view space, so edges keep their highlight under any sun. In a strong light the tone mapping hides changes
+  of brightness: grain and shading there have to change the hue.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):

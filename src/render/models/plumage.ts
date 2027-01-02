@@ -338,20 +338,20 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false): 
         }
         // the tones lie in washes with soft edges
         float wash = lx * 6.0;
-        lx = mix(lx, (floor(wash) + smoothstep(0.32, 0.68, fract(wash))) / 6.0, 0.6);
+        lx = mix(lx, (floor(wash) + smoothstep(0.32, 0.68, fract(wash))) / 6.0, 0.8);
         vec3 fc = mix(mix(f0, f1, smoothstep(0.0, 0.5, lx)), f2, smoothstep(0.5, 1.0, lx)) * lv;
         // the midrib: a fine line in a deeper shade of the leaf's own colour, its raised side catching the light
         float ribbed = smoothstep(0.03, 0.12, lt) * smoothstep(0.97, 0.8, lt);
-        fc *= mix(vec3(1.0), vec3(0.72, 0.42, 0.28), smoothstep(0.07, 0.02, abs(ls - 0.01)) * ribbed);
-        fc *= 1.0 + 0.14 * smoothstep(0.045, 0.07, -ls) * smoothstep(0.17, 0.09, -ls) * ribbed;
+        fc *= mix(vec3(1.0), mix(vec3(0.5, 0.22, 0.16), vec3(0.78, 0.5, 0.3), smoothstep(0.3, 0.8, lx)), smoothstep(0.075, 0.025, abs(ls - 0.01)) * ribbed);
+        fc *= 1.0 + 0.3 * smoothstep(0.045, 0.07, -ls) * smoothstep(0.17, 0.09, -ls) * ribbed;
         diffuseColor.rgb *= fc;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + sBump(normal, vLeafP * 95.0) * 0.06);
-        diffuseColor.rgb *= mix(vec3(0.7, 0.52, 0.34), vec3(0.82, 0.82, 0.68), sKey(normal)) * vec3(1.0, 1.0, 1.0 - 0.35 * smoothstep(0.25, 0.6, lx));`)
+        diffuseColor.rgb *= mix(vec3(0.74, 0.5, 0.34), vec3(0.82, 0.82, 0.68), sKey(normal)) * vec3(1.0, 1.0, 1.0 - 0.35 * smoothstep(0.25, 0.6, lx));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += fc * (fGlow + vec3(0.34, 0.26, 0.1) * smoothstep(0.45, 1.0, lx));
         totalEmissiveRadiance += diffuseColor.rgb * sWindow(normal, 22.0) * 0.16;
-        totalEmissiveRadiance += f1 * vec3(1.1, 0.9, 0.6) * sEmber(normal, normalize(vViewPosition)) * 0.8;`);
+        totalEmissiveRadiance += f1 * vec3(1.2, 1.0, 0.6) * pow(sEmber(normal, normalize(vViewPosition)), 2.2) * 2.4;`);
   };
   m.customProgramCacheKey = () => 'leaf-clay';
   return m;
