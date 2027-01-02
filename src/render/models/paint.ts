@@ -1,17 +1,14 @@
 /**
- * The Phoenix's painting, laid on its clay as the concept shows it (docs/concepts/03-phoenix.webp). One small atlas,
- * written by scripts/sculpt/phoenix-paint.py: the face unrolled about the skull, a tile per crest and ear leaf, and a
- * ball each of the red and the gilded clay as the concept's studio lights them.
+ * The Phoenix's painting, laid on its clay as the concept shows it (docs/concepts/03-phoenix.webp). One small atlas:
+ * the face unrolled about the skull (written by scripts/sculpt/phoenix-paint.py), and a tile per crest and ear leaf.
  */
 import * as THREE from 'three';
 
 /** atlas size, then where its parts lie: x, y, width, height */
-const W = 256;
-const H = 320;
-const FACE = [0, 0, 256, 128];
-const LEAF = [0, 128, 64, 32]; // the first of 4 x 4
-const RED = [0, 256, 64, 64];
-const GOLD = [64, 256, 64, 64];
+const W = 1024;
+const H = 640;
+const FACE = [0, 0, 1024, 512];
+const LEAF = [0, 512, 64, 32]; // the first of 4 x 4
 /** the painted leaves, in the order of their tiles */
 export const PAINTED = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'e1', 'e2', 'e3', 'e4', 'e5'];
 
@@ -35,8 +32,6 @@ export const PAINT = `
   vec2 faceUv(vec3 p) { p.y += 0.25; return vec2(0.5 + atan(p.x, -p.z) / 4.7124, 0.45 - atan(p.y, length(p.xz)) / 2.9); }
   vec3 faceInk(vec3 p) { return ${at(FACE, 'faceUv(p)')}; }
   vec3 leafInk(float tile, vec2 uv) { float t = floor(tile + 0.5); vec2 c = vec2(mod(t, 4.0), floor(t / 4.0)) * vec2(64.0, 32.0); return texture2D(tPaint2, (vec2(${LEAF[0]}.0, ${LEAF[1]}.0) + c + clamp(uv * vec2(64.0, 32.0), vec2(0.5), vec2(63.5, 31.5))) / vec2(${W}.0, ${H}.0)).rgb; }
-  vec3 redBall(vec3 n) { return ${at(RED, '(n.xy * vec2(0.48, -0.48) + 0.5)')}; }
-  vec3 goldBall(vec3 n) { return ${at(GOLD, '(n.xy * vec2(0.48, -0.48) + 0.5)')}; }
   // the light that the (Khronos neutral) tone map turns into the colour c: without it bright oranges wash out
   vec3 unTone(vec3 c) {
     c = max(c, 0.0);

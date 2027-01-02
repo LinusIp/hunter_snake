@@ -544,7 +544,7 @@ function cushion(src: THREE.BufferGeometry, side: number, mat: THREE.Material, l
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const near = THREE.MathUtils.smoothstep(i, 8.5, 12); // the tail's own fire lights the last blocks
-    const under = side ? [0.75, 0.9, 0.35][i] ?? 0 : [0.8, 0.3, 0][i] ?? 0; // and the first lie in the head's shade
+    const under = side ? [0.55, 0.6, 0.25][i] ?? 0 : [0.8, 0.3, 0][i] ?? 0; // and the first lie in the head's shade
     if (side) c.setRGB(1 - 0.16 * under, 1 - 0.56 * under, 1 - 0.9 * under);
     else c.setRGB(1 + 0.1 * near - 0.2 * under, 1 + 0.4 * near - 0.42 * under, 1 + 0.5 * near);
     m.setColorAt(i, c);
