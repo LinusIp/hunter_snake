@@ -11,7 +11,7 @@ const slab = (x, y, z, hx, hy, hz, across, along, swell) => {
   return Math.hypot(Math.max(p, 0), Math.max(q, 0)) + Math.min(Math.max(p, q), 0) - along;
 };
 const back = (x, y, z) => slab(x, y - 0.155, z, 0.465, 0.325, 0.475, mix(0.17, 0.27, ss(0, 0.35, y)), 0.1, 0.03);
-const belly = (x, y, z) => slab(x, y + 0.3, z, mix(0.45, 0.4, ss(-0.25, -0.48, y)), 0.19, 0.475, 0.1, 0.085, 0.02);
+const belly = (x, y, z) => slab(x, y + 0.3, z, mix(0.45, 0.4, ss(-0.25, -0.48, y)), 0.19, 0.475, 0.1, 0.1, 0.035);
 export const block = (x, y, z) => smin(back(x, y, z), belly(x, y, z), 0.012);
 /** r = belly, g = the seam between the two, b = the rolled edges (the clay draws r and g crisply, from the seam's height) */
 export const blockPaint = (x, y, z, n) => {

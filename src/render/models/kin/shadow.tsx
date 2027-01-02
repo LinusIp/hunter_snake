@@ -20,9 +20,10 @@ const mesh = (P: number[], C: number[], I?: number[]) => {
 const none = () => geo('shadow-none', () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)));
 
 /** The horn's middle line and thickness in head space, solved from both horns of the card together. */
-const HORN: [...V, number][] = [[0.335, 0.4, -0.26, 0.17], [0.374, 0.5, -0.19, 0.165], [0.43, 0.6, -0.071, 0.145], [0.5, 0.67, 0.106, 0.122], [0.557, 0.735, 0.285, 0.102], [0.585, 0.835, 0.44, 0.075], [0.592, 0.945, 0.527, 0.046], [0.6, 1.065, 0.56, 0.01]];
+const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.15], [0.335, 0.42, -0.16, 0.17], [0.382, 0.51, -0.145, 0.165], [0.43, 0.6, -0.071, 0.145], [0.5, 0.67, 0.106, 0.122], [0.557, 0.735, 0.285, 0.102], [0.585, 0.835, 0.44, 0.075], [0.592, 0.945, 0.527, 0.046], [0.6, 1.065, 0.56, 0.01]];
 /** where one ring of horn ends and the next one starts, as fractions of its length */
-const RINGS = [0.22, 0.375, 0.52, 0.645];
+const RINGS = [0.3, 0.43, 0.56, 0.68];
+const DEEP = [1, 1, 0.6, 0.35];
 const horn = () => geo('shadow-horn', () => {
   const line = new THREE.CatmullRomCurve3(HORN.map(v), false, 'centripetal');
   const wide = new THREE.CatmullRomCurve3(HORN.map((h, i) => new THREE.Vector3(i, h[3], 0)), false, 'centripetal');
@@ -31,7 +32,7 @@ const horn = () => geo('shadow-horn', () => {
   ts.sort((a, b) => a - b);
   const M = 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [dark, body, edge] = ['#17151d', '#34323f', '#5a5768'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [dark, body, edge] = ['#121018', '#2a2836', '#5a566e'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -46,7 +47,7 @@ const horn = () => geo('shadow-horn', () => {
     const last = [...RINGS].reverse().find((r) => r < t) ?? 0;
     const k = (t - last) / (next - last);
     const ringed = t < RINGS[3]! + 0.02;
-    const groove = RINGS.reduce((m, r) => Math.max(m, 1 - Math.abs(r - t) / 0.007), 0);
+    const groove = RINGS.reduce((m, r, j) => Math.max(m, DEEP[j]! * (1 - Math.abs(r - t) / 0.007)), 0);
     const r = wide.getPoint(t).y * ((ringed ? 0.965 + 0.06 * k * k : 1) - 0.1 * groove);
     c.copy(body).lerp(edge, ringed ? 0.55 * k ** 4 : 0).lerp(edge, 0.35 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
     for (let j = 0; j <= M; j++) {
@@ -61,8 +62,10 @@ const horn = () => geo('shadow-horn', () => {
 });
 
 /** The crest: a pleated flame of glass-like clay, its ridge bright, its tip blue-white, and a smaller leaf each side. */
-type Station = [y: number, z: number, half: number];
-const BLADE: Station[] = [[0.27, -0.475, 0.004], [0.36, -0.44, 0.052], [0.46, -0.385, 0.115], [0.55, -0.325, 0.165], [0.66, -0.2, 0.165], [0.79, -0.035, 0.112], [0.94, 0.17, 0.002]];
+type Station = [...V, half: number];
+const BLADE: Station[] = [[0, 0.265, -0.515, 0.004], [0, 0.36, -0.47, 0.05], [0, 0.46, -0.4, 0.115], [0, 0.55, -0.325, 0.16], [0, 0.66, -0.2, 0.158], [0, 0.79, -0.035, 0.1], [0, 0.94, 0.17, 0.002]];
+const LOBE: Station[] = [[0.05, 0.36, -0.36, 0.03], [0.1, 0.46, -0.25, 0.085], [0.145, 0.56, -0.14, 0.09], [0.185, 0.645, 0.01, 0.055], [0.21, 0.715, 0.14, 0.002]];
+type Tone = (t: number) => [edge: string, mid: string, ridge: string];
 const crest = () => geo('shadow-crest', () => {
   const [P, C]: [number[], number[]] = [[], []];
   const c = new THREE.Color();
@@ -70,37 +73,40 @@ const crest = () => geo('shadow-crest', () => {
     P.push(...a.toArray(), ...b.toArray(), ...d.toArray());
     for (const h of hex) C.push(...c.set(h).toArray());
   };
-  /** a leaf folded along its middle: stations from root to tip, `at` places (across, up, back, lift) */
-  const leaf = (st: Station[], at: (x: number, y: number, z: number, lift: number) => THREE.Vector3, tone: (t: number) => [edge: string, mid: string, ridge: string]) => {
-    const rows = st.map(([y, z, w], i) => {
-      const t = i / (st.length - 1);
+  /** a leaf folded along its middle, its face towards `n` */
+  const leaf = (st: Station[], steps: number, n: THREE.Vector3, tone: Tone) => {
+    const line = new THREE.CatmullRomCurve3(st.map(v), false, 'centripetal');
+    const half = new THREE.CatmullRomCurve3(st.map((k, i) => new THREE.Vector3(i, k[3], 0)), false, 'centripetal');
+    const rows = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const p = line.getPoint(t);
+      const w = Math.max(0.002, half.getPoint(t).y);
+      const across = line.getTangent(t).cross(n).normalize();
+      const at = (s: number, lift: number) => p.clone().addScaledVector(across, s * w).addScaledVector(n, lift);
       const rise = Math.min(0.06, w * 0.45) + 0.012;
-      return { t, p: [-1, -0.5, 0, 0.5, 1].map((s) => at(s * w, y, z, (1 - Math.abs(s)) * rise + 0.012)), back: [-1, 0, 1].map((s) => at(s * w, y, z, s ? 0 : -Math.min(0.05, w * 0.4) - 0.01)) };
+      return { t, p: [-1, -0.5, 0, 0.5, 1].map((s) => at(s, (1 - Math.abs(s)) * rise + 0.012)), back: at(0, -Math.min(0.05, w * 0.4) - 0.01) };
     });
     const col = (t: number, j: number) => { const [e, m, r] = tone(t); return [e, m, r, m, e][j]!; };
-    for (let i = 0; i < rows.length - 1; i++) {
+    for (let i = 0; i < steps; i++) {
       const [a, b] = [rows[i]!, rows[i + 1]!];
       for (let j = 0; j < 4; j++) {
         tri(a.p[j]!, b.p[j]!, a.p[j + 1]!, col(a.t, j), col(b.t, j), col(a.t, j + 1));
         tri(a.p[j + 1]!, b.p[j]!, b.p[j + 1]!, col(a.t, j + 1), col(b.t, j), col(b.t, j + 1));
       }
-      const [A, B] = [[a.p[0]!, a.back[1]!, a.p[4]!], [b.p[0]!, b.back[1]!, b.p[4]!]];
+      const [A, B] = [[a.p[4]!, a.back, a.p[0]!], [b.p[4]!, b.back, b.p[0]!]];
       for (let j = 0; j < 2; j++) {
-        tri(A[j]!, A[j + 1]!, B[j]!, tone(a.t)[0], tone(a.t)[1], tone(b.t)[0]);
-        tri(A[j + 1]!, B[j + 1]!, B[j]!, tone(a.t)[1], tone(b.t)[1], tone(b.t)[0]);
+        tri(A[j]!, B[j]!, A[j + 1]!, tone(a.t)[j ? 1 : 0], tone(b.t)[j ? 1 : 0], tone(a.t)[j ? 0 : 1]);
+        tri(A[j + 1]!, B[j]!, B[j + 1]!, tone(a.t)[j ? 0 : 1], tone(b.t)[j ? 1 : 0], tone(b.t)[j ? 0 : 1]);
       }
     }
   };
   const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.smoothstep(t, 0, 1)).getHexString()}`;
-  const n = new THREE.Vector3(0, 0.5, -0.86); // out of the blade's face
-  // the spline through the stations keeps the outline round
-  const smooth = (st: Station[], k: number): Station[] => { const s = new THREE.CatmullRomCurve3(st.map(v), false, 'centripetal'); return Array.from({ length: k + 1 }, (_, i) => { const p = s.getPoint(i / k); return [p.x, p.y, Math.max(0.002, p.z)]; }); };
-  leaf(smooth(BLADE, 14), (x, y, z, h) => new THREE.Vector3(x, y, z).addScaledVector(n, h), (t) => [mix('#8a2fe8', '#8fa0ff', (t - 0.6) * 3), mix('#b352f4', '#c9d2ff', (t - 0.55) * 2.6), mix('#f3b4ff', '#ffffff', (t - 0.4) * 2)]);
-  for (const s of [1, -1]) leaf(smooth([[0.36, -0.42, 0.02], [0.46, -0.3, 0.06], [0.57, -0.15, 0.075], [0.66, 0, 0.05], [0.715, 0.13, 0.002]], 8), (x, y, z, h) => new THREE.Vector3(s * (0.03 + 0.19 * Math.min(1, (y - 0.36) / 0.34)) + x * 0.85, y - s * x * 0.6, z + 0.02).addScaledVector(n, h), (t) => [mix('#6a22d0', '#9a4af0', t), mix('#8a35ea', '#b070ff', t), mix('#a655f4', '#d8a0ff', t)]);
+  leaf(BLADE, 14, new THREE.Vector3(0, 0.5, -0.86), (t) => [mix('#6c10d0', '#6f86ff', (t - 0.62) * 3.2), mix('#9426ea', '#a8b8ff', (t - 0.6) * 2.8), mix('#e88af8', '#eceaff', (t - 0.55) * 2.4)]);
+  for (const s of [1, -1]) leaf(LOBE.map(([x, y, z, w]): Station => [x * s, y, z, w]), 9, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#4a10b8', '#6c2ce0', t), mix('#6418d6', '#8444f0', t), mix('#8430e8', '#b070fa', t)]);
   return mesh(P, C);
 });
 const crestMat = (low: boolean) => shared(`shadow-crest-${low}`, () => {
-  const o = { vertexColors: true, roughness: 0.35, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.34 };
+  const o = { vertexColors: true, roughness: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.22 };
   const m = low ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.4, clearcoatRoughness: 0.3 });
   // it glows in its own colours
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;'); };
@@ -130,7 +136,7 @@ const glowMat = () => shared('shadow-glow', () => {
 const Head = ({ low }: { low: boolean }) => (
   <>
     <mesh geometry={crest()} material={crestMat(low)} castShadow />
-    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.06, 0.8, 0.12], 0.75, '#3a3cff']])} material={glowMat()} frustumCulled={false} />}
+    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.08, 0.78, 0.14], 1.0, '#181878']])} material={glowMat()} frustumCulled={false} />}
   </>
 );
 
