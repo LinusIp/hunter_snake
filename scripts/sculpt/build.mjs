@@ -17,12 +17,13 @@ function jawed(m, H) {
   m.morph2 = new Float32Array(P.length);
   for (let i = 0; i < P.length; i += 3) m.morph2.set(H.browMove(P[i], P[i + 1], P[i + 2]), i);
   const a = 0.5;
+  const shut = H.press ? 1.06 : 0.95; // pressed a little into each other, so no slit shows
   for (let i = 0; i < P.length; i += 3) {
     const w = H.jaw(P[i + 1], P[i + 2], P[i]);
     const lift = H.press ? H.press(P[i + 1], P[i + 2]) : H.SLOT * (H.seal ? H.seal(P[i + 1], P[i + 2], P[i]) : w);
-    P[i + 1] += lift * 0.95;
+    P[i + 1] += lift * shut;
     if (!w) continue;
-    const y = P[i + 1] - lift * 0.95 - H.HINGE[0];
+    const y = P[i + 1] - lift * shut - H.HINGE[0];
     const z = P[i + 2] - H.HINGE[1];
     const t = a * w;
     m.morph[i + 1] = y * Math.cos(t) + z * Math.sin(t) - y;

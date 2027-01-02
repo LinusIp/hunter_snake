@@ -93,7 +93,7 @@ interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number;
 export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, roughness: 0.48, sheen: 0, gloss: 0.5 });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
@@ -105,7 +105,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       arm: featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low),
       clay, chain, lid, web,
       halo: haloMat(spec.particles === 'embers' ? '#ffd777' : (spec.feathers?.[2] ?? '#fff'), spec.particles === 'embers' ? 0.75 : 0.35),
-      horn: sculptClay(spec.horn, { low, roughness: 0.42, metalness: 0.12, sheen: 0.05 }),
+      horn: sculptClay(spec.horn, { low, roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.65 }),
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
       bone: sculptClay(spec.bone, { low }),
       eye: eyeMaterial(spec.eye),

@@ -75,7 +75,7 @@ const BEND = 'transformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) 
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
@@ -99,7 +99,14 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       .replace('#include <emissivemap_fragment>', o.glow ? `#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayC * vec3(1.0, 0.62, 0.36) * ${o.glow.toFixed(3)} * (0.75 - 0.5 * normal.y) * (1.0 - vRegion.g) * (0.3 + 0.7 * occ);` : '#include <emissivemap_fragment>')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;\n#ifdef USE_SHEEN\nsheenSpecularIndirect *= occ * occ; sheenSpecularDirect *= occ;\n#endif');
   };
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}`;
+  if (o.rim) {
+    const plain = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {
+      plain(s, r);
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - ${o.rim!.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>`);
+    };
+  }
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
   return m;
 }
 
@@ -154,52 +161,71 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
     g.ellipse(X(u), Y(v), (ru * S) / 2, (rv * S) / 2, turn, 0, Math.PI * 2);
     g.fill();
   };
-  // the ball: brightest low in the middle, deep amber at the rim and under the lid
-  g.fillStyle = p.ball[1];
-  g.fillRect(0, 0, S, S);
-  const glow = g.createRadialGradient(X(-0.18), Y(-0.26), 0, X(-0.14), Y(-0.16), S * 0.44);
-  glow.addColorStop(0, p.ball[0]);
-  glow.addColorStop(0.3, p.ball[0]);
-  glow.addColorStop(1, p.ball[1]);
-  g.fillStyle = glow;
-  g.fillRect(0, 0, S, S);
   const [iu, iv] = iris.at;
   const [ru, rv] = iris.r;
-  // the iris: a fine dark rim, then orange glowing from below into near-black above
-  blob(iu, iv, ru * 1.03, rv * 1.02, 0, 2, p.rim);
+  // the ball: palest beside the iris and low down, deep at its far edge and under the lid
+  g.fillStyle = p.ball[1];
+  g.fillRect(0, 0, S, S);
+  const glow = g.createRadialGradient(X(0), Y(-0.34), 0, X(-0.02), Y(-0.22), S * 0.46);
+  glow.addColorStop(0, p.ball[0]);
+  glow.addColorStop(0.35, p.ball[0]);
+  glow.addColorStop(1, `${p.ball[0]}00`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, S, S);
+  // and dusky beyond the iris, towards the nose
+  const dusk = g.createLinearGradient(X(iu + ru * 0.5), 0, X(iu + ru * 1.1), 0);
+  dusk.addColorStop(0, `${p.iris[1]}00`);
+  dusk.addColorStop(1, p.iris[1]);
+  g.fillStyle = dusk;
+  g.fillRect(0, 0, S, S);
+  // the iris: a fine dark rim, then a ring of light from below that sinks into the dark above
+  blob(iu, iv, ru * 1.02, rv * 1.01, 0, 2, p.rim);
   const ir = g.createLinearGradient(0, Y(iv + rv), 0, Y(iv - rv));
   ir.addColorStop(0, p.pupil);
-  ir.addColorStop(0.28, p.rim);
-  ir.addColorStop(0.55, p.iris[1]);
+  ir.addColorStop(0.3, p.rim);
+  ir.addColorStop(0.5, p.iris[1]);
   ir.addColorStop(0.9, p.iris[0]);
-  blob(iu, iv, ru * 0.95, rv * 0.96, 0, 2.5, ir);
+  blob(iu, iv, ru * 0.95, rv * 0.955, 0, 2, ir);
+  blob(iu, iv + rv * 0.1, ru * 0.74, rv * 0.82, 0, 5, `${p.iris[1]}88`);
   // the slit: wide under the lid, closing to a point below
   g.filter = 'blur(2px)';
   g.fillStyle = p.pupil;
-  const top = iv + rv * 0.9;
-  const tip = iv - rv * 0.7;
-  const w = ru * 0.54;
+  const top = iv + rv * 0.95;
+  const tip = iv - rv * 0.66;
+  const w = ru * 0.5;
+  const pu = iu + ru * 0.06;
   g.beginPath();
-  g.moveTo(X(iu - w * 0.7), Y(top));
-  g.bezierCurveTo(X(iu - w * 1.15), Y(iv + rv * 0.3), X(iu - w * 0.85), Y(iv - rv * 0.5), X(iu), Y(tip));
-  g.bezierCurveTo(X(iu + w * 0.85), Y(iv - rv * 0.5), X(iu + w * 1.15), Y(iv + rv * 0.3), X(iu + w * 0.7), Y(top));
+  g.moveTo(X(pu - w * 1.1), Y(top));
+  g.bezierCurveTo(X(pu - w * 1.1), Y(iv + rv * 0.2), X(pu - w * 0.85), Y(iv - rv * 0.35), X(pu), Y(tip));
+  g.bezierCurveTo(X(pu + w * 0.85), Y(iv - rv * 0.35), X(pu + w * 1.1), Y(iv + rv * 0.2), X(pu + w * 1.1), Y(top));
   g.fill();
-  // the studio window in the cornea
-  blob(iu - ru * 0.55, iv + rv * 0.47, ru * 0.27, rv * 0.14, 0.3, 6, `rgba(${p.shine ?? '255,246,238'},0.88)`);
-  blob(iu + ru * 0.55, iv + rv * 0.24, ru * 0.07, rv * 0.1, 0.1, 3, `rgba(${p.shine ?? '255,226,200'},0.5)`);
-  blob(-0.4, 0.4, 0.3, 0.12, 0.2, 22, `rgba(${p.shine ?? '255,226,180'},0.5)`);
-  blob(-0.45, 0.42, 0.1, 0.075, -0.15, 7, `rgba(${p.shine ?? '255,244,226'},0.8)`);
-  // the lids' soft shade on the ball
-  const lid = g.createLinearGradient(0, Y(0.85), 0, Y(0.35));
-  lid.addColorStop(0, `${p.rim}4d`);
-  lid.addColorStop(1, `${p.rim}00`);
+  // the studio's window in the cornea, its echo across the slit, and a softer one on the ball
+  const window_ = (u: number, v: number, a: number, b: number, turn: number, blur: number, fill: string) => {
+    g.save();
+    g.translate(X(u), Y(v));
+    g.rotate(turn);
+    g.filter = `blur(${blur}px)`;
+    g.fillStyle = fill;
+    g.beginPath();
+    g.roundRect(-a * S / 2, -b * S / 2, a * S, b * S, Math.min(a, b) * S * 0.38);
+    g.fill();
+    g.restore();
+  };
+  const shine = p.shine ?? '255,232,218';
+  window_(iu - ru * 0.55, iv + rv * 0.46, ru * 0.33, rv * 0.16, 0.3, 5, `rgba(${shine},0.9)`);
+  window_(iu + ru * 0.62, iv + rv * 0.28, ru * 0.09, rv * 0.11, -0.35, 3, `rgba(${shine},0.5)`);
+  blob(-0.3, 0.38, 0.36, 0.11, 0.15, 16, `rgba(${shine},0.32)`);
+  window_(-0.46, 0.44, 0.13, 0.085, -0.2, 7, `rgba(${shine},0.8)`);
+  // the lid's soft shade on the ball, and the ball turning away at the rim of the opening
+  const lid = g.createLinearGradient(0, Y(0.85), 0, Y(0.5));
+  lid.addColorStop(0, `${p.ball[1]}cc`);
+  lid.addColorStop(1, `${p.ball[1]}00`);
   g.fillStyle = lid;
   g.fillRect(0, 0, S, S);
-  // and the ball turning away into the dark at the rim of the opening
-  const turn = g.createRadialGradient(X(0), Y(-0.05), S * 0.27, X(0), Y(0), S * 0.43);
+  const turn = g.createRadialGradient(X(0), Y(-0.05), S * 0.33, X(0), Y(0), S * 0.44);
   turn.addColorStop(0, `${p.rim}00`);
-  turn.addColorStop(0.6, `${p.rim}38`);
-  turn.addColorStop(1, `${p.rim}c0`);
+  turn.addColorStop(0.6, `${p.rim}30`);
+  turn.addColorStop(1, `${p.rim}b0`);
   g.fillStyle = turn;
   g.fillRect(0, 0, S, S);
   g.filter = 'none';
@@ -250,7 +276,7 @@ function paintBall(g: CanvasRenderingContext2D, S: number, p: EyePaint) {
 /** The material of an eye: glassy, or matter for the lens and the round eye, which carry their own catch lights. */
 export function eyeMaterial(p: EyePaint, side = 1): THREE.MeshPhysicalMaterial {
   const map = eyeTexture(p, side);
-  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.45, 0.35, 0.3, 0.3] : p.look ? [0.3, 0.15, 0.05, 0.26] : [0.12, 1, 0.05, 0.18];
+  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.7, 0, 0.3, 0.3] : p.look ? [0.3, 0.15, 0.05, 0.26] : [0.12, 1, 0.05, 0.18];
   return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
 }
 
