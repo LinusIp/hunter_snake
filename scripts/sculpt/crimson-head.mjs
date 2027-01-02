@@ -54,7 +54,7 @@ const CORNER = -0.33; // where the lips part; the smile runs on behind it as a g
 export const SLOT = 0.03;
 const brow = spline([[0.21, 0.25, -0.47, 0.11], [0.29, 0.3, -0.38, 0.107], [0.375, 0.344, -0.282, 0.103], [0.45, 0.372, -0.2, 0.104], [0.49, 0.325, -0.15, 0.085]], 24);
 const snoutTop = flow([[-1.06, -0.05], [-0.97, -0.03], [-0.87, -0.01], [-0.8, 0.008], [-0.7, 0.035], [-0.6, 0.075], [-0.45, 0.14]]);
-const snoutBot = flow([[-1.06, -0.565], [-0.94, -0.55], [-0.86, -0.525], [-0.78, -0.495], [-0.66, -0.463], [-0.5, -0.402], [-0.3, -0.385]]);
+const snoutBot = flow([[-1.06, -0.59], [-0.94, -0.565], [-0.86, -0.53], [-0.78, -0.495], [-0.66, -0.463], [-0.5, -0.402], [-0.3, -0.385]]);
 
 /** the muzzle: a soft loaf, narrower at the top, whose nose is domed; below the lips it is smaller and sits back */
 const NOSE = 0.25; // how far back the nose's dome begins
@@ -63,9 +63,9 @@ function muzzle(x, y, z) {
   const bot = snoutBot(z);
   const v = (2 * y - top - bot) / (top - bot);
   const below = ss(0.03, -0.015, y - mouthY(z)) * ss(-0.4, -0.75, z);
-  const back = ss(-0.87, -0.48, z);
-  const w = mix(mix(0.425, 0.44, back), mix(0.355, 0.24, back), ss(mix(-0.6, -0.5, back), mix(0.6, 0.8, back), v)) - 0.015 * below;
-  const nose = 1.045 - 0.075 * below;
+  const back = ss(-0.9, -0.5, z);
+  const w = mix(mix(0.42, 0.45, back), mix(0.345, 0.262, back), ss(mix(-0.6, -0.5, back), mix(0.6, 0.8, back), v)) - 0.015 * below;
+  const nose = 1.045 - 0.05 * below;
   const e = Math.max(0, (NOSE - nose - z) / NOSE, (z + 0.45) / 0.3);
   const h = (top - bot) / 2;
   const [A, B, C] = [3.1, v > 0 ? 3.8 : 2.8, 2.2];
@@ -138,11 +138,11 @@ function full(x, y, z) {
     d = smax(d, -Math.max((outside(u, v) - lash(a) * 0.95 - open * clamp(h - edge, 0, 0.09)) / Math.hypot(1, open), -h - 0.02), 0.025);
   }
   const n = nostril(x, y, z);
-  d = smax(d, -n, 0.05) - 0.006 * Math.exp(-(((n - 0.035) / 0.024) ** 2)); // with a soft raised rim
+  d = smax(d, -n, 0.05) - 0.0045 * Math.exp(-(((n - 0.035) / 0.024) ** 2)); // with a soft raised rim
   return [l, d];
 }
 /** the soft groove of the closed lips, and the dimple it curls up into */
-const crease = (x, y, z) => (0.008 * Math.exp(-((smile(y, z) / 0.026) ** 2)) * ss(-0.25, -0.29, z) + 0.026 * Math.exp(-(((y + 0.19) / 0.026) ** 2) - ((z + 0.258) / 0.018) ** 2)) * ss(0.25, 0.4, x + (z < -0.5 ? 1 : 0));
+const crease = (x, y, z) => (0.0065 * Math.exp(-((smile(y, z) / 0.026) ** 2)) * ss(-0.25, -0.29, z) + 0.026 * Math.exp(-(((y + 0.19) / 0.026) ** 2) - ((z + 0.258) / 0.018) ** 2)) * ss(0.25, 0.4, x + (z < -0.5 ? 1 : 0));
 export function head(X, y, z) {
   const x = Math.abs(X);
   const [l, e] = full(x, y, z);
