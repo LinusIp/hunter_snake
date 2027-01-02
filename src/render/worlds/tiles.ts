@@ -77,7 +77,7 @@ export function plateTile(c: C, rivet: C, o: { brass?: C } = {}): TileFn {
   return (k) => {
     k.box(tone(c, -0.1), 0, -0.27, 0, T, 0.46, T, { b: 0.06, mat: 'metal' });
     k.box(o.brass ?? c, 0, -0.04, 0, T - 0.02, 0.08, T - 0.02, { b: 0.4, mat: 'metal' });
-    for (const [x, z] of [[-0.37, -0.37], [0.37, -0.37], [-0.37, 0.37], [0.37, 0.37]] as const) k.dome(rivet, x, 0, z, 0.04, 0.025, 0.04, { seg: 7, mat: 'metal', noAo: true });
+    for (const [x, z] of [[-0.37, -0.37], [0.37, -0.37], [-0.37, 0.37], [0.37, 0.37]] as const) k.gem(rivet, x, 0.002, z, 0.042, 0.024, 0.042, { mat: 'metal', noAo: true });
     if (o.brass) {
       k.cyl(tone(o.brass, -0.2), 0, 0.005, 0, 0.18, 0.18, 0.01, { seg: 14, mat: 'metal' });
       k.cyl(tone(o.brass, 0.1), 0, 0.012, 0, 0.08, 0.08, 0.01, { seg: 12, mat: 'metal' });

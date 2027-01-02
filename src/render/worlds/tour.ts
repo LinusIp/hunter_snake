@@ -3,67 +3,22 @@
  * landmarks, walls with different silhouettes, ground detail, small animals, and a horizon all the way round.
  * Layered over the base styles in defs.ts and defs2.ts. Art direction: docs/worlds.md.
  */
-import * as THREE from 'three';
 import type { ThemeId } from '../../game/types.ts';
-import { hash, tone, type Kit } from './kit.ts';
-import type { TileFn, WorldCtx, WorldStyle } from './island.ts';
+import { tone } from './kit.ts';
+import type { WorldStyle } from './island.ts';
 import { capTile, flagTile, lavaTile, stoneTile } from './tiles.ts';
 import { range } from './common.ts';
-import { plan, type Spot } from './floors.ts';
+import { blooms, clump, floor, leaves, medal, R, stones, type Tour } from './tourkit.ts';
+import { TOURS2 } from './tour2.ts';
 import * as P from './props.ts';
 import * as W from './walls.ts';
 import * as L from './landmarks.ts';
 import * as A from './critters.ts';
 
-type C = THREE.ColorRepresentation;
-
-export interface Tour extends Partial<Omit<WorldStyle, 'tiles'>> {
-  /** tiles added after the base style's own */
-  more: TileFn[];
-  /** drawn behind the base backdrop */
-  horizon: (c: WorldCtx) => void;
-}
-
-/** A floor from a plan: the tile variants to choose from for each kind of spot. */
-function floor(seed: number, patch: number, by: Record<Spot, number[]>): (x: number, z: number) => number {
-  return (x, z) => {
-    const list = by[plan(x, z, seed, patch)];
-    return list[Math.floor(hash(x, z, seed + 7) * list.length)] as number;
-  };
-}
-
-/** A carved centre stone for plazas: a block with rings cut into it. */
-function medal(c: C, line: C, dot: C): TileFn {
-  return (k) => {
-    stoneTile(c, undefined, { side: tone(c, -0.14) })(k, 0.3);
-    // a compass star: four long points and four short, quiet enough not to pass for something to eat
-    const soft = tone(c, 0).lerp(new THREE.Color(line), 0.45);
-    for (let i = 0; i < 8; i++) k.at(0, 0, 0, (i * Math.PI) / 4, 1, () => k.box(i % 2 ? tone(c, 0).lerp(new THREE.Color(dot), 0.3) : soft, 0, 0.004, i % 2 ? 0.13 : 0.2, i % 2 ? 0.06 : 0.09, 0.008, i % 2 ? 0.26 : 0.4, { b: 0.1, noAo: true }));
-  };
-}
-
-// ---------------------------------------------------------------- ground detail
-const R = (v: number, i: number) => hash(Math.floor(v * 9973), i, 77) - 0.5;
-/** Blades of grass in a clump. */
-function clump(k: Kit, c: C, v: number, n = 5, h = 0.13) {
-  const x = R(v, 1) * 0.5;
-  const z = R(v, 2) * 0.5;
-  for (let i = 0; i < n; i++) k.cone(tone(c, R(v, i + 9) * 0.1), x + R(v, i + 20) * 0.2, h * 0.45, z + R(v, i + 30) * 0.2, 0.026, h * (0.8 + R(v, i) * 0.5), { seg: 3, mat: 'sway', noAo: true, rz: R(v, i + 40) * 0.8 });
-}
-function stones(k: Kit, c: C, v: number, n = 3) {
-  for (let i = 0; i < n; i++) k.ball(tone(c, R(v, i) * 0.06), R(v, 3) * 0.5 + R(v, i + 4) * 0.3, 0.01, R(v, 6) * 0.5 + R(v, i + 7) * 0.3, 0.05 + Math.abs(R(v, i + 9)) * 0.08, 0.035, 0.05, { seg: 6, noAo: true });
-}
-function leaves(k: Kit, cs: C[], v: number, n = 4) {
-  for (let i = 0; i < n; i++) k.ball(cs[i % cs.length] as C, R(v, i) * 0.8, 0.012, R(v, i + 5) * 0.8, 0.075, 0.01, 0.04, { seg: 5, ry: R(v, i + 9) * 9, noAo: true });
-}
-function blooms(k: Kit, cs: C[], v: number, n = 3) {
-  for (let i = 0; i < n; i++) k.at(R(v, i) * 0.7, 0, R(v, i + 4) * 0.7, i, 0.62, () => P.flower(k, cs[i % cs.length] as C, 1));
-}
-
 const TOURS: Partial<Record<ThemeId, Tour>> = {
   // ================================================================ 1-1 Green Valley
   VALLEY: {
-    more: [flagTile('#dccfb6', '#cabb9f', 4), medal('#dccfb6', '#c9543a', '#f2b134'), capTile('#8d5b36', '#6ea431', { tuft: '#56902a' }), capTile('#8d5b36', '#98c94a')],
+    more: [stoneTile('#ddd3bd', '#d0c5ad', { n: 2, side: '#bdb097' }), medal('#ddd3bd', '#c9543a', '#f2b134'), capTile('#8d5b36', '#6ea431', { tuft: '#56902a' }), capTile('#8d5b36', '#98c94a')],
     pick: floor(5, 0.33, { road: [2, 2, 2, 5], verge: [2, 3, 8], ring: [5], heart: [6], patch: [7, 7, 4], field: [0, 1, 0, 8] }),
     scorch: { tint: '#5c5238', variants: [0, 1, 4, 7, 8] },
     walls: {
@@ -212,8 +167,8 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 2 Emerald Jungle
   JUNGLE: {
-    more: [flagTile('#d9c79a', '#c6b285', 4), medal('#d9c79a', '#2fa08a', '#e9b949'), capTile('#5a4030', '#4f9440', { tuft: '#3f8036' }), capTile('#5a4030', '#9cc455'), stoneTile('#c98f58', '#b67e4a', { n: 5 }), flagTile('#7fae9a', '#d9c79a', 4)],
-    pick: floor(6, 0.38, { road: [8, 8, 4], verge: [3, 7], ring: [4, 9], heart: [5], patch: [6, 6, 7], field: [0, 7, 0, 1] }),
+    more: [flagTile('#d9c79a', '#c6b285', 4), medal('#d9c79a', '#2fa08a', '#e9b949'), capTile('#5a4030', '#4f9440', { tuft: '#3f8036' }), capTile('#5a4030', '#9cc455'), stoneTile('#8d7a58', '#7f6c4c', { n: 4 }), flagTile('#7fae9a', '#d9c79a', 4)],
+    pick: floor(6, 0.38, { road: [8, 8, 4], verge: [8, 7], ring: [4, 9], heart: [5], patch: [6, 6, 7], field: [0, 7, 0, 1] }),
     scorch: { tint: '#d8a872', variants: [0, 6, 7] },
     walls: {
       run: [W.masonry({ body: '#d0bf92', cap: '#a8562f', post: '#b8a77c', look: 'stone' }), W.hedge('#3a8a3c', '#ff6f91'), W.roots('#8a6040', '#55a344')],
@@ -245,7 +200,7 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
 
 /** The base style with its tour layered on. */
 export function withTour(id: ThemeId, base: WorldStyle): WorldStyle {
-  const t = TOURS[id];
+  const t = TOURS[id] ?? TOURS2[id];
   if (!t) return base;
   const { more, horizon, ...rest } = t;
   return {

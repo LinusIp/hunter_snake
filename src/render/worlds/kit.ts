@@ -73,7 +73,7 @@ const unit = {
   cone: (seg: number) => cached(`cone:${seg}`, () => clean(new THREE.ConeGeometry(1, 1, seg, 1))),
   ball: (seg: number) => cached(`ball:${seg}`, () => clean(new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * 0.7))))),
   dome: (seg: number) => cached(`dome:${seg}`, () => clean(new THREE.SphereGeometry(1, seg, Math.max(3, Math.round(seg * 0.4)), 0, Math.PI * 2, 0, Math.PI / 2))),
-  caps: (len: number, seg: number) => cached(`caps:${len.toFixed(2)}:${seg}`, () => clean(new THREE.CapsuleGeometry(1, len, 3, seg))),
+  caps: (len: number, seg: number) => cached(`caps:${len.toFixed(2)}:${seg}`, () => clean(new THREE.CapsuleGeometry(1, len, seg <= 6 ? 2 : 3, seg))),
   torus: (t: number, seg: number, arc: number) => cached(`tor:${t.toFixed(3)}:${seg}:${arc.toFixed(3)}`, () => clean(new THREE.TorusGeometry(1, t, 6, seg, arc))),
   rock: (detail: number) => cached(`rock:${detail}`, () => clean(new THREE.DodecahedronGeometry(1, detail), true)),
   ico: () => cached('ico', () => clean(new THREE.IcosahedronGeometry(1, 0), true)),

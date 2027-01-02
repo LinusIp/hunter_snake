@@ -535,7 +535,7 @@ export function FogOfWar({ state, radius }: { state: () => GameState; radius: nu
         depthWrite: false,
         uniforms: { uHead: { value: new THREE.Vector2() }, uR: { value: radius } },
         vertexShader: 'varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: 'uniform vec2 uHead; uniform float uR; varying vec2 vP; void main(){ float d = distance(vP, uHead); float a = smoothstep(uR, uR + 3.5, d); gl_FragColor = vec4(0.04,0.03,0.1, a * 0.82); }',
+        fragmentShader: 'uniform vec2 uHead; uniform float uR; varying vec2 vP; void main(){ float d = distance(vP, uHead); float a = smoothstep(uR, uR + 3.5, d); a *= 1.0 - smoothstep(12.0, 24.0, length(vP)); gl_FragColor = vec4(0.04,0.03,0.1, a * 0.82); }',
       }),
     [radius],
   );

@@ -144,6 +144,7 @@ const REEF: WorldStyle = {
     if (tall) k.box(tone('#8693a0', 0.03), 0.04, 0.74, 0.02, 0.78, 0.42, 0.8, { b: 0.45 });
     k.ball('#a3afba', 0.38, 0.06, 0.4, 0.15, 0.11, 0.13, { seg: 7 });
     k.ball('#7d8b96', -0.4, 0.05, 0.35, 0.12, 0.09, 0.11, { seg: 7 });
+    if (k.lite && hash(Math.floor(v * 9999), 8) < 0.45) return;
     const top = tall ? 0.95 : 0.54;
     const pick = Math.floor(v * 97) % 6;
     const col = ['#fb7a4a', '#b455d9', '#a55fd6', '#f472b6', '#fb923c', '#4f9a3c'][pick] as string;
@@ -185,11 +186,11 @@ const REEF: WorldStyle = {
         k.box('#95a2ad', 0, 1.5, 0, 2.2, 0.5, 0.75, { b: 0.4 });
         P.kelp(k, '#4f9a3c', 1.2);
       });
-    scatter(c, 14, 1, 5, (i) => P.branchCoral(k, ['#fb7a4a', '#f472b6', '#fb923c'][i % 3] as string, 1.1, bl(i)), { scale: [0.8, 1.3] });
+    scatter(c, 9, 1, 6, (i) => P.branchCoral(k, ['#fb7a4a', '#f472b6', '#fb923c'][i % 3] as string, 1.1, bl(i)), { scale: [0.8, 1.3] });
     scatter(c, 8, 1, 5, (i) => P.fanCoral(k, '#b455d9', 1.2, bl(20 + i)));
     scatter(c, 10, 1, 5, (i) => P.tubeSponge(k, '#a55fd6', 1, bl(40 + i)), { scale: [0.8, 1.2] });
-    scatter(c, 9, 1, 5, (i) => P.anemone(k, ['#f472b6', '#fb923c', '#fde047'][i % 3] as string, 1.2, bl(60 + i)));
-    scatter(c, 16, 2, 6, (i) => P.kelp(k, tone('#3f8f3a', (i % 3) * 0.04), 1.6 + (i % 3) * 0.5));
+    scatter(c, 6, 1, 5, (i) => P.anemone(k, ['#f472b6', '#fb923c', '#fde047'][i % 3] as string, 1.2, bl(60 + i)));
+    scatter(c, 11, 3, 7, (i) => P.kelp(k, tone('#3f8f3a', (i % 3) * 0.04), 1.6 + (i % 3) * 0.5));
     scatter(c, 4, 1, 3, (i) => P.starfish(k, i % 2 ? '#f97316' : '#fb7185', 1.2));
     sprinkle(c, 10, (i) => P.shell(k, ['#fde4cf', '#fbcfe8', '#fef3c7'][i % 3] as string));
     sprinkle(c, 20, () => P.pebbles(k, '#a3afba'));
