@@ -167,7 +167,7 @@ export function head(X, y, z) {
 /** region weights: r = underside colour (the jaw's and cheeks' undersides, half way), g = cavity (nostrils, mouth, sockets) */
 export function paint(X, y, z, n) {
   const x = Math.abs(X);
-  const deep = z < -0.85 || y < mouthY(z) + 0.02 ? ss(-0.02, mix(-0.05, -0.1, ss(-0.37, -0.3, y)), lump(x, y, z)) : 0;
+  const deep = z < -0.85 || y < mouthY(z) + 0.02 ? ss(-0.015, mix(-0.05, -0.115, ss(-0.37, -0.3, y)), lump(x, y, z)) : 0;
   const [u, v, h] = eyeLocal(x, y, z);
   const a = Math.atan2(v, u);
   const o = outside(u, v) - lash(a);

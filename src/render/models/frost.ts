@@ -6,7 +6,7 @@ import type { DragonSpec } from './dragons.ts';
  * Snow is white where it is lit and blue where it is not. Keeps how bright the clay came out, and a little of the
  * light's own colour, and takes the rest from the sheet: cool white, blue-violet half shade, deep slate blue.
  */
-export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the wing's shoulder joint is blue: its colour, round the part's own origin */ joint?: string, /** deepens the shade, for the rounder forms of the head */ deep = 0): T {
+export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the wing's shoulder is blue clay: its colour */ joint?: string, /** deepens the shade, for the rounder forms of the head */ deep = 0): T {
   const before = m.onBeforeCompile.bind(m);
   const key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
@@ -14,11 +14,11 @@ export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the win
     if (joint) s.uniforms.cJoint = { value: new THREE.Color(joint) };
     s.fragmentShader = `${joint ? 'uniform vec3 cJoint;\n' : ''}${s.fragmentShader}`.replace('#include <opaque_fragment>', `
       {
-        vec3 own = mix(mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r), cCavity, vRegion.g);
+        vec3 own = mix(mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r), ${deep ? 'mix(cCavity, vec3(0.085, 0.13, 0.23), smoothstep(-0.75, -0.85, vClayP.z))' : 'cCavity'}, vRegion.g);
         float L = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
         float A = dot(own, vec3(0.2126, 0.7152, 0.0722));
         ${deep ? `L *= 1.0 - ${deep.toFixed(2)} * smoothstep(0.92, 0.55, L / A);` : ''}
-        ${joint ? 'own = mix(cJoint, own, smoothstep(0.125, 0.145, length(vClayP.xy)));' : ''}
+        ${joint ? 'own = mix(own, cJoint, smoothstep(0.3, 0.7, vRegion.r) * step(vClayP.x, 0.06));' : ''}
         vec3 shade = mix(vec3(0.62, 1.03, 1.66), vec3(0.89, 1.01, 1.16), smoothstep(0.0, 0.42, L / A));
         shade = mix(shade, vec3(1.0), smoothstep(0.38, 0.95, L / A));
         // clay that is blue already has less blue to gain
@@ -99,7 +99,7 @@ function webTexture(web: THREE.BufferGeometry, bones: THREE.BufferGeometry, f: [
     const q = Math.min(1, k * 2);
     const r = Math.max(0, k * 2 - 1);
     const dim = 1 - Math.min(0.24, (strut[i * 4]! / 255) * 0.55) * (1 - k);
-    im.data.set([(138 + 50 * q + 48 * r) * dim, (175 + 46 * q + 27 * r) * dim, (222 + 29 * q + 4 * r) * (dim * 0.7 + 0.3), 255], i * 4);
+    im.data.set([(124 + 60 * q + 52 * r) * dim, (168 + 52 * q + 28 * r) * dim, (224 + 27 * q + 4 * r) * (dim * 0.7 + 0.3), 255], i * 4);
   }
   under.putImageData(im, 0, 0);
   // faint clouds of frost in the glass
@@ -153,10 +153,10 @@ function webTexture(web: THREE.BufferGeometry, bones: THREE.BufferGeometry, f: [
     }
   }
   // splinters and curls in the clear glass
-  for (let i = 0; i < 70; i++) {
-    const [x, y, a, l] = [rnd() * S, rnd() * S, rnd() * 6.3, 20 + rnd() * rnd() * 190];
-    g.strokeStyle = `rgba(222,240,255,${0.35 + rnd() * 0.45})`;
-    g.lineWidth = 1.6 + rnd() * 2.4;
+  for (let i = 0; i < 95; i++) {
+    const [x, y, a, l] = [rnd() * S, rnd() * S, rnd() * 6.3, 20 + rnd() * rnd() * 210];
+    g.strokeStyle = `rgba(226,243,255,${0.45 + rnd() * 0.5})`;
+    g.lineWidth = 1.8 + rnd() * 3;
     g.beginPath();
     g.moveTo(x, y);
     const w = (rnd() - 0.5) * 0.8;
@@ -188,7 +188,7 @@ export function frostWeb(web: THREE.BufferGeometry, bones: THREE.BufferGeometry,
       .replace('#include <common>', '#include <common>\nuniform sampler2D tFrost;\nvarying vec2 vFrost;')
       .replace('#include <color_fragment>', `vec3 frost = texture2D(tFrost, vFrost).rgb;
         diffuseColor.rgb = frost * 0.3;
-        diffuseColor.a = mix(0.84, 0.97, smoothstep(0.35, 0.75, frost.g));`)
+        diffuseColor.a = mix(0.93, 0.98, smoothstep(0.35, 0.75, frost.g));`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = frost * 0.7;');
   };
   m.customProgramCacheKey = () => `frost-web-${!!low}`;

@@ -92,6 +92,8 @@ export interface Spine {
   big?: number;
   /** the feathered wings, near (+x) and far: shoulder, turn (x, y, z) and size; and the plume's turn at the tail */
   hung?: [at: V3, turn: V3, size: number][];
+  /** how far the far ice horn is turned about its root (x, y, z), as the sheet draws it */
+  splay?: V3;
   /** embers hung round the pose: x, y, z, size (negative for a spark), tilt */
   embers?: [number, number, number, number, number][];
   plume?: { at: V3; q: [number, number, number, number]; size: number };
@@ -138,11 +140,13 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       gem: gemClay(),
     };
     if (spec.ice) {
-      snowClay(mats.clay, undefined, 0.26);
-      snowClay(mats.lash, undefined, 0.26);
+      snowClay(mats.clay, undefined, 0.34);
+      snowClay(mats.lash, undefined, 0.34);
       snowClay(mats.chain);
       mats.lid.color.set('#ccd5ec');
     }
+    // the smile is a ribbon laid on the clay: it must not sink into it
+    if (lash !== clay) Object.assign(lash, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     turning(chain);
     turning(mats.plate);
     return { ...mats, wings };
@@ -462,8 +466,12 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.465]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow={!low} receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
-            <mesh geometry={make()} material={iceMat()} castShadow={!low} />
-            {!low && <mesh geometry={iceHalo(key, make, 0.028)} material={iceHaloMat()} />}
+            <group position={HORN_ROOT} rotation={key === 'horn' && s < 0 && spine?.splay ? [...spine.splay, 'YXZ'] : [0, 0, 0]}>
+              <group position={HORN_ROOT.clone().negate()}>
+                <mesh geometry={make()} material={iceMat()} castShadow={!low} />
+                {!low && <mesh geometry={iceHalo(key, make, 0.028)} material={iceHaloMat()} />}
+              </group>
+            </group>
           </group>
         )))}
         {!low && <Burst frame={() => S.current.f} at={spec.feathers ? [0, -0.22, -0.66] : [0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
@@ -501,6 +509,7 @@ const SHUT: typeof FLIGHT = {
   bat: { side: 0.36, up: 0.42, back: 0.2, turn: 0, pitch: -1.5, sweep: 0.1, dip: 0, lift: -0.7, size: 0.75 },
   feather: { side: 0.33, up: 0.6, back: 0.02, turn: -1.2, pitch: -1.5, sweep: 1.2, dip: -0.13, lift: -0.55, size: 0.62 },
 };
+const HORN_ROOT = new THREE.Vector3(0.31, 0.45, 0);
 /** Glacier's head ice: [name, shape, which sides] */
 const ICE: [string, () => THREE.BufferGeometry, number[]][] = [['horn', iceHorn, [1, -1]], ['crest', iceCrest, [1]], ['nape', iceNape, [1]]];
 const turnShade = () => shared('turn-shade', () => turning(new THREE.MeshDepthMaterial()));
