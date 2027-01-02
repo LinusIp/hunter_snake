@@ -3,6 +3,11 @@ import type { Session } from '../state/session.ts';
 import { fromIdx } from '../game/board.ts';
 import { GRID, SIZE } from '../game/types.ts';
 import { THEMES } from '../game/themes.ts';
+import type { ThemeId } from '../game/types.ts';
+
+/** Holes are water or lava in most lands (render/Board.tsx). */
+const WATER = '#2f8fd0';
+const PIT: Partial<Record<ThemeId, string>> = { VALLEY: WATER, NIGHT: WATER, DESERT: '#1fa3ad', FROZEN: WATER, JUNGLE: '#17a08c', REEF: '#0a3f78', VOLCANO: '#ff7a1a' };
 
 /** The whole board from above, small: the chase camera only sees what lies ahead. */
 export function Radar({ session, head, body }: { session: Session; head: string; body: string }) {
@@ -34,7 +39,7 @@ export function Radar({ session, head, body }: { session: Session; head: string;
       s.tiles.forEach((t, i) => {
         if (t === 'floor') return;
         const { x, z } = fromIdx(i);
-        g.fillStyle = t === 'wall' || t === 'gate' ? theme.wallTop : t === 'pit' ? '#1c1210' : t === 'ice' ? '#bfe9ff' : t === 'portal' ? '#c06be0' : t === 'laser' ? '#ff5a4a' : '#ffd23f';
+        g.fillStyle = t === 'wall' || t === 'gate' ? theme.wallTop : t === 'pit' ? PIT[session.level.theme] ?? '#1c1210' : t === 'ice' ? '#bfe9ff' : t === 'portal' ? '#c06be0' : t === 'laser' ? '#ff5a4a' : '#ffd23f';
         const pad = t === 'wall' || t === 'pit' ? 0 : 2;
         g.fillRect(at(x) + pad, at(z) + pad, K - pad * 2, K - pad * 2);
       });
