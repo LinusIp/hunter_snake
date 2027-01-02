@@ -2,12 +2,11 @@
 // equally wide golden belly pillow, pressed together along a crease. 1 long (z), back up (+y).
 import { boxMesh, clamp, merge, mix, smin, ss } from './sdf.mjs';
 
-/** a clay pillow: flat faces that swell a little, every edge rolled over */
-const pillow = (x, y, z, hx, hy, hz, r, swell) => {
+/** a clay pillow: flat faces that swell a little, every edge rolled over, a little squarer than a round fillet as thumbed clay is */
+const pillow = (x, y, z, hx, hy, hz, r, swell, P = 2.3) => {
   const u = x / hx, v = y / hy, w = z / hz;
   const bow = swell * (1 - 0.5 * Math.min(1, u * u) - 0.5 * Math.min(1, w * w)) * (1 - 0.4 * Math.min(1, v * v));
   const a = Math.abs(x) - hx + r, b = Math.abs(y) - hy + r, c = Math.abs(z) - hz + r;
-  const P = 2.3; // a little squarer than a round fillet, as thumbed clay is
   const o = (Math.max(a, 0) ** P + Math.max(b, 0) ** P + Math.max(c, 0) ** P) ** (1 / P);
   return o + Math.min(Math.max(a, b, c), 0) - r - bow;
 };
@@ -28,8 +27,8 @@ export const BLOCK_BOX = { min: [-0.6, -0.6, -0.6], max: [0.6, 0.6, 0.6] };
 // that the pose can size and place every pillow by itself (`back`, `belly`), while the board draws both as one
 // `block`. Region paint: r = belly, g = how near the other pillow (0 far side .. 1 touching).
 const TRUE = { back: [1, 0.72, 0.72], belly: [1, 0.3, 0.82] };
-const R = 0.17; // the rolled edge, in widths
-const soft = ([w, h, l]) => (x, y, z) => pillow(x, y, z, w / 2, h / 2, l / 2, Math.min(R, h / 2 - 0.004), 0.012);
+const R = 0.2; // the rolled edge, in widths
+const soft = ([w, h, l]) => (x, y, z) => pillow(x, y, z, w / 2, h / 2, l / 2, Math.min(R, h / 2 - 0.004), 0.014, 2);
 /** one pillow, one unit each way; `from`, `to` = where its bottom and top lie in the block */
 function unit(name, from, to, flat, bend) {
   const S = TRUE[name];

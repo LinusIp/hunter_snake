@@ -97,7 +97,8 @@ export function snowFlake(): THREE.Texture | null {
 
 /**
  * The phoenix's embers: little flame-shaped flakes with a bright rim, and round sparks (negative `psize`), each in
- * its own glow. Drawn in the shader, so they stay crisp at any size; `spin` tilts a flake.
+ * its own glow. Drawn in the shader, so they stay crisp at any size; `spin` tilts a flake. A `spin` of 9 is neither,
+ * but the warm haze round the burning tail.
  */
 export function emberMaterial(size: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -105,26 +106,32 @@ export function emberMaterial(size: number): THREE.ShaderMaterial {
     vertexShader: `attribute float alpha; attribute float psize; attribute float spin; varying float vA; varying float vSpin; varying float vSpark;
       uniform float uSize; uniform float uScale;
       void main() { vSpin = spin; vSpark = step(psize, 0.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = alpha * ${NEAR};
-        gl_PointSize = uSize * abs(psize) * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = 1.7 * uSize * abs(psize) * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying float vSpin; varying float vSpark;
       void main() {
-        vec2 p = vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y) * 2.0 - 1.0;
-        float fade = smoothstep(1.0, 0.55, length(p));
+        vec2 p = (vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y) * 2.0 - 1.0) * 1.7;
+        float r = length(p);
+        float fade = smoothstep(1.7, 0.7, r);
         vec3 c; float a;
-        if (vSpark > 0.5) {
-          float r = length(p);
-          float core = smoothstep(0.42, 0.2, r);
-          c = mix(vec3(1.0, 0.66, 0.14), vec3(1.0, 0.95, 0.66), core);
-          a = max(core, exp(-r * r * 5.0) * 0.75 * fade);
+        if (vSpin > 5.0) {
+          c = vec3(1.0, 0.72, 0.3);
+          a = exp(-r * r * 1.7) * fade;
+        } else if (vSpark > 0.5) {
+          float core = smoothstep(0.5, 0.14, r);
+          c = mix(vec3(1.0, 0.74, 0.3), vec3(1.0, 0.97, 0.8), core);
+          a = max(core, (exp(-r * r * 5.0) * 0.8 + exp(-r * r * 1.6) * 0.3) * fade);
         } else {
           p = mat2(cos(vSpin), -sin(vSpin), sin(vSpin), cos(vSpin)) * p;
           float y = p.y / 0.68;
           float x = p.x + 0.1 * y * y * y - 0.06 * y; // the tips flick to either side
-          float d = abs(x) - 0.25 * pow(1.0 - min(1.0, y * y), 1.1) + max(0.0, abs(y) - 1.0) * 0.6;
-          float body = smoothstep(0.02, -0.02, d);
-          float rim = smoothstep(-0.11, -0.01, d + x * 0.3);
-          c = mix(mix(vec3(0.94, 0.38, 0.07), vec3(1.0, 0.72, 0.2), smoothstep(0.3, -0.7, y)), vec3(1.0, 0.83, 0.34), max(rim, 1.0 - body));
-          a = max(body, exp(-max(d, 0.0) * 9.0) * 0.55 * fade);
+          float d = abs(x) - 0.29 * pow(1.0 - min(1.0, y * y), 1.1) + max(0.0, abs(y) - 1.0) * 0.6;
+          float body = smoothstep(0.03, -0.03, d);
+          // it burns along one edge and at its upper tip
+          float hot = smoothstep(-0.14, -0.02, d) * smoothstep(0.06, -0.12, x - 0.1 * y) + smoothstep(0.35, 0.95, y) * 0.8;
+          c = mix(vec3(0.95, 0.44, 0.07), vec3(1.0, 0.68, 0.16), smoothstep(0.2, -0.8, y));
+          c = mix(c, vec3(1.0, 0.93, 0.52), clamp(hot, 0.0, 1.0));
+          c = mix(vec3(1.0, 0.76, 0.32), c, body);
+          a = max(body, (exp(-max(d, 0.0) * 8.0) * 0.6 + exp(-r * r * 2.2) * 0.22) * fade);
         }
         a *= vA; if (a < 0.01) discard;
         gl_FragColor = vec4(pow(c, vec3(2.2)), a);
