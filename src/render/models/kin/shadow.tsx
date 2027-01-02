@@ -7,11 +7,13 @@ import { Both } from './Both.tsx';
 import { gilt } from './gilt.ts';
 import { geo, shared } from '../clay.ts';
 import { leafClay, mane, raised } from '../plumage.ts';
-import { keeping } from '../sculpt.ts';
 import { softDot } from '../sprites.ts';
 import { arm, feathers, plume, plumeHalo, wingHalo } from './shadow-feathers.ts';
 import { coilGeo, coilMat } from './shadow-coil.ts';
 import { rimmed } from './shadow-rim.ts';
+import { shadowEye } from './shadow-eye.ts';
+import { eyeTexture, keeping } from '../sculpt.ts';
+import { DRAGONS } from '../dragons.ts';
 import { POSE } from './shadow-pose.ts';
 
 type V = [number, number, number];
@@ -213,9 +215,20 @@ export const shadow: Kin = {
       rimmed(m, low ? 0 : 0.35);
     } else if (clay === 'arm') rimmed(m, low ? 0 : 0.9);
     else if (m instanceof THREE.MeshPhysicalMaterial) {
-      if (clay === 'ink') m.specularIntensity = 0.2;
+      if (clay === 'ink') {
+        m.specularIntensity = 0.2;
+        // the line of the mouth ends where the cheek turns away: it never stands out against what is behind
+        const own = m.onBeforeCompile;
+        m.onBeforeCompile = (s, r) => {
+          own.call(m, s, r);
+          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vRegion.r > 0.5 && vViewPosition.z > 0.0 && dot(normalize(vNormal), normalize(vViewPosition)) < 0.3) discard;');
+        };
+      }
       // the pupils stay black: the sky they would mirror is painted on already
-      if (clay === 'eye') Object.assign(m, { specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
+      if (clay === 'eye') {
+        Object.assign(m, { specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
+        shadowEye(m.map!, m.map === eyeTexture(DRAGONS.x_shadow!.eye, -1) ? -1 : 1);
+      }
     }
   },
   pose: POSE,
