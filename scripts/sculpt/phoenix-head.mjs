@@ -4,9 +4,9 @@ import { clamp, curve, ellipsoid, mix, smax, smin, ss } from './sdf.mjs';
 
 export const SLOT = 0.042;
 /** the eye opening: its middle on the surface, which way it looks out, and its half width and height */
-export const EYE = [0.326, 0.092, -0.297];
+export const EYE = [0.326, 0.095, -0.297];
 export const EYE_OUT = 0.645;
-export const EYE_R = [0.144, 0.161];
+export const EYE_R = [0.14, 0.158];
 /** the smile, seen from the front: a small bump in the middle, a dip to each side, then up to the corners */
 const SMILE = [[-0.085, -0.214], [0, -0.203], [0.085, -0.214], [0.15, -0.203], [0.22, -0.174], [0.3, -0.147], [0.36, -0.147]];
 const smile = (x) => {
@@ -43,12 +43,13 @@ function lump(x, y, z) {
   // the bridge: a broad flat band from the forehead down to the tip of the nose
   d = smin(d, softBox(x, y - 0.15, z + 0.335 - 0.3 * (y - 0.27), mix(0.15, 0.19, ss(0, 0.35, y)), 0.27, 0.13, 0.05), 0.05);
   // the forehead slopes back under the gem
-  d = smax(d, 0.661 * (y - 0.286) - 0.75 * (z + 0.486) + 0.004 - 0.6 * Math.max(0, x - 0.11), 0.04);
+  d = smax(d, 0.661 * (y - 0.286) - 0.75 * (z + 0.486) + 0.004 - 2 * Math.max(0, x - 0.05) ** 2, 0.05);
   // the muzzle steps out broad and low, its sides running back into the cheeks; its front falls back to a small chin
   const hw = mix(0.155, 0.125, ss(-0.06, -0.24, y)) + 0.17 * ss(-0.52, -0.3, z);
   d = smin(d, softBox(x * (0.24 / hw), y + 0.17 - 0.3 * Math.max(0, x - 0.13), z + 0.4 - 0.25 * Math.max(0, -0.09 - y), 0.24, 0.12, 0.215, 0.07), 0.11);
   // and nothing swells up over the eye's own ground
-  return smax(d, c - 0.004 - 0.55 * Math.max(0, Math.hypot(a, b * 0.9) - 0.165), 0.04);
+  const far = Math.hypot(a, b * 0.9);
+  return smax(d, c - 0.004 - 3.4 * Math.max(0, far - 0.145) ** 2, 0.045);
 }
 /** a point in the eye's own axes: across (outward), up, and out of the head */
 function eyeSpace(x, y, z) {
@@ -79,7 +80,7 @@ export function paint(X, y, z) {
   // orange above, gold below: the line dips along the bridge to the nostrils, and climbs round the cheeks
   const line = mix(-0.05, 0.05, ss(0.1, 0.3, x)) + 0.06 * ss(-0.1, 0.3, z);
   // where the light lies along the top of the brow, and low on the bridge where it turns out to the nose
-  const brow = (0.45 * ss(0.26, 0.02, Math.hypot(x - 0.1, y - 0.3)) + 0.4 * ss(0.24, 0.08, x) * ss(0.14, 0, Math.abs(y + 0.02))) * ss(-0.15, -0.3, z);
+  const brow = (0.45 * ss(0.26, 0.02, Math.hypot(x - 0.1, y - 0.3)) + 0.25 * ss(0.24, 0.08, x) * ss(0.14, 0, Math.abs(y + 0.02))) * ss(-0.15, -0.3, z);
   const edge = z < -0.5 ? ss(0.034, 0.008, Math.hypot(Math.max(0, x - 0.1), y + 0.052 + 0.1 * x)) : 0;
   const low = ss(line + 0.13, line - 0.11, y);
   // the orange deepens towards the crown and the ears, and between the eye and the bridge
@@ -157,7 +158,7 @@ export function marks() {
   return [
     sheets(lash, [0, 0, 0]),
     sheets(flick, [0, 0, 0]),
-    sheets(disc(0.237, 0.288, 0.52, 0.02, 0.05, [-0.004, 0.0015, 0.003, 0.0035, 0.0035]), [0, 0, 255], true),
+    sheets(disc(0.237, 0.288, 0.52, 0.02, 0.05, [-0.006, 0.003, 0.0055, 0.006, 0.006]), [0, 0, 255], true),
     sheets(disc(0.1, -0.108, 0.72, 0.0125, 0.0245, [-0.002, -0.005, -0.008, -0.01, -0.01]), [0, 255, 0], true),
   ];
 }
