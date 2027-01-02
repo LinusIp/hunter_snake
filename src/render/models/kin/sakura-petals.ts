@@ -131,9 +131,13 @@ export function petalClay(low: boolean): THREE.Material {
   const m = low ? new THREE.MeshStandardMaterial({ vertexColors: true }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, sheen: 0.2, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffdce6'), specularIntensity: 0.5 });
   m.roughness = 0.5;
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * mix(vec3(1.0, 0.78, 1.05), vec3(0.96, 0.95, 1.0), step(1.0, vColor.r)) * (0.26 + 1.6 * max(0.0, max(vColor.r, vColor.g) - 1.0)) + vec3(0.5, 0.28, 0.38) * vColor.r * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);');
+    // a petal's rim is thinner than a pixel: read inside the triangle only, or its colour and shading run off the scale there, as dark specks
+    for (const [k, parts] of [['vertexShader', ['color_pars_vertex', 'normal_pars_vertex']], ['fragmentShader', ['color_pars_fragment', 'normal_pars_fragment']]] as const) {
+      for (const p of parts) s[k] = s[k].replace(`#include <${p}>`, THREE.ShaderChunk[p].replaceAll('varying ', 'centroid varying '));
+    }
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * mix(vec3(1.0, 0.78, 1.05), vec3(0.96, 0.95, 1.0), step(1.0, vColor.r)) * (0.26 + 1.6 * max(0.0, max(vColor.r, vColor.g) - 1.0)) + vec3(0.34, 0.19, 0.26) * vColor.r * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);');
   };
-  m.customProgramCacheKey = () => 'sakura-petal3';
+  m.customProgramCacheKey = () => 'sakura-petal5';
   return keeping(m);
 }
 /** the same one for all that neither folds nor flaps */

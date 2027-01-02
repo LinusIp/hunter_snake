@@ -13,18 +13,21 @@ import { GLOW_AT, sakuraPlume, sakuraWing, WIDE } from './sakura-plumes.ts';
 // ------------------------------------------------------------------ the horns
 /** up out of the brow, swept far back and turned up at the tip; placed from both horns in the picture */
 const HORN: V3[] = [[0.3, 0.38, -0.02], [0.38, 0.506, 0.11], [0.46, 0.565, 0.24], [0.545, 0.625, 0.466], [0.6, 0.713, 0.685], [0.625, 0.86, 0.835], [0.625, 1.01, 0.94]];
-const HORN_ROOT = HORN[0]!.map((v) => -v) as V3;
+/** in play they lie back along the head, low and slender, and only their points turn up and out: seen from behind, the card's own
+ *  would point straight at the camera and look like stubs */
+const HORN_LOW: V3[] = [[0.3, 0.38, -0.02], [0.37, 0.475, 0.1], [0.45, 0.535, 0.24], [0.535, 0.55, 0.42], [0.59, 0.525, 0.61], [0.625, 0.51, 0.8], [0.655, 0.56, 0.98]];
 const THICK = [0.12, 0.16, 0.163, 0.143, 0.108, 0.07, 0.024];
-const horn = (low: boolean) => once(`horn-${low}`, () => {
+const horn = (low: boolean, play: boolean) => once(`horn-${low}-${play}`, () => {
+  const LINE = play ? HORN_LOW : HORN;
   const [N, M] = low ? [20, 8] : [60, 24];
-  const g = taperedTube(HORN, 1, 1, M, N);
-  const line = new THREE.CatmullRomCurve3(HORN.map((v) => new THREE.Vector3(...v)));
+  const g = taperedTube(LINE, 1, 1, M, N);
+  const line = new THREE.CatmullRomCurve3(LINE.map((v) => new THREE.Vector3(...v)));
   const wide = new THREE.SplineCurve(THICK.map((r, i) => new THREE.Vector2(i, r)));
   const pos = g.attributes.position as THREE.BufferAttribute;
   const c = new THREE.Vector3();
   const v = new THREE.Vector3();
   const C: number[] = [];
-  const [pale, rose, deep, tip, moss, dusk] = ['#ffd6e1', '#c04e7a', '#a0305e', '#ea5f8a', '#86642e', '#86485c'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [pale, rose, deep, tip, moss, dusk] = ['#ffd6e1', '#d25c88', '#b03a6a', '#ea5f8a', '#86642e', '#9a5268'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const col = new THREE.Color();
   const S = THREE.MathUtils.smoothstep;
   for (let i = 0; i <= N; i++) {
@@ -33,7 +36,7 @@ const horn = (low: boolean) => once(`horn-${low}`, () => {
     const t = line.getUtoTmapping(u, 0);
     // soft swellings, closer together and fainter towards the tip, that show most along its upper edge
     const ring = Math.abs(Math.sin(Math.PI * 6.2 * u ** 0.85)) ** 0.7;
-    const r0 = (i === N ? 0.002 : Math.sqrt(Math.min(1, (1 - u) * 22)) * wide.getPoint(t).y);
+    const r0 = (i === N ? 0.002 : Math.sqrt(Math.min(1, (1 - u) * 22)) * wide.getPoint(t).y) * (play ? 0.82 - 0.3 * u : 1);
     for (let j = 0; j <= M; j++) {
       const k = i * (M + 1) + j;
       v.fromBufferAttribute(pos, k).sub(c);
@@ -44,9 +47,9 @@ const horn = (low: boolean) => once(`horn-${low}`, () => {
       pos.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z);
       // a pale band along the top, its edge scalloped ring by ring, over a deep rose flank that goes brown in the middle
       const edge = 0.38 - 0.26 * (ring - 0.5) * (1 - u) + 0.26 * S(u, 0.55, 0.8);
-      col.copy(rose).lerp(dusk, Math.exp(-(((u - 0.4) / 0.17) ** 2)) * 0.85).lerp(deep, (1 - S(lit, -0.9, -0.1)) * 0.7);
+      col.copy(rose).lerp(dusk, Math.exp(-(((u - 0.4) / 0.17) ** 2)) * 0.6).lerp(deep, (1 - S(lit, -0.9, -0.1)) * 0.7);
       col.lerp(tip, S(u, 0.5, 0.72)).lerp(moss, S(-lit, 0.0, 0.3) * (1 - S(Math.abs(u - 0.15), 0.02, 0.07)) * 0.85);
-      col.lerp(pale, S(lit, edge - 0.09, edge + 0.12)).multiplyScalar(1 - 0.24 * (1 - ring) * (1 - u));
+      col.lerp(pale, S(lit, edge - 0.09, edge + 0.12) * (play ? 0.75 * (1 - S(u, 0.4, 0.8)) : 1)).multiplyScalar(1 - 0.24 * (1 - ring) * (1 - u));
       C.push(col.r, col.g, col.b);
     }
   }
@@ -65,14 +68,16 @@ const GREY: Tint = { run: [[0, '#a9b3a6'], [0.45, '#c2cbc0'], [1, '#f2efee']], r
 const LEAF: Tint = { run: [[0, '#d9557f'], [0.35, '#ec7ea6'], [0.75, '#f9a9c8'], [1, '#ffdbe8']], rim: '#fff0f5', rib: 0.1 };
 const ROSE: Tint = { run: [[0, '#bb3a6c'], [0.4, '#dc648f'], [0.8, '#f297ba'], [1, '#ffcfe0']], rim: '#ffd6e5', rib: 0.1 };
 const CUFF: Tint = { run: [[0, '#a82c56'], [0.5, '#d04a76'], [1, '#e66a94']], rim: '#e06a92', rib: 0.2 };
-const FOLD: Tint = { run: [[0, '#f7b4cf'], [0.4, '#ff9ecb'], [0.8, '#fb82b2'], [1, '#f07aa6']], rim: '#ffc4dc', rib: 0.16 };
+const FOLD: Tint = { run: [[0, '#ffd3e6'], [0.45, '#ffbadb'], [0.8, '#f98fbd'], [1, '#ee78a6']], rim: '#f48db6', rib: 0.16 };
+/** the tallest white leaf blushes at its tip */
+const BLUSH: Tint = { run: [[0, '#c9cfc6'], [0.45, '#e4e8e0'], [0.7, '#fbf0f0'], [1, '#ffcfe0']], rim: '#ffe9f0', rib: 0.16, streak: 0.24 };
 const flip = ([x, y, z]: V3): V3 => [-x, y, z];
 const both = (...list: Petal[]): Petal[] => list.flatMap((p) => [p, { ...p, line: p.line.map(flip), face: flip(p.face) }]);
 /** the white leaves fan out of one point on the brow; pink ones stand behind them */
 const CREST: Petal[] = [
   { line: [[0.03, 0.35, -0.475], [0.12, 0.48, -0.38], [0.19, 0.56, -0.305], [0.25, 0.628, -0.235]], half: [0, 0.08, 0.085, 0], face: [0.3, 0.5, -0.8], tint: GREY, cup: -0.06, rows: 12 },
   { line: [[0.02, 0.347, -0.465], [0.075, 0.5, -0.365], [0.11, 0.625, -0.27], [0.125, 0.745, -0.17]], half: [0, 0.088, 0.092, 0], face: [0.3, 0.5, -0.8], tint: PALER, cup: -0.08, rows: 12 },
-  { line: [[0, 0.345, -0.455], [0, 0.52, -0.35], [-0.003, 0.7, -0.24], [0, 0.86, -0.145]], half: [0, 0.075, 0.085, 0], face: [0.3, 0.5, -0.8], tint: WHITE, cup: -0.12, rows: 12 },
+  { line: [[0, 0.345, -0.455], [0, 0.52, -0.35], [-0.003, 0.7, -0.24], [0, 0.86, -0.145]], half: [0, 0.075, 0.085, 0.05], blunt: 0.8, face: [0.3, 0.5, -0.8], tint: BLUSH, cup: -0.12, rows: 14 },
   // the far side's, which the ridge half hides
   { line: [[-0.01, 0.345, -0.45], [-0.055, 0.5, -0.345], [-0.095, 0.63, -0.25], [-0.12, 0.735, -0.16]], half: [0, 0.08, 0.085, 0], face: [0.3, 0.5, -0.8], tint: WHITE, cup: -0.08, rows: 12 },
   ...both({ line: [[0.1, 0.475, -0.23], [0.18, 0.58, -0.14], [0.262, 0.67, -0.03], [0.369, 0.789, 0.12]], half: [0.07, 0.105, 0.105, 0], face: [0.5, 0.5, -0.7], tint: LEAF, rows: 12 }),
@@ -81,14 +86,15 @@ const CREST: Petal[] = [
 /** two leaves laid over the foot of each horn, pointing in along the brow: a deep one below, a bright one above */
 const FEET = both(
   { line: [[0.55, 0.375, 0.02], [0.475, 0.455, -0.1], [0.381, 0.487, -0.18], [0.27, 0.472, -0.21]], half: [0.045, 0.085, 0.07, 0], face: [0.5, 0.35, -0.75], tint: CUFF, cup: -0.25, thick: 0.03, rows: 12 },
-  { line: [[0.469, 0.712, -0.05], [0.47, 0.627, -0.12], [0.395, 0.55, -0.2], [0.278, 0.479, -0.235]], half: [0.045, 0.085, 0.07, 0], face: [0.5, 0.4, -0.75], tint: FOLD, cup: -0.6, thick: 0.035, rows: 12 },
+  { line: [[0.469, 0.712, -0.05], [0.47, 0.627, -0.12], [0.395, 0.55, -0.2], [0.278, 0.479, -0.235]], half: [0.125, 0.1, 0.05, 0], face: [0.5, 0.4, -0.75], tint: FOLD, cup: -0.6, thick: 0.035, rows: 12 },
 );
-/** In play the camera looks along its back: there the crest lies down over the crown, tips to the nape, and hides nothing of the way ahead. */
+/** In play the camera looks along its back: there the crest lies down over the crown, tips to the nape, and hides nothing of the way ahead.
+ *  It follows the brow's round closely: half sunk in it, its roots would show as ragged islands. */
 const LYING: Petal[] = [
-  { line: [[0, 0.36, -0.46], [0, 0.475, -0.3], [0, 0.52, -0.1], [0, 0.535, 0.1]], half: [0, 0.1, 0.1, 0], face: [0, 1, -0.2], tint: WHITE, cup: -0.2 },
+  { line: [[0, 0.345, -0.47], [0, 0.46, -0.395], [0, 0.5, -0.26], [0, 0.53, -0.08], [0, 0.54, 0.1]], half: [0, 0.1, 0.1, 0], face: [0, 1, -0.3], tint: WHITE, cup: -0.08 },
   ...both(
-    { line: [[0.02, 0.37, -0.45], [0.1, 0.465, -0.3], [0.155, 0.505, -0.12], [0.18, 0.52, 0.06]], half: [0, 0.085, 0.095, 0], face: [0.1, 1, -0.2], tint: GREY, cup: -0.2 },
-    { line: [[0.15, 0.47, -0.2], [0.23, 0.505, 0.0], [0.28, 0.5, 0.2], [0.28, 0.44, 0.4]], half: [0.05, 0.11, 0.11, 0], face: [0.15, 1, 0], tint: LEAF },
+    { line: [[0.02, 0.343, -0.465], [0.08, 0.452, -0.39], [0.125, 0.487, -0.26], [0.16, 0.512, -0.1], [0.18, 0.52, 0.06]], half: [0, 0.085, 0.095, 0], face: [0.1, 1, -0.3], tint: GREY, cup: -0.06 },
+    { line: [[0.16, 0.448, -0.15], [0.23, 0.5, 0.02], [0.28, 0.5, 0.2], [0.28, 0.44, 0.4]], half: [0.05, 0.11, 0.11, 0], face: [0.15, 1, 0], tint: LEAF },
   ),
   { line: [[0, 0.43, -0.1], [0, 0.52, 0.1], [0, 0.53, 0.32], [0, 0.45, 0.56]], half: [0.08, 0.15, 0.14, 0], face: [0, 1, 0.1], tint: ROSE },
 ];
@@ -127,10 +133,7 @@ const Head = ({ low, play }: View) => (
   <>
     {[1, -1].map((s) => (
       <group key={s} scale={[s, 1, 1]} position={[play || s > 0 ? 0 : -0.035, 0, 0]} rotation={[0, 0, play || s > 0 ? 0 : -0.05]}>
-        {/* in play they lie further back and are a little smaller, out of the way of the cells beside the head */}
-        <group position={HORN[0]} rotation={[play ? 0.24 : 0, 0, 0]} scale={play ? 0.82 : 1}>
-          <mesh position={HORN_ROOT} geometry={horn(low)} material={hornMaterial(low, !play && s < 0)} castShadow receiveShadow />
-        </group>
+        <mesh geometry={horn(low, play)} material={hornMaterial(low, !play && s < 0)} castShadow receiveShadow />
       </group>
     ))}
     <mesh geometry={dressing(low, play)} material={petals(low)} castShadow receiveShadow />
@@ -148,13 +151,13 @@ const dusk = (m: THREE.MeshStandardMaterial, body: boolean) => {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float skyward = dot(normal, viewMatrix[1].xyz); float creamy = smoothstep(0.3, 0.7, diffuseColor.g);
       diffuseColor.rgb *= mix(vec3(1.03, 1.0, 1.07), vec3(1.0, 1.0, ${body ? '0.985' : '1.01'}), creamy) * mix(mix(vec3(0.74, 0.62, 0.7), vec3(0.76, 0.58, 0.68), creamy), vec3(1.0), smoothstep(-0.6, 0.55, skyward));
-      ${body ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 1.35, 1.25), smoothstep(0.25, 0.9, skyward) * (1.0 - creamy)); // the back pales towards the sky' : 'diffuseColor.rgb *= mix(vec3(0.9, 0.82, 0.86), vec3(1.0), smoothstep(-0.95, 0.0, normal.x)); // and the key light stands on the right'}`)
+      ${body ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 1.35, 1.25), smoothstep(0.25, 0.9, skyward) * (1.0 - creamy)); // the back pales towards the sky' : 'diffuseColor.rgb *= mix(vec3(0.84, 0.74, 0.77), vec3(1.0), smoothstep(-0.95, 0.1, normal.x)); // and the key light stands on the right'}`)
       // a pale pink light runs round every outline
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(0.72, 0.42, 0.54) * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0) * (0.35 + 0.65 * smoothstep(-0.4, 0.6, skyward)) * smoothstep(0.5, 0.95, vRegion.a);`);
   };
   const key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => `${key}-dusk-${body}`;
+  m.customProgramCacheKey = () => `${key}-dusk2-${body}`;
 };
 
 /** The body's own shading: no dust on its plain belly, a soft crease instead of a line of light, and the head's shade on the throat. */
@@ -170,13 +173,13 @@ function throat(m: THREE.MeshStandardMaterial): void {
       .replace('abs(vClayP.y + 0.165)) * 0.85', 'abs(vClayP.y + 0.165)) * 0.0')
       .replace('#include <common>', '#include <common>\nvarying float vUnder; varying float vCurl; varying float vCoral; varying float vAlong;')
       .replaceAll('gBelly', '(gBelly * (1.0 - vCoral))').replaceAll('#define (gBelly * (1.0 - vCoral))', '#define gBelly')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.9, 0.86, 0.95) * (1.0 + 0.045 * sin(atan(vClayP.y, vClayP.x) * 23.0) + 0.04 * sin(atan(vClayP.y, vClayP.x) * 9.0 + 2.0)), vCurl * (1.0 - gBelly));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.1, 0.13), 0.75 * vCoral * smoothstep(1.0, 0.5, length(vec2((vAlong - 10.15) / 0.58, (normal.y - 0.05) / 0.66))) * step(0.0, normal.z));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.44, 0.47), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.9, 0.86, 0.95) * (1.0 + 0.045 * sin(atan(vClayP.y, vClayP.x) * 23.0) + 0.04 * sin(atan(vClayP.y, vClayP.x) * 9.0 + 2.0)), vCurl * (1.0 - gBelly));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.13, 0.17), 0.7 * vCoral * smoothstep(1.0, 0.1, length(vec2((vAlong - 10.25) / 0.85, (normal.y - 0.05) / 0.95))) * step(0.0, normal.z));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.44, 0.47), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
       .replace('#include <opaque_fragment>', 'outgoingLight *= mix(mix(vec3(0.76, 0.54, 0.63), vec3(0.8, 0.7, 0.68), gBelly), vec3(1.0), max(vCurl * 0.85, smoothstep(0.4, 0.9, vRegion.a)));\n#include <opaque_fragment>')
       .replace('vRegion.b * vec3(0.22, 0.3, 0.26)', 'vRegion.b * (1.0 - vCurl) * mix(vec3(0.24, 0.55, 0.45), vec3(0.1), gBelly)')
       .replace('rim * 1.1)', 'rim * vRegion.a * vRegion.a)');
   };
   const key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => `${key}-throat8`;
+  m.customProgramCacheKey = () => `${key}-throat9`;
 }
 
 export const sakura: Kin = {

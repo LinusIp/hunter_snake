@@ -18,9 +18,9 @@ const wing = (px: number, py: number, h: number): V3 => {
 };
 const OUTER: Tint = { run: [[0, '#dc5a88'], [0.35, '#f085ac'], [0.7, '#f9accb'], [1, '#ffe4ef']], edge: '#ffeaf3', rim: '#fff4f8', rib: 0.08 };
 const FIRST: Tint = { run: [[0, '#f08aac'], [0.4, '#ee6f9b'], [0.8, '#e6588c'], [1, '#f07aa4']], edge: '#ffd6e6', rim: '#ffc6d8' };
-const INNER: Tint = { run: [[0, '#a82a5a'], [0.5, '#d04878'], [1, '#ee80a6']], edge: '#f9a8c6', rim: '#f7a9c2' };
-const COVER: Tint = { run: [[0, '#b83262'], [0.6, '#dc4c7c'], [1, '#e86490']], edge: '#f48fb4', rim: '#f088ac', rib: 0.06 };
-const ARM: Tint = { run: [[0, '#c8447a'], [0.5, '#d4528a'], [1, '#ea78a8']], edge: '#fbb4d2', rim: '#f6a4c6', rib: 0 };
+const INNER: Tint = { run: [[0, '#a02656'], [0.5, '#c23c70'], [1, '#e2719b']], edge: '#ee8fb2', rim: '#e880a6' };
+const COVER: Tint = { run: [[0, '#b03062'], [0.5, '#d84c80'], [1, '#e66693']], edge: '#e26a96', rim: '#e06590', rib: 0.04 };
+const ARM: Tint = { run: [[0, '#c03c74'], [0.5, '#ca467e'], [1, '#e670a2']], edge: '#fbb4d2', rim: '#f6a4c6', rib: 0 };
 const GLOW: Tint = { run: [[0, '#ffc4cc'], [0.4, '#ffeeee'], [1, '#fffafa']], rim: '#fff8f0', rib: 0, lit: 0.2 };
 /** root to tip in pixels, half widths in pixels, height of root and tip over the wing's plane, colours */
 type Feather = [line: [number, number][], half: number[], h: [number, number], tint: Tint];
@@ -46,7 +46,7 @@ export const sakuraWing = (_far: boolean, low: boolean) => once(`wing-${low}`, (
   petal({ line: ARM_LINE.map(([x, y]) => wing(x, y, 0.15)), half: [3.4, 4.2, 3.6, 3.1, 3.4, 3.6, 2.8, 0.9].map((v) => v * UNIT * WIDE), face: [0, 0, -1], tint: ARM, thick: 0.085 * WIDE, cup: 0, rows: 20 }, low),
 ]));
 /** the middle of the shining petal, for its halo */
-export const GLOW_AT = wing(44.3, 59.5, -0.12);
+export const GLOW_AT = wing(46, 60.5, -0.12);
 
 // ------------------------------------------------------------------ the tail
 const UNDER: Tint = { run: [[0, '#7e3a54'], [0.45, '#94566a'], [1, '#c89a90']], rim: '#d8b0a2' };
