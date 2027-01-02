@@ -69,9 +69,10 @@ export interface SculptColors {
 }
 
 // A body block in its instance's own shape: bend.xy makes it a wedge, longer on one side, round a turn; bend.z
-// raises the belly's seam up the flank, as on the sheet where the dragon rears up. The normals follow.
+// raises the belly's seam up the flank, as on the sheet where the dragon rears up; bend.w narrows the belly. The
+// normals follow.
 const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 - seamT) * (1.0 - 3.0 * seamT);';
-const BEND = 'transformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
+const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\nvRegionRaw.a = min(1.0, region.a + bend.w * 1.6);\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /**
@@ -101,7 +102,7 @@ export function plainClay(color: string): THREE.MeshStandardMaterial {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
@@ -110,13 +111,13 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uOwn: OWN });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegion = region; vClayP = position;');
-    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec3 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegionRaw;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;');
+    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec4 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
+      .replace('#include <common>', '#include <common>\n// at a triangle\'s edge the weights can run past 0..1, which showed as dark specks along folds and outlines\nvarying vec4 vRegionRaw;\n#define vRegion clamp(vRegionRaw, 0.0, 1.0)\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r);
-        clayC = mix(clayC, cCavity, vRegion.g);
+        clayC = mix(clayC, cCavity, vRegion.g${o.line ? ' * max(step(0.01, vRegion.b), smoothstep(0.45, 0.85, dot(normalize(vNormal), normalize(vViewPosition))))' : ''});
         ${o.map ? 'clayC *= texture2D(tPaint, vClayP.xy * 0.62 + 0.3).rgb;' : ''}
         float occ = vRegion.a;
         // light bouncing inside a crease keeps the clay's own colour: darken towards a saturated shade
@@ -133,7 +134,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - ${o.rim!.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>`);
     };
   }
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
   return m;
 }
 
@@ -205,7 +206,8 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   dusk.addColorStop(1, p.iris[1]);
   g.fillStyle = dusk;
   g.fillRect(0, 0, S, S);
-  // the iris: a fine dark rim, then a ring of light from below that sinks into the dark above
+  // light gathers on the ball along the iris, and the iris has a fine dark rim, then a ring of light from below that sinks into the dark above
+  blob(iu - ru * 0.05, iv - rv * 0.03, ru * 1.1, rv * 1.06, 0, 5, p.ball[0]);
   blob(iu, iv, ru * 1.02, rv * 1.01, 0, 2, p.rim);
   const ir = g.createLinearGradient(0, Y(iv + rv), 0, Y(iv - rv));
   ir.addColorStop(0, p.pupil);
@@ -214,18 +216,27 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   ir.addColorStop(0.9, p.iris[0]);
   blob(iu, iv, ru * 0.95, rv * 0.955, 0, 2, ir);
   blob(iu, iv + rv * 0.1, ru * 0.74, rv * 0.82, 0, 5, `${p.iris[1]}88`);
-  // the slit: wide under the lid, closing to a point below
-  g.filter = 'blur(2px)';
-  g.fillStyle = p.pupil;
-  const top = iv + rv * 0.95;
-  const tip = iv - rv * 0.66;
-  const w = ru * 0.5;
+  // the pupil: a tall soft oval, widest in the middle, a little narrower below
   const pu = iu + ru * 0.06;
-  g.beginPath();
-  g.moveTo(X(pu - w * 1.1), Y(top));
-  g.bezierCurveTo(X(pu - w * 1.1), Y(iv + rv * 0.2), X(pu - w * 0.85), Y(iv - rv * 0.35), X(pu), Y(tip));
-  g.bezierCurveTo(X(pu + w * 0.85), Y(iv - rv * 0.35), X(pu + w * 1.1), Y(iv + rv * 0.2), X(pu + w * 1.1), Y(top));
-  g.fill();
+  const w = ru * 0.5;
+  const top = iv + rv * 1.0;
+  const tip = iv - rv * 0.72;
+  const wide = iv + rv * 0.1;
+  const pupil = (k: number, blur: number, fill: string) => {
+    g.filter = `blur(${blur}px)`;
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(X(pu), Y(tip - (k - 1) * rv * 0.4));
+    for (const q of [1, -1]) {
+      const [from, to] = q > 0 ? [tip, top] : [top, tip];
+      const d = q * w * k;
+      g.bezierCurveTo(X(pu + d * (q > 0 ? 0.42 : 0.6)), Y(from), X(pu + d), Y(wide + (from - wide) * 0.55), X(pu + d), Y(wide));
+      g.bezierCurveTo(X(pu + d), Y(wide + (to - wide) * 0.55), X(pu + d * (q > 0 ? 0.6 : 0.42)), Y(to), X(pu), Y(to));
+    }
+    g.fill();
+  };
+  pupil(1.1, 7, `${p.rim}99`);
+  pupil(1, 2.5, p.pupil);
   // the studio's window in the cornea, its echo across the slit, and a softer one on the ball
   const window_ = (u: number, v: number, a: number, b: number, turn: number, blur: number, fill: string) => {
     g.save();

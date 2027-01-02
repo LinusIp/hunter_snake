@@ -191,7 +191,7 @@ function Scene() {
           {/* the concept sheets' studio: a big soft key from the upper left, lots of fill, a faint rim */}
           <SoftEnvironment top="#fff8f0" horizon="#efe6dd" ground="#b5a79c" intensity={0.6} />
           <hemisphereLight args={['#fff4ea', '#b09a8e', 0.8]} />
-          <directionalLight position={view === 'sheet-side' || view === 'side' || view === 'row' ? [-7, 9, -2] : [3.5, 9, -7]} intensity={1.15} color="#fff2e4" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={9} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
+          <directionalLight position={view === 'sheet-side' || view === 'side' || view === 'row' ? [-7, 9, -2] : [3.5, 9, -7]} intensity={1.15} color="#fff2e4" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={9} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
         </>
       ) : (
         <>

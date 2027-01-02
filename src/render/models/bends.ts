@@ -107,9 +107,9 @@ export function flapping<T extends THREE.Material>(m: T, flap: Flap, part: keyof
 
 /** The bat wing's struts in its own frame (ARM, F2 and F3 of scripts/sculpt/body.mjs), and how far each finger turns. */
 const STRUTS: [number, [number, number][]][] = [
-  [0, [[-0.03, -0.27], [-0.03, -0.03], [0.1, 0.045], [0.235, 0.15], [0.37, 0.38], [0.49, 0.65]]],
-  [-0.95, [[0.49, 0.65], [0.78, 0.61], [1.08, 0.45], [1.3, 0.19], [1.43, -0.13]]],
-  [-0.45, [[0.49, 0.65], [0.59, 0.34], [0.65, 0.02], [0.68, -0.37]]],
+  [0, [[-0.06, -0.255], [-0.03, -0.03], [0.085, 0.049], [0.228, 0.164], [0.377, 0.361], [0.49, 0.65]]],
+  [-0.95, [[0.49, 0.65], [0.809, 0.488], [1.079, 0.293], [1.301, 0.046], [1.438, -0.223]]],
+  [-0.45, [[0.49, 0.65], [0.572, 0.394], [0.658, 0.024], [0.665, -0.382]]],
 ];
 /** The same wing part with the angle each point turns by about the knuckle when the wing is shut: bones go with their
  *  own strut, the skin between them in between. */
