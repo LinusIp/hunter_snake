@@ -3,6 +3,7 @@
  * level 10 of each world is a boss fight. Levels 1-5 are the original five realms, unchanged.
  * Maps come from the seeded generator (mapgen.ts) or are drawn by hand (HAND below).
  */
+import { MAPS } from './maps.ts';
 import { generateMap, type GenOptions } from './mapgen.ts';
 import type { LevelDef, Objective, PowerKind, ThemeId, Vec } from './types.ts';
 
@@ -233,31 +234,31 @@ const BEATS = {
 
 function worldSpecs(): Spec[][] {
   return [
-    // ---------------- World 1: The Oasis Realms (levels 1-5 are the originals)
+    // ---------------- World 1: The Oasis Realms (levels 1-5 are the original realms, with boards of their own)
     [
-      { name: 'Green Valley', theme: 'VALLEY', icon: '🌿', objective: castles(5), knights: 1 },
-      { name: 'Midnight Realm', theme: 'NIGHT', icon: '🌙', objective: castles(7), knights: 2 },
-      { name: 'Desert Sands', theme: 'DESERT', icon: '🏜️', objective: castles(9), knights: 3 },
-      { name: 'Frozen Tundra', theme: 'FROZEN', icon: '❄️', objective: castles(12), knights: 4 },
-      { name: 'Volcano Core', theme: 'VOLCANO', icon: '🌋', objective: castles(15), knights: 5 },
-      { name: 'Torch Farmers', theme: 'VALLEY', icon: '🧑‍🌾', objective: hunt(4), knights: 1, villagers: 3, tip: 'The Baron tricked these farmers. They run from you: catch them to scare them home!' },
-      { name: 'Old Walls', theme: 'NIGHT', icon: '🧱', objective: castles(8), knights: 2, map: { style: 'pillars', density: 0.4 }, tip: 'Walls are solid. Crash into one and it\'s over.' },
-      { name: 'Dune Chase', theme: 'DESERT', icon: '🐪', objective: hunt(6), knights: 2, villagers: 3, map: { style: 'notches' } },
-      { name: 'Glacier Halls', theme: 'FROZEN', icon: '🏔️', objective: castles(10), knights: 3, villagers: 1, map: { style: 'rooms' } },
+      { name: 'Green Valley', theme: 'VALLEY', icon: '🌿', objective: castles(5), knights: 1, map: MAPS.villageGreen },
+      { name: 'Midnight Realm', theme: 'NIGHT', icon: '🌙', objective: castles(7), knights: 2, map: MAPS.moonStones },
+      { name: 'Desert Sands', theme: 'DESERT', icon: '🏜️', objective: castles(9), knights: 3, map: MAPS.twinOasis, tip: 'Keep out of the water: it\'s deeper than it looks.' },
+      { name: 'Frozen Tundra', theme: 'FROZEN', icon: '❄️', objective: castles(12), knights: 4, map: MAPS.snowFences },
+      { name: 'Volcano Core', theme: 'VOLCANO', icon: '🌋', objective: castles(15), knights: 5, map: MAPS.lavaCracks, tip: 'The cracks are full of lava. Go round them!' },
+      { name: 'Torch Farmers', theme: 'VALLEY', icon: '🧑‍🌾', objective: hunt(4), knights: 1, villagers: 3, tip: 'The Baron tricked these farmers. They run from you: catch them to scare them home!', map: MAPS.farmRows },
+      { name: 'Old Walls', theme: 'NIGHT', icon: '🧱', objective: castles(8), knights: 2, tip: 'Walls are solid. Crash into one and it\'s over.', map: MAPS.oldWalls },
+      { name: 'Dune Chase', theme: 'DESERT', icon: '🐪', objective: hunt(6), knights: 2, villagers: 3, map: MAPS.duneCanyon },
+      { name: 'Glacier Halls', theme: 'FROZEN', icon: '🏔️', objective: castles(10), knights: 3, villagers: 1, map: MAPS.glacierHalls },
       { name: 'The Knight Captain', theme: 'VOLCANO', icon: '⚔️', objective: bossObj(3), knights: 1, map: HAND.captain, boss: { name: 'the Knight Captain', hp: 3, speedMs: 800 }, powerups: ['rage'], powerupEveryMs: 8000, tip: 'Grab the 🔥 rage power-up, then ram the Captain!' },
     ],
     // ---------------- World 2: Emerald Jungle — walls, mazes, trackers
     [
-      { name: 'Vine Gate', objective: castles(8), knights: 2, map: { style: 'arms' } },
-      { name: 'Temple Steps', objective: castles(9), knights: 2, villagers: 1, map: { style: 'zigzag' } },
-      { name: 'Overgrown Court', objective: castles(10), knights: 2, map: { style: 'rooms' } },
-      { name: 'Monkey Market', objective: hunt(6), knights: 2, villagers: 4, map: { style: 'pillars', density: 0.6 } },
-      { name: 'Serpent Shrine', objective: castles(11), knights: 3, map: { style: 'ring' } },
-      { name: 'The Tracker', objective: castles(9), knights: 1, chasers: 1, map: { style: 'pillars', density: 0.3 }, tip: 'Trackers hunt you down. Keep moving!' },
-      { name: 'Canopy Maze', objective: castles(11), knights: 2, chasers: 1, map: { style: 'notches' } },
-      { name: 'Lost Idol', objective: hunt(7), chasers: 1, villagers: 4, map: { style: 'arms' } },
-      { name: 'Root Labyrinth', objective: castles(13), knights: 3, chasers: 1, map: { style: 'rooms' } },
-      { name: 'The Jungle Golem', objective: bossObj(3), knights: 2, map: { style: 'pillars', density: 0.3 }, boss: { name: 'the Jungle Golem', hp: 3, speedMs: 760 }, powerups: ['rage'], powerupEveryMs: 8000 },
+      { name: 'Vine Gate', objective: castles(8), knights: 2, map: MAPS.vineGate },
+      { name: 'Temple Steps', objective: castles(9), knights: 2, villagers: 1, map: MAPS.templeSteps },
+      { name: 'Overgrown Court', objective: castles(10), knights: 2, map: MAPS.overgrownCourt },
+      { name: 'Monkey Market', objective: hunt(6), knights: 2, villagers: 4, map: MAPS.monkeyMarket, guards: [BEATS.farTop, BEATS.farBottom], tip: 'Boulders roll along the far lanes. Time your crossing!' },
+      { name: 'Serpent Shrine', objective: castles(11), knights: 3, map: MAPS.serpentShrine },
+      { name: 'The Tracker', objective: castles(9), knights: 1, chasers: 1, tip: 'Trackers hunt you down. Keep moving!', map: MAPS.twoRivers },
+      { name: 'Canopy Maze', objective: castles(11), knights: 2, chasers: 1, map: MAPS.canopyMaze },
+      { name: 'Lost Idol', objective: hunt(7), chasers: 1, villagers: 4, map: MAPS.lostIdol, guards: [BEATS.farTop] },
+      { name: 'Root Labyrinth', objective: castles(13), knights: 3, chasers: 1, map: MAPS.rootLabyrinth },
+      { name: 'The Jungle Golem', objective: bossObj(3), knights: 2, boss: { name: 'the Jungle Golem', hp: 3, speedMs: 760 }, powerups: ['rage'], powerupEveryMs: 8000, map: MAPS.golemRing, guards: [BEATS.farBottom] },
     ],
     // ---------------- World 3: Sunken Reef — portals
     [

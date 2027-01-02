@@ -7,7 +7,7 @@ import type { Theme } from '../game/themes.ts';
 import { laserOn, type GameState } from '../game/engine.ts';
 import { arrowTexture, patternTexture } from './textures.ts';
 import { Kit, hash, noise2, type Built } from './worlds/kit.ts';
-import { kitMaterials } from './worlds/materials.ts';
+import { kitMaterials, waterMaterial, withClock } from './worlds/materials.ts';
 import { styleFor } from './worlds/index.ts';
 import { useWorldMood } from './worlds/mood.ts';
 import { iceTile, setTileWidth } from './worlds/tiles.ts';
@@ -44,6 +44,35 @@ function Instanced({ cells, geometry, material, y = 0, scaleY = 1, cast = true }
   return <instancedMesh ref={ref} args={[geometry, material, cells.length]} castShadow={cast} receiveShadow />;
 }
 
+/** What fills a hole in the board: water in most lands, lava in the Volcano. The rest drop into the dark. */
+const LIQUID: Partial<Record<Theme['id'], { deep: string; shallow: string; glow: number }>> = {
+  VALLEY: { deep: '#1f7fc4', shallow: '#58c3ee', glow: 0 },
+  NIGHT: { deep: '#1b2f86', shallow: '#4f7be0', glow: 0.15 },
+  DESERT: { deep: '#128f9c', shallow: '#4fd6cf', glow: 0 },
+  FROZEN: { deep: '#1c6ea6', shallow: '#9ee2fb', glow: 0 },
+  JUNGLE: { deep: '#149a8e', shallow: '#6fe3c4', glow: 0.1 },
+  REEF: { deep: '#0a3f78', shallow: '#1b78b8', glow: 0 },
+  VOLCANO: { deep: '#c4260b', shallow: '#ffb52e', glow: 0.9 },
+};
+
+/** One flat sheet with a square per cell: the water shader works in world space and knows nothing of instances. */
+function Liquid({ cells, material }: { cells: Vec[]; material: THREE.Material }) {
+  const geo = useMemo(() => {
+    const pos: number[] = [], at: number[] = [], r = 0.51;
+    cells.forEach((c, i) => {
+      pos.push(c.x - r, 0, c.z - r, c.x - r, 0, c.z + r, c.x + r, 0, c.z + r, c.x + r, 0, c.z - r);
+      const o = i * 4;
+      at.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(at);
+    return g;
+  }, [cells]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return cells.length ? <mesh geometry={geo} material={material} position={[0, -0.68, 0]} /> : null;
+}
+
 const planeGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
 
 export function Board({ state, theme, quality = 'high' }: { state: () => GameState; theme: Theme; quality?: 'high' | 'low' }) {
@@ -57,7 +86,7 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
   const portals = useCells(tiles, 'portal');
 
   const mats = useMemo(() => ({
-    pit: new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
+    pit: LIQUID[theme.id] ? withClock(waterMaterial(LIQUID[theme.id]!.deep, LIQUID[theme.id]!.shallow, 1, LIQUID[theme.id]!.glow)) : new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
     ice: new THREE.MeshPhysicalMaterial({ color: '#bfe9ff', emissive: '#38bdf8', emissiveIntensity: 0.15, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.45, map: patternTexture('ice', '#bae6fd', '#ffffff'), depthWrite: false }),
   }), [theme]);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
@@ -67,7 +96,7 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
       <Floor tiles={tiles} theme={theme} low={quality === 'low'} />
       <Litter tiles={tiles} theme={theme} low={quality === 'low'} />
       <Walls tiles={tiles} theme={theme} />
-      <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-1.0} cast={false} />
+      {LIQUID[theme.id] ? <Liquid cells={pits} material={mats.pit} /> : <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-1.0} cast={false} />}
       <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.495} cast={false} />
       {lasers.length > 0 && <Lasers cells={lasers} state={state} />}
       {arrows.map((c) => (
