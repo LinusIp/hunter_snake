@@ -4,11 +4,12 @@
  * - "Continue with Google" links the guest to the Google account, so the same user id (and progress) carries on;
  *   if that Google account already has a save, it signs in to it instead;
  * - buying and keeping skins needs the Google account: those live on the server (D1).
- * Google opens in a popup; if the browser blocks popups (often in installed apps), it falls back to a redirect.
+ * Google opens in a popup. There is no redirect fallback: Google's answer would come back through another site
+ * (firebaseapp.com), and browsers that block third-party storage lose it. A blocked popup gets a clear message instead.
  * The Firebase SDK loads in the background after the game is on screen. Without it the game still plays offline.
  */
 import { api, setTokenSource } from './api.ts';
-import { adoptServerProgress, getState, localProgressForMigration, resetLocalProgress, setAccount, toast } from './store.ts';
+import { adoptServerProgress, getState, localProgressForMigration, resetLocalProgress, setAccount, setSignInError, toast } from './store.ts';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyBliFfBxydbDb3HfFmfdormcGS4AkUVgFM',
@@ -31,8 +32,7 @@ export interface AuthBackend {
   current(): AuthUser | null;
   onChange(cb: (u: AuthUser | null) => void): void;
   guest(): Promise<void>;
-  /** Returns 'redirect' when the page is about to navigate away to Google. */
-  google(): Promise<'done' | 'redirect'>;
+  google(): Promise<'done'>;
   email(email: string, password: string, create: boolean): Promise<void>;
   reset(email: string): Promise<void>;
   signOut(): Promise<void>;
@@ -43,6 +43,8 @@ function explain(e: unknown): string {
   const messages: Record<string, string> = {
     'auth/unauthorized-domain': 'Sign-in is not enabled for this website yet.',
     'auth/operation-not-allowed': 'This sign-in method is not enabled yet.',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, then tap the button again.',
+    'auth/operation-not-supported-in-this-environment': "This app can't open the Google window. Open hunter-snake.pages.dev in your browser and sign in there.",
     'auth/popup-closed-by-user': 'The Google window was closed before signing in.',
     'auth/cancelled-popup-request': 'The Google window was closed before signing in.',
     'auth/invalid-credential': 'That email and password do not match an account.',
@@ -128,12 +130,6 @@ function firebaseBackend(): AuthBackend {
         await m.signInWithPopup(auth, provider);
         return 'done';
       } catch (e) {
-        const code = (e as { code?: string }).code ?? '';
-        if (code.includes('popup-blocked') || code.includes('operation-not-supported')) {
-          if (current?.isAnonymous) await m.linkWithRedirect(current, provider);
-          else await m.signInWithRedirect(auth, provider);
-          return 'redirect';
-        }
         throw e;
       }
     },
@@ -216,17 +212,18 @@ export async function startAuth(): Promise<void> {
 export async function signInGoogle(): Promise<boolean> {
   try {
     const b = getBackend();
-    const r = await b.google();
-    if (r === 'redirect') return false;
+    setSignInError(null);
+    await b.google();
     const u = b.current();
     if (u) await changed(u, true);
     if (getState().account.status === 'signed-in') {
       toast('Signed in with Google. Your skins and progress are saved to your account.', '✅', 'good');
       return true;
     }
+    setSignInError(getState().account.message ?? 'Signed in, but your save could not be loaded. Try again in a moment.');
     return false;
   } catch (e) {
-    toast(explain(e), '⚠️', 'bad');
+    setSignInError(explain(e));
     return false;
   }
 }
@@ -234,13 +231,14 @@ export async function signInGoogle(): Promise<boolean> {
 export async function signInEmail(email: string, password: string, create: boolean): Promise<boolean> {
   try {
     const b = getBackend();
+    setSignInError(null);
     await b.email(email, password, create);
     const u = b.current();
     if (u) await changed(u, true);
     toast(create ? 'Account created. Your progress is saved.' : 'Signed in.', '✅', 'good');
     return true;
   } catch (e) {
-    toast(explain(e), '⚠️', 'bad');
+    setSignInError(explain(e));
     return false;
   }
 }

@@ -1,6 +1,7 @@
 // What the player sees with the chase camera, looking all four ways, for reviewing worlds.
 // Usage: node scripts/chase-shots.mjs <outdir> [levelIds...]   (needs `npx vite preview --port 4173`)
 // Env: MOBILE=1 phone viewport, Q=low, MOOD=damage:0.5, DIRS=UP,RIGHT,DOWN,LEFT, AT=x,z (head position, default 0,0)
+// REAL=1 uses the game's own camera (needed for fog levels), FOES="x,z;x,z" puts the enemies there
 // The camera is posed here (the same sums as src/render/chase.ts), so shots are repeatable.
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -52,13 +53,17 @@ await page.addInitScript(() => {
 const mood = process.env.MOOD ? '&' + process.env.MOOD.replace(':', '=') : '';
 await page.goto(`http://localhost:${process.env.PORT ?? 4173}/?debug${mood}`);
 await page.waitForFunction(() => !!window.__hs && !!window.__gl && !!window.__scene, null, { timeout: 60000 });
+const foes = (process.env.FOES ?? '').split(';').filter(Boolean).map((f) => f.split(',').map(Number));
 const at = (process.env.AT ?? '0,0').split(',').map(Number);
+if (process.env.REAL) await page.evaluate(() => { window.__real = true; });
 for (const id of (ids.length ? ids : ['1']).map(Number)) {
   await page.evaluate((id) => window.__hs.start(id), id);
   await page.waitForTimeout(900);
+  // skip the countdown: the camera flies in behind the snake by itself
+  if (process.env.REAL) await page.evaluate(() => { window.__hs.session.countdown = 1; });
   await page.addStyleTag({ content: '#root > div > div:not(:first-child){opacity:0!important} .z-20,.z-30,.z-40,.z-50{opacity:0!important}' });
   for (const dir of (process.env.DIRS ?? 'UP,RIGHT,DOWN,LEFT').split(',')) {
-    await page.evaluate(({ dir, at }) => {
+    await page.evaluate(({ dir, at, foes }) => {
       const [dx, dz] = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] }[dir];
       const ses = window.__hs.session;
       ses.setPaused(true);
@@ -67,8 +72,9 @@ for (const id of (ids.length ? ids : ['1']).map(Number)) {
       st.snake = seg;
       st.prevSnake = seg.map((s) => ({ ...s }));
       st.dir = dir;
-      window.__pose = { dx, dz, x: at[0], z: at[1] };
-    }, { dir, at });
+      foes.forEach((f, i) => { const e = st.enemies[i]; if (e) { e.pos = { x: f[0], z: f[1] }; e.prev = { ...e.pos }; } });
+      if (!window.__real) window.__pose = { dx, dz, x: at[0], z: at[1] };
+    }, { dir, at, foes });
     await page.waitForTimeout(Number(process.env.WAIT ?? 1200));
     const tris = await page.evaluate(() => window.__stat);
     console.log(id, dir, tris);

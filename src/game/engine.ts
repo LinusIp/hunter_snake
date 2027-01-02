@@ -224,6 +224,13 @@ export function pushDirection(s: GameState, d: Dir): void {
   if (s.queue.length < 3) s.queue.push(d);
 }
 
+/** What the hole in the board is, land by land. */
+function fallText(theme: string): string {
+  if (theme === 'VOLCANO') return 'You fell into the lava!';
+  if (theme === 'CANDY') return 'You fell into the chocolate!';
+  return ['CRYSTAL', 'VALLEY', 'NIGHT', 'DESERT', 'FROZEN', 'JUNGLE', 'REEF'].includes(theme) ? 'You fell into deep water!' : 'You fell into the void!';
+}
+
 /** Queue a turn relative to the current heading. */
 export function pushTurn(s: GameState, turn: 'left' | 'right'): void {
   const last = s.queue.length ? (s.queue[s.queue.length - 1] as Dir) : s.dir;
@@ -396,7 +403,7 @@ function stepSnake(s: GameState): void {
   }
   if (solidForSnake(s, next)) {
     const t = tileAt(s, next);
-    lose(s, t === 'pit' ? 'You fell into the void!' : t === 'gate' ? 'The gate is locked. Find the keys!' : 'You crashed into a wall!');
+    lose(s, t === 'pit' ? fallText(s.level.theme) : t === 'gate' ? 'The gate is locked. Find the keys!' : 'You crashed into a wall!');
     return;
   }
   const partner = s.portals.get(idx(next.x, next.z));

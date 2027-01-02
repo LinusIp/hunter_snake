@@ -105,7 +105,8 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
     <group ref={ref}>
       {kind === 'knight' && <Person role="knight" mood="angry" main={KNIGHT[theme.id] ?? theme.humanBody} accent={theme.humanAccent === '#000000' ? '#c8403a' : theme.humanAccent} phase={id} act={getAct} />}
       {kind === 'villager' && <Person role={VILLAGERS[id % VILLAGERS.length] as Role} phase={id} scale={0.95} act={getAct} />}
-      {kind === 'guard' && <Person role="guard" mood="angry" main="#3f74ad" accent="#2f5c8f" phase={id} act={getAct} />}
+      {kind === 'guard' && theme.id === 'JUNGLE' && <Boulder at={ref} />}
+      {kind === 'guard' && theme.id !== 'JUNGLE' && <Person role="guard" mood="angry" main="#3f74ad" accent="#2f5c8f" phase={id} act={getAct} />}
       {kind === 'chaser' && <Person role="traveller" mood="angry" main="#8a4a2c" phase={id} act={getAct} />}
       {kind === 'ghost' && <GhostModel color={theme.glow ?? '#a7f3d0'} />}
       {kind === 'boss' && <Person role="king" mood="angry" main={theme.humanBody} accent={bossIndex % 2 ? '#7a2fa0' : '#b3322e'} scale={1.75} act={getAct} />}
@@ -118,6 +119,42 @@ export const EnemyView = memo(function EnemyView({ id, kind, state, theme, bossI
     </group>
   );
 });
+
+const boulderGeo = (() => {
+  const g = new THREE.IcosahedronGeometry(0.47, 2);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // the same push for the same spot, so the faces stay joined
+    const n = Math.sin(v.x * 9.1 + v.y * 5.3) * Math.cos(v.z * 7.7 - v.y * 3.1);
+    v.multiplyScalar(1 + n * 0.07);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const boulderMat = new THREE.MeshStandardMaterial({ color: '#8b8674', roughness: 0.92, flatShading: true });
+const mossMat = new THREE.MeshStandardMaterial({ color: '#5f9a3a', roughness: 1, flatShading: true });
+const mossGeo = new THREE.SphereGeometry(0.475, 10, 6, 0, Math.PI * 2, 0, 0.75);
+
+/** The Jungle's patrols are boulders: they roll as far as they travel. */
+function Boulder({ at }: { at: React.RefObject<THREE.Group | null> }) {
+  const roll = useRef<THREE.Group>(null);
+  const last = useRef<THREE.Vector3 | null>(null);
+  useFrame(() => {
+    const g = at.current, r = roll.current;
+    if (!g || !r) return;
+    if (last.current) r.rotation.x += Math.hypot(g.position.x - last.current.x, g.position.z - last.current.z) / 0.47;
+    last.current = (last.current ?? new THREE.Vector3()).copy(g.position);
+  });
+  return (
+    <group ref={roll} position={[0, 0.47, 0]}>
+      <mesh geometry={boulderGeo} material={boulderMat} castShadow receiveShadow />
+      <mesh geometry={mossGeo} material={mossMat} rotation={[0.5, 0, 0.3]} castShadow />
+    </group>
+  );
+}
 
 /**
  * When the snake eats a person, they don't just vanish: a clay copy squashes flat under the snake for half a

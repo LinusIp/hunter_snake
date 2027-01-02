@@ -361,7 +361,9 @@ export function Profile({ onBack }: { onBack: () => void }) {
 
 export function GoogleButton({ label = 'Continue with Google', onDone }: { label?: string; onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
+  const { signInError } = useApp();
   return (
+    <>
     <button
       className="btn min-h-[56px] w-full text-lg"
       disabled={busy}
@@ -381,6 +383,9 @@ export function GoogleButton({ label = 'Continue with Google', onDone }: { label
       </svg>
       {busy ? 'Opening Google…' : label}
     </button>
+    {/* stays until the next try: a message that slips away leaves people stuck */}
+    {signInError && !busy && <p role="alert" className="mt-3 rounded-2xl bg-[#ffe3dc] px-4 py-3 text-left text-base font-bold text-[#8f2413]">{signInError}</p>}
+    </>
   );
 }
 

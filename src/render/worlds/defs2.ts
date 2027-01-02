@@ -280,8 +280,8 @@ const JUNGLE: WorldStyle = {
 const CRYSTAL: WorldStyle = {
   tiles: [stoneTile('#5d5890', '#514c80', { n: 4 }), stoneTile('#555088', '#4a4578', { n: 3 }), (k, v) => {
     stoneTile('#4f4a7a', '#433e6b', { n: 2 })(k, v);
-    k.box('#8fb8d8', 0, 0.002, 0, 0.7, 0.004, 0.04, { ry: v * 3, b: 0.1 });
-    k.box('#8fb8d8', 0.15, 0.002, 0.1, 0.35, 0.004, 0.03, { ry: v * 3 + 1.1, b: 0.1 });
+    k.box('#b7a6dc', 0, 0.002, 0, 0.7, 0.004, 0.04, { ry: v * 3, b: 0.1 });
+    k.box('#b7a6dc', 0.15, 0.002, 0.1, 0.35, 0.004, 0.03, { ry: v * 3 + 1.1, b: 0.1 });
   }, stoneTile('#6b5aa8', '#5d4d98', { n: 2, mat: 'gloss' })],
   pick: (x, z) => {
     const n = patch(x, z, 7);
@@ -412,7 +412,7 @@ const CITY: WorldStyle = {
 
 // ================================================================ 6. CANDY KINGDOM
 const CANDY: WorldStyle = {
-  tiles: [capTile('#e8b27a', '#fbc6de', { drip: true, speck: '#ffffff' }), capTile('#e8b27a', '#b9f0dc', { drip: true, speck: '#ffffff' }), (k, v) => {
+  tiles: [capTile('#e8b27a', '#fbc6de', { drip: true, speck: '#ffffff' }), capTile('#e8b27a', '#dcefb4', { drip: true, speck: '#ffffff' }), (k, v) => {
     k.box('#f6dcae', 0, -0.25, 0, 0.94, 0.5, 0.94, { b: 0.08 });
     for (let i = 0; i < 3; i++) k.box('#ebc48c', -0.3 + i * 0.3, 0.001, 0, 0.03, 0.004, 0.85, { b: 0.1 });
     for (let i = 0; i < 3; i++) k.box('#ebc48c', 0, 0.001, -0.3 + i * 0.3, 0.85, 0.004, 0.03, { b: 0.1 });
@@ -440,8 +440,6 @@ const CANDY: WorldStyle = {
   life: [{ kind: 'butterfly', count: 10, colors: ['#f472b6', '#a78bfa', '#5eead4', '#fde047'], r: [9.5, 13], y: [0, 1.5] }],
   dress: (c) => {
     const { k } = c;
-    const cs = c.take(2, 4, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#fde7f3', roof: '#a78bfa', banner: '#f472b6', door: '#fde68a', burnt: c.hurt(900) }));
     scatter(c, 3, 2, 5, () => P.cupcakeHouse(k, '#f9a8d4', '#ffffff'));
     scatter(c, 9, 2, 7, (i) => P.lollipop(k, ['#f472b6', '#a78bfa', '#facc15', '#34d399'][i % 4] as string, 0.9 + (i % 3) * 0.2));
     scatter(c, 8, 1, 6, (i) => P.candyCane(k, 0.9, c.hurt(i)));
@@ -498,8 +496,6 @@ const HAUNTED: WorldStyle = {
   ],
   dress: (c) => {
     const { k } = c;
-    const cs = c.take(3, 5, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#7a7090', roof: '#4c3f7a', banner: '#7fe0c8', door: '#ffb347' }));
     scatter(c, 12, 2, 7, (i) => P.deadTree(k, i % 2 ? '#5a4a62' : '#4a3e52'), { scale: [1, 1.6] });
     scatter(c, 14, 1, 5, (i) => {
       P.tombstone(k, tone('#9a94a8', (i % 3) * 0.04).getStyle(), i);
@@ -514,13 +510,6 @@ const HAUNTED: WorldStyle = {
   },
   backdrop: (c) => {
     const f = c.far;
-    f.at(16, -12, -58, -0.3, 1.0, () => {
-      f.box('#4a4262', 0, 6, 0, 8, 12, 6, { b: 0.05 });
-      f.box('#433b5a', -3, 14, 0, 3, 8, 3, { b: 0.05, rz: 0.06 });
-      f.cone('#2e2748', -3, 20, 0, 2.6, 5, { seg: 4 });
-      f.cone('#2e2748', 1.5, 14, 0, 5, 5, { seg: 4 });
-      for (let i = 0; i < 6; i++) f.box(hash(i, 2) > 0.25 ? '#ffcf7a' : '#2e2748', -2.5 + (i % 3) * 2.5, 4 + Math.floor(i / 3) * 4, 3.05, 1, 1.4, 0.1, { mat: hash(i, 2) > 0.25 ? 'glow' : 'clay', glow: 1.2, b: 0.1 });
-    });
     ring(c, 16, 24, 50, (i, x, z) => c.far.at(x, -12 + hash(i, 3) * 5, z, hash(i, 4) * 6, 3 + hash(i, 5) * 2, () => P.deadTree(f, '#3a3250')));
     cloudSea(c, '#5a5488', -12, 24);
   },
@@ -567,13 +556,6 @@ const SKY: WorldStyle = {
       const r = GRID + 5 + (i % 2) * 3;
       c.anims.push({ pos: [Math.cos(a) * r, 1.5 + (i % 2) * 2, Math.sin(a) * r], bob: 0.5, axis: 'y', speed: 0.1, draw: (kk) => P.balloon(kk, ['#f472b6', '#fbbf24', '#38bdf8', '#34d399'][i % 4] as string, '#ffffff') });
     }
-    // the rainbow arch at the back
-    const rb = c.take(3, 5, { size: 2, back: true });
-    if (rb)
-      k.at(rb.x + 0.5, rb.top, rb.z + 0.5, Math.atan2(rb.x, rb.z), 1, () => {
-        ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].forEach((col, j) => k.torus(col, 0, 0, 0, 1.5 - j * 0.12, 0.065, { arc: Math.PI, seg: 20, mat: 'gloss' }));
-        cloud(k, '#ffffff', 0.35, 1);
-      });
     scatter(c, 10, 2, 7, (i) => (c.hurt(i) ? P.stump(k) : P.roundTree(k, { leaf: tone('#6cc04a', (i % 3) * 0.03), fruit: i % 2 ? '#f472b6' : undefined, nest: nestState(c, i) })));
     scatter(c, 4, 2, 5, (i) => P.birdhouse(k, ['#f472b6', '#38bdf8', '#fbbf24'][i % 3] as string, '#f8fafc'));
     scatter(c, 8, 1, 5, () => P.bush(k, '#7cc45a', 0.9, '#f9a8d4'));
@@ -593,7 +575,7 @@ const SKY: WorldStyle = {
 
 // ================================================================ 9. NEON GRID
 const NEON: WorldStyle = {
-  tiles: [panelTile('#221f52', '#22d3ee', 0.55), panelTile('#1f1c4c', '#c084fc', 0.45), panelTile('#2c287a', '#22d3ee', 1.0)],
+  tiles: [panelTile('#33205c', '#c084fc', 0.5), panelTile('#2d1c54', '#a78bfa', 0.45), panelTile('#452a74', '#f0abfc', 0.8)],
   pick: (x, z) => ((((x + 64) % 4) === 0 && ((z + 64) % 4) === 0) ? 2 : (x + z) % 2 === 0 ? 0 : 1),
   land: panelTile('#15133a', '#a855f7', 0.9),
   land2: panelTile('#15133a', '#22d3ee', 0.7),
@@ -669,7 +651,7 @@ const MOON: WorldStyle = {
     stoneTile('#a3a7b0', '#8e929c', { n: 1 })(k, v);
     k.cyl('#868a94', 0.1, 0.001, -0.05, 0.26, 0.26, 0.004, { seg: 14 });
     k.torus('#b7bbc4', 0.1, 0.01, -0.05, 0.26, 0.03, { rx: Math.PI / 2, seg: 14 });
-  }, plateTile('#c8ccd4', '#60a5fa')],
+  }, plateTile('#c8ccd4', '#e0a860')],
   pick: (x, z) => {
     if (patch(x, z, 4) > 0.8) return 3;
     if (hash(x, z, 6) < 0.1) return 2;

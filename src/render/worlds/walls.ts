@@ -166,3 +166,137 @@ export const emberRock = (c: C, glow: C): WallPiece => (k, _nb, v) => {
     });
   }
 };
+
+/** Coral fingers crowding up from a rounded stone. */
+export const coral = (c: C, c2: C): WallPiece => (k, _nb, v) => {
+  k.box('#97a5b0', 0, 0.14, 0, 0.94, 0.28, 0.94, { b: 0.4 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * 6.283 + v * 5;
+    const r = i ? 0.27 : 0;
+    const h = i ? 0.3 + H(v, i) * 0.22 : 0.46;
+    const col = i % 2 ? c : c2;
+    k.tilt(Math.cos(a) * r, 0.26, Math.sin(a) * r, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3, () => {
+      k.caps(col, 0, h * 0.4, 0, 0.085, h * 0.7, { seg: 6 });
+      k.ball(tone(col, 0.1), 0, h * 0.95, 0, 0.11, 0.1, 0.11, { seg: 7 });
+    });
+  }
+};
+/** Fat tubes of sponge. */
+export const sponge = (c: C, mouth: C): WallPiece => (k, _nb, v) => {
+  for (const [x, z, r, i] of [[-0.2, -0.16, 0.25, 0], [0.24, -0.22, 0.19, 1], [0.2, 0.22, 0.23, 2], [-0.25, 0.27, 0.17, 3]] as const) {
+    const h = 0.5 + H(v, i) * 0.38;
+    k.cyl(tone(c, (i - 1.5) * 0.03), x, h / 2, z, r, r * 0.82, h, { seg: 9 });
+    k.torus(tone(c, 0.08), x, h, z, r * 0.9, 0.045, { rx: Math.PI / 2, seg: 10 });
+    k.cyl(mouth, x, h + 0.004, z, r * 0.8, r * 0.8, 0.012, { seg: 9 });
+  }
+};
+/** A pile of round things: gumdrops, pumpkins, cannonballs. */
+export const heap = (cs: C[], o: { mat?: Mat; stem?: C; squash?: number } = {}): WallPiece => (k, _nb, v) => {
+  const q = o.squash ?? 0.85;
+  const put = (x: number, y: number, z: number, r: number, i: number) => {
+    k.ball(cs[Math.floor(H(v, i) * cs.length)] as C, x, y + r * q, z, r, r * q, r, { seg: 9, mat: o.mat });
+    if (o.stem) k.cyl(o.stem, x, y + r * q * 2, z, 0.03, 0.045, 0.1, { seg: 5, rz: 0.2 });
+  };
+  put(-0.22, 0, -0.2, 0.27, 1);
+  put(0.24, 0, -0.18, 0.24, 2);
+  put(0.02, 0, 0.24, 0.26, 3);
+  put(0, 0.36, -0.03, 0.25, 4);
+};
+/** Stacked round biscuits or coins with filling between. */
+export const stack = (c: C, fill: C): WallPiece => (k, _nb, v) => {
+  for (let i = 0; i < 4; i++) {
+    const x = (H(v, i) - 0.5) * 0.08;
+    k.cyl(tone(c, (i % 2) * 0.03), x, 0.1 + i * 0.22, 0, 0.45, 0.45, 0.15, { seg: 14 });
+    if (i < 3) k.cyl(fill, x, 0.21 + i * 0.22, 0, 0.42, 0.42, 0.08, { seg: 14 });
+  }
+  for (let i = 0; i < 5; i++) k.ball(tone(c, -0.2), Math.cos(i * 1.3) * 0.25, 0.845, Math.sin(i * 1.3) * 0.25, 0.05, 0.025, 0.05, { seg: 5, noAo: true });
+};
+/** A striped candy stick lying in a cradle of cream. */
+export const candyLog = (a: C, b: C): WallPiece => (k, nb, v) => along(k, nb, () => {
+  k.box('#fffaf2', 0, 0.12, 0, 0.98, 0.24, 0.84, { b: 0.45 });
+  for (let i = 0; i < 6; i++) k.cyl(i % 2 ? a : b, -0.415 + i * 0.166, 0.46, 0, 0.32, 0.32, 0.168, { rz: Math.PI / 2, seg: 12, mat: 'gloss' });
+  void v;
+});
+/** A toy car, parked along the run. */
+export const car = (cs: C[]): WallPiece => (k, nb, v) => along(k, nb, () => {
+  const c = cs[Math.floor(H(v, 1) * cs.length)] as C;
+  k.box(c, 0, 0.32, 0, 0.94, 0.3, 0.62, { b: 0.25, mat: 'gloss' });
+  k.box(tone(c, 0.05), -0.04, 0.58, 0, 0.52, 0.28, 0.54, { b: 0.25, mat: 'gloss' });
+  k.box('#1f2b3d', -0.04, 0.58, 0, 0.535, 0.16, 0.46, { b: 0.2, mat: 'gloss' });
+  k.box('#1f2b3d', -0.04, 0.58, 0, 0.42, 0.16, 0.555, { b: 0.2, mat: 'gloss' });
+  for (const x of [-0.28, 0.28]) for (const z of [-0.31, 0.31]) {
+    k.cyl('#1f2328', x, 0.17, z, 0.17, 0.17, 0.14, { rx: Math.PI / 2, seg: 10 });
+    k.cyl('#cbd5e1', x, 0.17, z + Math.sign(z) * 0.073, 0.08, 0.08, 0.01, { rx: Math.PI / 2, seg: 8 });
+  }
+  for (const z of [-0.2, 0.2]) k.box('#fff4c9', 0.47, 0.34, z, 0.02, 0.09, 0.12, { b: 0.3 });
+});
+/** A low concrete barrier with warning stripes. */
+export const barrier = (c: C, s1: C, s2: C): WallPiece => (k, nb) => along(k, nb, () => {
+  k.box(tone(c, -0.04), 0, 0.1, 0, 0.99, 0.2, 0.74, { b: 0.2 });
+  k.box(c, 0, 0.42, 0, 0.99, 0.56, 0.42, { b: 0.15 });
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.box(i % 2 ? s1 : s2, -0.38 + i * 0.19, 0.48, s * 0.212, 0.12, 0.22, 0.01, { rz: 0.45, b: 0.1, noAo: true });
+});
+/** A market stall or bench with a planter: wood box overflowing with green. */
+export const planter = (box: C, leaf: C, bloom: C): WallPiece => (k, _nb, v) => {
+  k.box(box, 0, 0.22, 0, 0.92, 0.44, 0.92, { b: 0.12 });
+  k.box(tone(box, 0.08), 0, 0.43, 0, 0.98, 0.09, 0.98, { b: 0.3 });
+  for (let i = 0; i < 5; i++) k.ball(tone(leaf, (i % 3) * 0.03), i ? Math.cos(i * 1.57 + 0.78) * 0.24 : 0, 0.56 + (i ? 0 : 0.1), i ? Math.sin(i * 1.57 + 0.78) * 0.24 : 0, 0.26, 0.24, 0.26, { seg: 7 });
+  for (let i = 0; i < 4; i++) k.ball(bloom, (H(v, i) - 0.5) * 0.6, 0.8, (H(v, i, 1) - 0.5) * 0.6, 0.06, 0.05, 0.06, { seg: 5, noAo: true });
+};
+/** Gravestones leaning together on a mound. */
+export const graves = (c: C, earth: C): WallPiece => (k, nb, v) => along(k, nb, () => {
+  k.ball(earth, 0, 0.02, 0, 0.49, 0.18, 0.46, { seg: 9 });
+  for (const [x, z, h, i] of [[-0.24, -0.1, 0.62, 1], [0.22, 0.06, 0.46, 2], [0, 0.3, 0.3, 3]] as const) {
+    k.tilt(x, 0.05, z, (H(v, i) - 0.5) * 0.3, (H(v, i, 2) - 0.5) * 0.5, (H(v, i, 1) - 0.5) * 0.3, () => {
+      k.box(tone(c, i * 0.03), 0, h / 2, 0, 0.38, h, 0.15, { b: 0.15 });
+      k.cyl(tone(c, i * 0.03), 0, h, 0, 0.19, 0.19, 0.15, { rx: Math.PI / 2, seg: 10 });
+      k.box(tone(c, -0.15), 0, h * 0.75, 0.078, 0.05, 0.22, 0.01, { b: 0.2 });
+      k.box(tone(c, -0.15), 0, h * 0.82, 0.078, 0.16, 0.05, 0.01, { b: 0.2 });
+    });
+  }
+});
+/** Puffs of cloud. */
+export const puff = (c: C): WallPiece => (k, _nb, v) => {
+  for (const [x, y, z, r, i] of [[0, 0.42, 0, 0.44, 0], [-0.24, 0.28, 0.2, 0.3, 1], [0.25, 0.27, 0.16, 0.29, 2], [0.14, 0.3, -0.25, 0.31, 3], [-0.22, 0.34, -0.2, 0.29, 4]] as const) k.ball(tone(c, (H(v, i) - 0.5) * 0.03), x, y, z, r, r * 0.95, r, { seg: 9 });
+};
+/** A stack of machine cubes with lit seams. */
+export const cubes = (c: C, light: C): WallPiece => (k, _nb, v) => {
+  for (const [x, y, z, s, i] of [[-0.14, 0, 0.1, 0.62, 1], [0.27, 0, -0.27, 0.4, 2], [-0.08, 0.64, 0.05, 0.32, 3]] as const) k.at(x, y, z, (H(v, i) - 0.5) * 0.5, 1, () => {
+    k.box(c, 0, s / 2, 0, s, s, s, { b: 0.08, mat: 'gloss' });
+    for (const f of [0.04, 0.96]) for (const [w, d, px, pz] of [[s, 0.02, 0, s / 2], [s, 0.02, 0, -s / 2], [0.02, s, s / 2, 0], [0.02, s, -s / 2, 0]] as const) k.box(light, px, s * f, pz, w, 0.022, d, { mat: 'glow', glow: 1.3, b: 0.1 });
+  });
+};
+/** Gears leaning against each other. */
+export const gears = (a: C, b: C): WallPiece => (k, _nb, v) => {
+  k.at(0, 0.07, 0, v * 3, 1, () => P.gearShape(k, b, 0.48, 9, 0.14));
+  k.tilt(-0.05, 0.5, -0.12, Math.PI / 2 - 0.25, 0, v, () => P.gearShape(k, a, 0.42, 9, 0.14));
+  k.tilt(0.2, 0.34, 0.2, Math.PI / 2 - 0.4, 0, v * 2, () => P.gearShape(k, tone(a, 0.06), 0.25, 7, 0.1));
+};
+/** Pipes running along, with a valve wheel. */
+export const pipes = (c: C, valve: C): WallPiece => (k, nb, v) => along(k, nb, () => {
+  for (const [y, z] of [[0.2, -0.24], [0.2, 0.24], [0.56, 0]] as const) {
+    k.cyl(c, 0, y, z, 0.19, 0.19, 0.99, { rz: Math.PI / 2, seg: 10, mat: 'metal' });
+    for (const x of [-0.36, 0.36]) k.cyl(tone(c, 0.07), x, y, z, 0.22, 0.22, 0.08, { rz: Math.PI / 2, seg: 10, mat: 'metal' });
+  }
+  if (v > 0.4) {
+    k.torus(valve, 0, 0.88, 0, 0.17, 0.035, { rx: Math.PI / 2, seg: 12 });
+    k.cyl(valve, 0, 0.8, 0, 0.03, 0.03, 0.16, { seg: 5 });
+  }
+});
+/** Upright tanks with bands. */
+export const tanks = (c: C, band: C): WallPiece => (k, _nb, v) => {
+  for (const [x, z, r, i] of [[-0.21, -0.2, 0.25, 1], [0.25, -0.22, 0.2, 2], [0.1, 0.24, 0.23, 3]] as const) {
+    const h = 0.5 + H(v, i) * 0.2;
+    k.cyl(c, x, h / 2, z, r, r, h, { seg: 10, mat: 'metal' });
+    k.dome(tone(c, 0.05), x, h, z, r, r * 0.6, r, { seg: 10, mat: 'metal' });
+    k.cyl(band, x, h * 0.62, z, r + 0.012, r + 0.012, 0.09, { seg: 10 });
+  }
+};
+/** A tilted solar panel on a stand. */
+export const solar = (cell: C, frame: C): WallPiece => (k, nb) => along(k, nb, () => {
+  k.box(frame, 0, 0.1, 0, 0.9, 0.2, 0.8, { b: 0.2, mat: 'metal' });
+  k.tilt(0, 0.5, 0, 0.62, 0, 0, () => {
+    k.box(frame, 0, 0, 0, 0.98, 0.07, 0.9, { b: 0.2, mat: 'metal' });
+    for (const x of [-0.31, 0, 0.31]) for (const z of [-0.2, 0.2]) k.box(cell, x, 0.045, z, 0.27, 0.02, 0.36, { b: 0.1, mat: 'gloss' });
+  });
+});
