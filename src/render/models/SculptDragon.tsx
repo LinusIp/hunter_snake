@@ -17,7 +17,7 @@ import { damp, shared } from './clay.ts';
 import { softDot } from './sprites.ts';
 import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
-import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
+import { eyeBall, eyeMaterial, loadSculpt, plainClay, sculptClay } from './sculpt.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
 import { KIN, type Kin } from './kin/index.ts';
 
@@ -97,7 +97,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
-    const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
+    const lid = plainClay(spec.clay.top);
     const web = spec.ice ? frostWeb(parts.wing.membrane!, parts.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
     web.side = THREE.DoubleSide;
     const mats = {

@@ -74,6 +74,32 @@ const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 
 const BEND = 'transformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
+/**
+ * A dragon keeps its own colour in every land: green jungle light would turn red clay brown. The light sets how bright
+ * it is and tints it a little, deep shade is lifted a touch, and glossy highlights stay as they are.
+ */
+export const OWN = { value: 0.9 }; // how firmly; the studio comparisons set it to 0
+export const ownColour = (own: string): string => `
+      {
+        float litL = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+        float ownL = max(1e-3, dot(${own}, vec3(0.2126, 0.7152, 0.0722)));
+        float e = litL / ownL;
+        vec3 kept = ${own} * (e < 1.0 ? mix(e, sqrt(e), 0.45) : e);
+        outgoingLight = mix(outgoingLight, kept, uOwn * (1.0 - smoothstep(1.15, 2.4, e) * smoothstep(0.015, 0.06, ownL)));
+      }
+      #include <opaque_fragment>`;
+
+/** Plain clay of one colour that keeps it the same way: the eyelids. */
+export function plainClay(color: string): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.58 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uOwn = OWN;
+    s.fragmentShader = `uniform float uOwn;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', ownColour('diffuse'));
+  };
+  m.customProgramCacheKey = () => 'plain-clay';
+  return m;
+}
+
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
 export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; roughness?: number; metalness?: number; sheen?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
@@ -82,11 +108,11 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
   const u = { tPaint: { value: o.map ?? null }, cTop: { value: new THREE.Color(c.top) }, cUnder: { value: new THREE.Color(c.under) }, cCavity: { value: new THREE.Color(c.cavity) }, cAccent: { value: new THREE.Color(c.accent ?? c.top) } };
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, { uOwn: OWN });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegion = region; vClayP = position;');
     if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec3 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r);
         clayC = mix(clayC, cCavity, vRegion.g);
@@ -96,7 +122,8 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
         clayC *= mix(clayC * 0.75 + 0.12, vec3(1.0), smoothstep(0.05, 0.78, occ));
         diffuseColor.rgb *= clayC;`)
       .replace('#include <emissivemap_fragment>', o.glow ? `#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayC * vec3(1.0, 0.62, 0.36) * ${o.glow.toFixed(3)} * (0.75 - 0.5 * normal.y) * (1.0 - vRegion.g) * (0.3 + 0.7 * occ);` : '#include <emissivemap_fragment>')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;\n#ifdef USE_SHEEN\nsheenSpecularIndirect *= occ * occ; sheenSpecularDirect *= occ;\n#endif');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;\n#ifdef USE_SHEEN\nsheenSpecularIndirect *= occ * occ; sheenSpecularDirect *= occ;\n#endif')
+      .replace('#include <opaque_fragment>', ownColour('clayC'));
   };
   m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}`;
   return m;

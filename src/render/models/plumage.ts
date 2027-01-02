@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { geo } from './clay.ts';
+import { OWN, ownColour } from './sculpt.ts';
 import { ARM, ARM_FAR, PLUME, WING, WING_FAR, type Blade, type Pt } from './traced.ts';
 
 type V = [number, number, number];
@@ -291,12 +292,12 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false): 
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = 0.55;
   if (m instanceof THREE.MeshPhysicalMaterial) m.specularIntensity = 0.4; // matt clay: a white sheen would wash the reds out
-  const u = { f0: { value: new THREE.Color(c[0]) }, f1: { value: new THREE.Color(c[1]) }, f2: { value: new THREE.Color(c[2]) }, fGlow: { value: glow } };
+  const u = { f0: { value: new THREE.Color(c[0]) }, f1: { value: new THREE.Color(c[1]) }, f2: { value: new THREE.Color(c[2]) }, fGlow: { value: glow }, uOwn: OWN };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 leaf;\nvarying vec4 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vLeaf;\nuniform vec3 f0; uniform vec3 f1; uniform vec3 f2; uniform float fGlow;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vLeaf;\nuniform vec3 f0; uniform vec3 f1; uniform vec3 f2; uniform float fGlow; uniform float uOwn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float lt = vLeaf.x;
         float ls = abs(vLeaf.y);
@@ -310,7 +311,8 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false): 
         fc = mix(fc, mix(f1, f2, 0.15 + 0.5 * lx), smoothstep(0.86, 1.0, -vLeaf.y) * 0.45);
         fc = mix(fc, f1, smoothstep(0.9, 1.0, vLeaf.y) * 0.3);
         diffuseColor.rgb *= fc;`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fc * fGlow;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fc * fGlow;')
+      .replace('#include <opaque_fragment>', ownColour('fc'));
   };
   m.customProgramCacheKey = () => 'leaf-clay';
   return m;
@@ -371,12 +373,12 @@ export function featherClay(c: [string, string, string], glow = 0.12, low = fals
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.3, sheenRoughness: 0.5 });
   m.roughness = 0.5;
   m.side = THREE.DoubleSide;
-  const u = { f0: { value: new THREE.Color(c[0]) }, f1: { value: new THREE.Color(c[1]) }, f2: { value: new THREE.Color(c[2]) }, fGlow: { value: glow } };
+  const u = { f0: { value: new THREE.Color(c[0]) }, f1: { value: new THREE.Color(c[1]) }, f2: { value: new THREE.Color(c[2]) }, fGlow: { value: glow }, uOwn: OWN };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 tone;\nvarying vec3 vTone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTone = tone;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTone;\nuniform vec3 f0; uniform vec3 f1; uniform vec3 f2; uniform float fGlow;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTone;\nuniform vec3 f0; uniform vec3 f1; uniform vec3 f2; uniform float fGlow; uniform float uOwn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         // tones settle into soft-edged steps, like washes of glaze
         float ft = vTone.x * 7.0;
@@ -385,7 +387,8 @@ export function featherClay(c: [string, string, string], glow = 0.12, low = fals
         fc *= mix(vec3(1.0), vec3(0.66, 0.42, 0.34), clamp(vTone.y, 0.0, 1.0) * 0.85);
         fc = mix(fc, mix(f2, vec3(1.0, 0.95, 0.7), 0.4), smoothstep(0.2, 0.9, vTone.z) * smoothstep(0.1, 0.7, ft) * 0.6);
         diffuseColor.rgb *= fc;`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fc * fGlow * (0.5 + vTone.x + vTone.z * 2.0 * smoothstep(0.1, 0.7, vTone.x)) * (1.0 - 0.6 * vTone.y);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fc * fGlow * (0.5 + vTone.x + vTone.z * 2.0 * smoothstep(0.1, 0.7, vTone.x)) * (1.0 - 0.6 * vTone.y);')
+      .replace('#include <opaque_fragment>', ownColour('fc'));
   };
   m.customProgramCacheKey = () => 'feather-clay';
   return m;
@@ -402,7 +405,7 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend, position.xy);', 'transformed.z *= 1.0 + dot(bend, position.xy);\ntransformed.xy -= bend * position.z * position.z * 0.36;');
+    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend.xy, position.xy);', 'transformed.z *= 1.0 + dot(bend.xy, position.xy);\ntransformed.xy -= bend.xy * position.z * position.z * 0.36;');
     // the belly meets the back at one height: cut the colours there in the shader, crisper than the mesh could
     s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'gBelly').replaceAll('vRegion.g', 'gSeam')
       .replace('#include <common>', `#include <common>

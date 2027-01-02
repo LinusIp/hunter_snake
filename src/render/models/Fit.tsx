@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
+import { eyeBall, eyeMaterial, loadSculpt, OWN, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
 import { SculptDragon, useDragonParts, type Spine } from './SculptDragon.tsx';
 import { POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './poses.ts';
@@ -11,6 +11,8 @@ import { SoftEnvironment } from '../GameScene.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
 import { EmberSnake, useEmberParts } from './EmberSnake.tsx';
 import { EMBER_POSES, type EmberPose } from './emberPoses.ts';
+
+if (/[?&]m=fit/.test(location.search)) OWN.value = 0; // colours are matched in neutral light
 
 /** view -> [yaw from the front, pitch, centre, world height of the frame, field of view in degrees] */
 export const FRAMES: Record<string, [number, number, [number, number, number], number, number?]> = {
