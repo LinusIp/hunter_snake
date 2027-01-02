@@ -152,14 +152,15 @@ export const iceCrest = () => geo('ice-crest', () => {
     at([0.755, -0.16], [0.168, 0.69, -0.09], [0.63, 0.17]),
     at([0.885, 0.02], [0.177, 0.8, 0.03], [0.76, 0.24]),
   ];
-  const T = v3([0, 1.01, 0.3]);
-  const long = [1, 0.75, 0.8, 0.5, 0.3, 0.3, 0.5, 0.8, 0.75];
+  const T = v3([0, 1.04, 0.3]);
+  const long = [1, 0.55, 0.6, 0.2, 0.15, 0.15, 0.2, 0.6, 0.55];
   P.forEach((a, j) => {
     const b = P[j + 1];
     const mid = v3([0, 0.5 + j * 0.12, -0.1 + j * 0.08]);
     for (let i = 0; i < 9; i++) {
       const n = (i + 1) % 9;
-      const tone = rnd() - 0.5;
+      // the front is the deep clear face, its bevels are pale
+      const tone = i === 0 || i === 8 ? -0.2 - 0.35 * rnd() : i === 1 || i === 7 ? 0.5 : rnd() - 0.6;
       if (b) c.add([a[i]!, a[n]!, b[n]!, b[i]!], mid, [lit[j]!, long[n]!, lit[j + 1]!, long[i]!], tone);
       else c.add([a[i]!, a[n]!, T], mid, [1, long[n]!, long[i]!], tone);
     }
@@ -176,10 +177,10 @@ export const iceCrest = () => geo('ice-crest', () => {
     const [a, b, f, g, h, i] = [at(0, 0.1, 0), at(0, -0.1, 0), at(0.19, 0.135, 0), at(0.15, -0.115, 0), at(0.16, 0.01, 0.06), at(0.16, 0.01, -0.06)];
     const [j, k] = [at(0, 0, 0.055), at(0, 0, -0.055)];
     for (const [q, r] of [[h, j], [i, k]] as const) {
-      c.add([a!, f!, q!, r!], mid, [0.3, 0.7, 0.45, 0.7], rnd() - 0.5);
-      c.add([b!, g!, q!, r!], mid, [0.3, 0.7, 0.45, 0.7], rnd() - 0.5);
-      c.add([f!, T, q!], mid, [1, 0.8, 0.7], rnd() - 0.5);
-      c.add([g!, T, q!], mid, [1, 0.8, 0.7], rnd() - 0.5);
+      c.add([a!, f!, q!, r!], mid, [0.2, 0.8, 0.14, 0.6], rnd() - 0.5);
+      c.add([b!, g!, q!, r!], mid, [0.2, 0.8, 0.14, 0.6], rnd() - 0.5);
+      c.add([f!, T, q!], mid, [1, 0.8, 0.14], rnd() - 0.5);
+      c.add([g!, T, q!], mid, [1, 0.8, 0.14], rnd() - 0.5);
     }
   }
   return c.build();
@@ -251,7 +252,7 @@ export const halo = (key: string, make: () => THREE.BufferGeometry, h: number) =
 // ------------------------------------------------------------------ the ice itself
 
 /** What is frozen inside, painted to tile: red = broken planes, light and deep; green = frost dust; blue = fine cracks. */
-export function innerIce(): THREE.Texture {
+function innerIce(): THREE.Texture {
   const S = 512;
   const layer = (paint: (g: CanvasRenderingContext2D) => void, ground: string) => {
     const c = document.createElement('canvas');
@@ -345,7 +346,7 @@ export function innerIce(): THREE.Texture {
   return t;
 }
 let inner: THREE.Texture | null = null;
-export const innerIceTexture = () => (inner ??= innerIce());
+const innerIceTexture = () => (inner ??= innerIce());
 
 /** Ice: lit from within, deep blue behind pale glassy facets, frost and broken planes inside, soft bright edges. */
 export const iceMat = () => shared('ice', () => {

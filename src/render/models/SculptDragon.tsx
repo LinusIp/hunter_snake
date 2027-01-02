@@ -88,6 +88,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     if (!spec.ice) return mats;
     for (const m of [mats.clay, mats.chain]) snowClay(m);
     snowClay(mats.bone, spec.clay.under);
+    mats.lid.color.set('#ccd5ec');
     return { ...mats, eye: iceEye(parts.head.head!, spec) };
   }, [spec, low, parts]);
   useEffect(() => () => Object.values(M).forEach((m) => m.dispose()), [M]);

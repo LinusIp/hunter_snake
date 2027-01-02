@@ -43,7 +43,7 @@ const canvas = (size: number): [HTMLCanvasElement, CanvasRenderingContext2D] => 
   return [c, c.getContext('2d', { willReadFrequently: size < S }) as CanvasRenderingContext2D];
 };
 /** The wing's frame: its lower left corner and its size. */
-export function frameOf(g: THREE.BufferGeometry): [number, number, number] {
+function frameOf(g: THREE.BufferGeometry): [number, number, number] {
   g.computeBoundingBox();
   const b = g.boundingBox!;
   const w = Math.max(b.max.x - b.min.x, b.max.y - b.min.y) * 1.06;
@@ -65,7 +65,7 @@ function shadow(g: THREE.BufferGeometry, [x0, y0, w]: [number, number, number], 
   ctx.stroke();
 }
 /** Frosted glass painted for this very wing: clear blue in the middle, frost creeping in from the free edges. */
-export function webTexture(web: THREE.BufferGeometry, bones: THREE.BufferGeometry, f: [number, number, number]): THREE.Texture {
+function webTexture(web: THREE.BufferGeometry, bones: THREE.BufferGeometry, f: [number, number, number]): THREE.Texture {
   seed = 7;
   // how far inside the wing each point is, from the free edges only (the bones cover the others)
   const [mc, m] = canvas(Q);
@@ -197,11 +197,11 @@ export function frostWeb(web: THREE.BufferGeometry, bones: THREE.BufferGeometry,
 // ------------------------------------------------------------------ the eye
 
 /** the painted disc spans this many radians off the gaze */
-const SPAN = 1.9;
+const SPAN = 2.4;
 const N = 512;
 /** Where the head's clay covers the eyeball, seen from the eye's own centre: the lash line follows it. */
 function covered(head: THREE.BufferGeometry, e: DragonSpec['eyeAt']): Float32Array {
-  const D = 192;
+  const D = 224;
   const far = new Float32Array(D * D);
   const p = head.attributes.position as THREE.BufferAttribute;
   const ix = head.index!;
@@ -234,7 +234,7 @@ function covered(head: THREE.BufferGeometry, e: DragonSpec['eyeAt']): Float32Arr
 }
 const eyes = new WeakMap<THREE.BufferGeometry, [THREE.Texture, THREE.Texture]>();
 /** [the white of the eye with its dark lash line, the iris on a clear ground] */
-export function paintEye(head: THREE.BufferGeometry, spec: DragonSpec): [THREE.Texture, THREE.Texture] {
+function paintEye(head: THREE.BufferGeometry, spec: DragonSpec): [THREE.Texture, THREE.Texture] {
   const hit = eyes.get(head);
   if (hit) return hit;
   const make = () => {
@@ -267,7 +267,7 @@ export function paintEye(head: THREE.BufferGeometry, spec: DragonSpec): [THREE.T
     w.fillStyle = q;
     w.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
-  shine(N * 0.3, N * 0.36, N * 0.13, 1);
+  shine(N * 0.34, N * 0.39, N * 0.11, 1);
   // the lids' soft shade on the ball, then the lash line itself: a thin rim, heavy along the top
   w.globalAlpha = 0.16;
   w.filter = 'blur(10px)';
@@ -277,8 +277,8 @@ export function paintEye(head: THREE.BufferGeometry, spec: DragonSpec): [THREE.T
   const rim = (r: number, dy: number) => {
     for (let k = 0; k < 14; k++) w.drawImage(small, Math.cos(k * 0.449) * r, Math.sin(k * 0.449) * r + dy, N, N);
   };
-  rim(5, 0);
-  for (let d = 4; d <= 34; d += 4) rim(4, d);
+  rim(4, 0);
+  for (let d = 4; d <= 28; d += 4) rim(3.5, d);
   w.filter = 'none';
 
   const [ic, c] = make();
@@ -351,7 +351,7 @@ export function iceEye(head: THREE.BufferGeometry, spec: DragonSpec): THREE.Mesh
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vBall = position;
         vec3 see = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
-        vTurn = clamp(-0.17 + 0.72 * atan(see.x, max(0.05 * length(see), -see.z)), -0.45, 0.98);`);
+        vTurn = clamp(-0.17 + 0.72 * atan(see.x, max(0.05 * length(see), -see.z)), -0.45, 0.9);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBall;\nvarying float vTurn;\nuniform sampler2D tWhite; uniform sampler2D tIris;\nvec3 eyeC;')
       .replace('#include <color_fragment>', `

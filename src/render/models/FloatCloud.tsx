@@ -20,16 +20,17 @@ const CLOUD: Record<NonNullable<Look['particles']>, { colors: string[]; rise: nu
 function strew(D: { pos: Float32Array; col: Float32Array; alpha: Float32Array; psize: Float32Array; life: Float32Array; vel: Float32Array; g: THREE.BufferGeometry; pal: THREE.Color[]; strewn: boolean }, P: CloudPose): void {
   let seed = 40;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 24; i++) {
-    const k = Math.floor(rnd() * P.n * 0.9);
-    const a = rnd() * Math.PI * 2;
-    const r = 0.75 + rnd() * 0.6;
-    const at = [P.x[k]! + Math.cos(a) * r, Math.max(-0.3, P.y[k]! + (rnd() - 0.2) * 1.5), P.z[k]! + Math.sin(a) * r] as const;
-    // never across the face
-    if (Math.hypot(at[0] - P.x[0]!, at[1] - P.y[0]! - 0.2, at[2] - P.z[0]!) < 1.25) {
-      i--;
-      continue;
-    }
+  const span = (A: Float32Array): [number, number] => {
+    const a = A.subarray(0, P.n);
+    return [Math.min(...a), Math.max(...a)];
+  };
+  const [X, Y, Z] = [span(P.x), span(P.y), span(P.z)];
+  for (let i = 0, tries = 0; i < 24 && tries < 2000; tries++) {
+    // all round the whole dragon, but not in it, and not across its face
+    const at = [X[0] - 1.1 + rnd() * (X[1] - X[0] + 2.2), Y[0] + rnd() * (Y[1] - Y[0] + 1.1), Z[0] - 1 + rnd() * (Z[1] - Z[0] + 1.6)] as const;
+    let near = Math.hypot(at[0] - P.x[0]!, at[1] - P.y[0]! - 0.3, at[2] - P.z[0]!) - 0.35;
+    for (let k = 0; k < P.n; k++) near = Math.min(near, Math.hypot(at[0] - P.x[k]!, (at[1] - P.y[k]!) * 0.7, at[2] - P.z[k]!));
+    if (near < 0.7) continue;
     D.pos.set(at, i * 3);
     D.vel.set([(rnd() - 0.5) * 0.25, -0.2 - rnd() * 0.15, (rnd() - 0.5) * 0.25], i * 3);
     D.life[i] = 0.3 + rnd() * 0.6;
@@ -37,6 +38,7 @@ function strew(D: { pos: Float32Array; col: Float32Array; alpha: Float32Array; p
     D.col.set([c.r, c.g, c.b], i * 3);
     D.psize[i] = [1, 0.35, 0.65, 0.3, 0.45][i % 5]! * (0.85 + rnd() * 0.3);
     D.alpha[i] = 0.95;
+    i++;
   }
   for (const key of ['position', 'color', 'alpha', 'psize']) (D.g.attributes[key] as THREE.BufferAttribute).needsUpdate = true;
   D.strewn = true;

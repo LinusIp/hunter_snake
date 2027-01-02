@@ -96,7 +96,8 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 - `src/render/models/dragons.ts`: colours, eyes and options per dragon. Meshes carry region weights, not
   colours, so one sculpt serves several skins.
 - `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
-- `crystals.ts` (Glacier's ice) and `plumage.ts` (feather wings, crests, tail plumes) are built at run time.
+- `crystals.ts` (Glacier's ice), `frost.ts` (its snow clay, frosted webs and eye, painted for whatever head and wing
+  load) and `plumage.ts` (feather wings, crests, tail plumes) are built at run time.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):
@@ -108,6 +109,8 @@ SHEET=docs/concepts/12-skin-glacier-sheet.webp Q=skin=x_glacier node scripts/fit
 Q=skin=x_phoenix node scripts/fit.mjs out.png sheet-phoenix
 CARD=2,1 Q=skin=x_jade node scripts/fit.mjs out.png sheet-card     # column,row of the shop card
 ```
+
+Add `&cam=yaw,pitch,x,y,z,height` to `Q` to look from anywhere else (the top, the back, a close-up).
 
 Each row of the result is the concept, the render, and the two blended.
 
