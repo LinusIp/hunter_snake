@@ -1,3 +1,4 @@
+import { isLetter } from '../../ui/keys.ts';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Session } from '../../state/session.ts';
 import { ABILITIES, SPEAKERS, type Line } from '../data.ts';
@@ -74,7 +75,7 @@ export function AbilityButton({ session, dpad, pads }: { session: Session; dpad:
     if (!kind) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (e.key === ' ' || e.key === 'f' || e.key === 'F' || e.key === 'Shift') {
+      if (e.key === ' ' || isLetter(e, 'f') || e.key === 'Shift') {
         e.preventDefault();
         session.ability();
       }

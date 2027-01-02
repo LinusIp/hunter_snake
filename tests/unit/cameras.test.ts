@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CAMERA_MODES, PITCH_MAX, PITCH_MIN, ZOOM_MAX, ZOOM_MIN, boardPose, dragOrbit, freePose, newPose, nextCamera, orbit, steering, topPose, zoomOrbit, type Pose } from '../../src/render/cameras.ts';
+import { CAMERA_MODES, PITCH_MAX, PITCH_MIN, ZOOM_MAX, ZOOM_MIN, aimPose, boardPose, dragOrbit, freePose, newPose, nextCamera, orbit, steering, topPose, zoomOrbit, type CameraMode, type Pose } from '../../src/render/cameras.ts';
 import { PLAY_PITCH } from '../../src/render/fit.ts';
 import { HEADING } from '../../src/render/chase.ts';
 import type { Dir } from '../../src/game/types.ts';
 
 const SHAPES = [['desktop', 1920 / 911], ['laptop', 1.6], ['tablet', 1], ['phone', 390 / 844], ['phone on its side', 844 / 390]] as const;
-const see = (p: Pose, aspect: number) => {
+const see = (p: Pose, aspect: number, mode: CameraMode = 'free') => {
   const cam = new THREE.PerspectiveCamera(p.fov, aspect, 0.5, 200);
   cam.position.set(p.x, p.y, p.z);
-  cam.lookAt(p.lx, p.ly, p.lz);
+  aimPose(p, mode, cam.quaternion);
   cam.updateMatrixWorld();
   return (x: number, z: number) => new THREE.Vector3(x, 0, z).project(cam);
 };
@@ -27,7 +27,7 @@ describe('the four cameras', () => {
 
   for (const [name, aspect] of SHAPES) {
     it(`${name}: from above, every cell shows and up is up`, () => {
-      const at = see(topPose(aspect, newPose()), aspect);
+      const at = see(topPose(aspect, newPose()), aspect, 'top');
       for (const x of [-8.5, 8.5]) for (const z of [-8.5, 8.5]) {
         const v = at(x, z);
         expect(Math.abs(v.x), `${x},${z}`).toBeLessThanOrEqual(1);
@@ -97,5 +97,18 @@ describe('steering', () => {
     expect(orbit.zoom).toBe(ZOOM_MIN);
     zoomOrbit(1000);
     expect(orbit.zoom).toBe(ZOOM_MAX);
+  });
+
+  it('the free camera keeps its keys while it sits near a diagonal', () => {
+    orbit.yaw = 0;
+    steering('free', 'UP');
+    orbit.yaw = (Math.PI / 180) * 48;
+    expect(steering('free', 'UP')).toEqual({ dir: 'UP' });
+    orbit.yaw = (Math.PI / 180) * 60;
+    expect(steering('free', 'UP')).toEqual({ dir: 'LEFT' });
+    orbit.yaw = (Math.PI / 180) * 42;
+    expect(steering('free', 'UP')).toEqual({ dir: 'LEFT' });
+    orbit.yaw = (Math.PI / 180) * 30;
+    expect(steering('free', 'UP')).toEqual({ dir: 'UP' });
   });
 });

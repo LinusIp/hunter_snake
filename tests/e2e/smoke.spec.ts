@@ -150,6 +150,9 @@ test('cameras: four to choose from, each with its own steering, and the mouse tu
   await expect(page.getByText('From above')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await heads('DOWN');
+  await fresh('DOWN'); // D is the snake's own right in every camera
+  await page.keyboard.press('d');
+  await heads('LEFT');
   // 2, free: half a turn with the right button, and the arrows follow
   await fresh('DOWN');
   await page.keyboard.press('2');

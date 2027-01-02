@@ -2,6 +2,7 @@
  * The four cameras a player can choose, as plain maths: where each one stands, where it looks and how wide.
  * GameScene moves the real camera there and flies between them when the choice changes.
  */
+import * as THREE from 'three';
 import { HEADING, chaseShape, chaseView, turnBy, type View } from './chase.ts';
 import { PLAY_FOV, PLAY_PITCH, fitBoard } from './fit.ts';
 import { DIRS } from '../game/board.ts';
@@ -30,10 +31,21 @@ export function zoomOrbit(by: number): void {
   orbit.zoom = clamp(orbit.zoom * by, ZOOM_MIN, ZOOM_MAX);
 }
 
+/**
+ * The side of the board the free camera looks from, in quarter turns. Near a diagonal two sides are equally close:
+ * keep the one in use until the other is clearly nearer, so the keys don't swap over a few degrees.
+ */
+let side = 0;
+function facing(): number {
+  const at = orbit.yaw / (Math.PI / 2);
+  if (Math.abs(at - side) > 0.58) side = Math.round(at);
+  return side;
+}
+
 /** What an arrow key or a swipe means: a turn of the snake itself, or a direction on the board. */
 export function steering(mode: CameraMode, screen: Dir): { turn: 'left' | 'right' } | { dir: Dir } | null {
   if (mode === 'chase' || mode === 'turn') return screen === 'LEFT' ? { turn: 'left' } : screen === 'RIGHT' ? { turn: 'right' } : null;
-  const quarter = mode === 'free' ? Math.round(orbit.yaw / (Math.PI / 2)) : 0;
+  const quarter = mode === 'free' ? facing() : 0;
   return { dir: DIRS[(((DIRS.indexOf(screen) - quarter) % 4) + 4) % 4] as Dir };
 }
 
@@ -84,8 +96,7 @@ export function topPose(aspect: number, out: Pose): Pose {
   const bar = aspect < 0.9 ? 0 : 0.1; // part of the height the score takes
   const tan = Math.max(half / (TOP_HEIGHT * (1 - bar)), half / (TOP_HEIGHT * aspect));
   const shift = -bar * tan * TOP_HEIGHT;
-  // a hair off straight down, so "up" on the screen stays the board's far side
-  return Object.assign(out, { x: 0, y: TOP_HEIGHT, z: shift + TOP_HEIGHT * 0.002, lx: 0, ly: 0, lz: shift, fov: (Math.atan(tan) * 360) / Math.PI });
+  return Object.assign(out, { x: 0, y: TOP_HEIGHT, z: shift, lx: 0, ly: 0, lz: shift, fov: (Math.atan(tan) * 360) / Math.PI });
 }
 
 export function chasePose(x: number, z: number, yaw: number, length: number, aspect: number, out: Pose): Pose {
@@ -93,6 +104,13 @@ export function chasePose(x: number, z: number, yaw: number, length: number, asp
   chaseView(x, z, yaw, length, shape, out);
   out.fov = shape.fov;
   return out;
+}
+
+const eye = new THREE.Vector3(), target = new THREE.Vector3(), turn = new THREE.Matrix4();
+const SKY = new THREE.Vector3(0, 1, 0), FAR_SIDE = new THREE.Vector3(0, 0, -1);
+/** Which way a pose looks. Straight down there is no sky to keep upright, so the board's far side stays up. */
+export function aimPose(p: Pose, mode: CameraMode, out: THREE.Quaternion): THREE.Quaternion {
+  return out.setFromRotationMatrix(turn.lookAt(eye.set(p.x, p.y, p.z), target.set(p.lx, p.ly, p.lz), mode === 'top' ? FAR_SIDE : SKY));
 }
 
 export function mixPose(a: Pose, b: Pose, t: number, out: Pose): Pose {

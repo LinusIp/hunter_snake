@@ -11,6 +11,7 @@ import { play } from '../audio/sfx.ts';
 import { updateSettings, useApp, type FinishOutcome } from '../state/store.ts';
 import { ITEM_BY_ID, type SkinItem } from '../shared/catalog.ts';
 import { Radar } from './Radar.tsx';
+import { digitOf, isLetter, moveOf, turnOf } from './keys.ts';
 import type { LevelResult } from '../game/engine.ts';
 import { Burst, CountUp, Toggle, WorldEmblem } from './common.tsx';
 import { GameIcon, POWER_ICON, POWER_NAME } from './icons.tsx';
@@ -28,19 +29,22 @@ export function useGameInput(session: Session | null, camera: CameraMode, onPaus
   useEffect(() => {
     if (!session) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      const k = e.key;
-      if (k === 'Escape' || k === 'p' || k === 'P') {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape' || isLetter(e, 'p')) {
         onPause();
         return;
       }
-      if (k === 'c' || k === 'C') return updateSettings({ camera: nextCamera(camera) });
-      const pick = CAMERA_MODES[Number(k) - 1];
+      const t = turnOf(e);
+      if (t) {
+        e.preventDefault();
+        return session.turn(t);
+      }
+      const d = moveOf(e);
+      if (!d && isLetter(e, 'c')) return updateSettings({ camera: nextCamera(camera) });
+      const pick = CAMERA_MODES[digitOf(e) - 1];
       if (pick) return updateSettings({ camera: pick });
-      if (camera === 'free' && (k === 'q' || k === 'Q')) return void (orbit.yaw += Math.PI / 2);
-      if (camera === 'free' && (k === 'e' || k === 'E')) return void (orbit.yaw -= Math.PI / 2);
-      const map: Record<string, Dir> = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', w: 'UP', W: 'UP', s: 'DOWN', S: 'DOWN', a: 'LEFT', A: 'LEFT', d: 'RIGHT', D: 'RIGHT' };
-      const d = map[k];
+      if (camera === 'free' && e.code === 'KeyQ') return void (orbit.yaw += Math.PI / 2);
+      if (camera === 'free' && e.code === 'KeyE') return void (orbit.yaw -= Math.PI / 2);
       if (d) {
         e.preventDefault();
         steer(session, d, camera);
@@ -260,7 +264,7 @@ export function Hud({ session, skin, onPause }: { session: Session; skin: SkinIt
 
       {(tipOpen || session.countdown > 0) && (
         <p className={`chip mt-auto self-center rounded-[18px] px-5 py-2.5 text-center text-base font-bold short:py-1.5 short:text-sm ${settings.dpad ? (own ? 'mb-28 short:mb-2' : 'mb-60 short:mb-2') : 'mb-4 sm:mb-2'} ${s.ability ? 'max-w-[calc(100vw-2*7.5rem)] max-sm:mr-[6.5rem] max-sm:ml-0 max-sm:self-start max-sm:max-w-none max-sm:text-left' : 'max-w-[92vw]'}`}>
-          {level.tip ?? (own ? 'Turn left or right with the arrow keys, A and D, or a swipe. Knights hurt you.' : 'Steer with the arrow keys, WASD or a swipe. Knights hurt you.')}
+          {level.tip ?? (own ? 'Turn left or right with the arrow keys, A and D, or a swipe. Knights hurt you.' : 'Steer with the arrow keys or a swipe. A and D turn left and right. Knights hurt you.')}
         </p>
       )}
     </div>

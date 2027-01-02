@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Companion } from './Companion.tsx';
 import { evenPace } from './chase.ts';
-import { boardPose, chasePose, freePose, headingOf, mixPose, newPose, orbit, topPose, turnBy, type CameraMode } from './cameras.ts';
+import { aimPose, boardPose, chasePose, freePose, headingOf, mixPose, newPose, orbit, topPose, turnBy, type CameraMode } from './cameras.ts';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { THEMES } from '../game/themes.ts';
@@ -86,7 +86,7 @@ function CameraRig({ session, mode, showcase, reducedMotion }: { session: Sessio
   const { camera, size } = useThree();
   const swayAt = useRef(0);
   const ride = useRef({ id: -1, x: 0, z: 0, yaw: 0, slow: 0, mode, fly: 1, oyaw: 0, opitch: 0, ozoom: 1 });
-  const poses = useMemo(() => ({ goal: newPose(), start: newPose(), from: newPose(), now: newPose() }), []);
+  const poses = useMemo(() => ({ goal: newPose(), start: newPose(), from: newPose(), now: newPose(), aim: new THREE.Quaternion(), aimFrom: new THREE.Quaternion(), aimNow: new THREE.Quaternion() }), []);
   useFrame((_, delta) => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
@@ -143,15 +143,18 @@ function CameraRig({ session, mode, showcase, reducedMotion }: { session: Sessio
     // fly from the old camera to the new one
     if (r.mode !== mode) {
       Object.assign(poses.from, poses.now);
+      poses.aimFrom.copy(poses.aimNow);
       r.mode = mode;
       r.fly = reducedMotion ? 1 : 0;
     }
     r.fly = Math.min(1, r.fly + dt / 0.55);
-    mixPose(poses.from, goal, r.fly * r.fly * (3 - 2 * r.fly), poses.now);
+    const k = r.fly * r.fly * (3 - 2 * r.fly);
+    mixPose(poses.from, goal, k, poses.now);
+    poses.aimNow.slerpQuaternions(poses.aimFrom, aimPose(goal, mode, poses.aim), k);
     const v = poses.now;
     const sh = session.shake * (reducedMotion ? 0 : mode === 'chase' ? 0.12 : 0.3);
     cam.position.set(v.x + (Math.random() - 0.5) * sh, v.y + (Math.random() - 0.5) * sh, v.z + (Math.random() - 0.5) * sh);
-    cam.lookAt(v.lx, v.ly, v.lz);
+    cam.quaternion.copy(poses.aimNow); // a shake moves the camera but never turns it
     if (Math.abs(cam.fov - v.fov) > 0.01) {
       cam.fov = v.fov;
       cam.updateProjectionMatrix();
