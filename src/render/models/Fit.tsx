@@ -65,6 +65,9 @@ export function FitModel({ name, open }: { name: string; open: number }) {
 }
 
 // ------------------------------------------------------------------ the whole dragon, posed as on its sheet
+/** A camera `back` cells behind the head and `up` above the floor, aimed `ahead` in front of it. */
+const behind = (back: number, up: number, ahead: number, fov: number): (typeof FRAMES)[string] =>
+  [Math.PI, Math.atan2(up, back + ahead), [0, 0, -ahead], 2 * Math.hypot(up, back + ahead) * Math.tan((fov * Math.PI) / 360), fov];
 const SHEET_VIEWS: typeof FRAMES = {
   'sheet-front': [0, 0.085, [0, 1.4, 0], 4.28],
   'sheet-side': [-Math.PI / 2, 0.05, [0, 1.35, 0.7], 4.3],
@@ -77,8 +80,11 @@ const SHEET_VIEWS: typeof FRAMES = {
   back: [Math.PI - 0.5, 0.35, [0, 1.3, 0.7], 5],
   'board-back': [Math.PI - 0.25, 0.95, [0, 0, 2.5], 8],
   'board-front': [0.35, 0.8, [0, 0, 1], 5],
-  // as the player sees it in the third-person view: near, low, behind (add turn=1, go=1, live=1)
-  chase: [Math.PI, 0.3, [0, 0.55, -2.2], 8.2, 55],
+  // the game's third-person camera (add go=1, live=1, and turn=1): on a landscape screen, on an upright phone, and as
+  // close as it comes at the board's edge
+  chase: behind(4.7, 2.8, 4, 60),
+  'chase-phone': behind(5.2, 3.5, 3.4, 74),
+  'chase-edge': behind(2, 2, 3, 60),
   'chase-near': [Math.PI - 0.35, 0.34, [0, 0.5, 1.2], 4.6, 50],
   row: [-Math.PI / 2, 0.19, [0, 0.0, 3.13], 8.75],
 };

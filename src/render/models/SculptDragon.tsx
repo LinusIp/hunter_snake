@@ -21,7 +21,7 @@ import { newReaction, stepReaction } from './react.ts';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
 import { BoardPath, wrap, type Spot } from './path.ts';
-import { flapping, newFlap, turning, withTurns } from './bends.ts';
+import { fingers, flapping, newFlap, turning, withTurns } from './bends.ts';
 import { KIN, type Kin } from './kin/index.ts';
 
 type Geos = Record<string, THREE.BufferGeometry>;
@@ -95,7 +95,7 @@ export interface Spine {
 }
 type V3 = [number, number, number];
 
-interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** the bare collar in front of the spike */ collar: boolean; /** on the board: how far the path turns to its head end and to its tail end */ a: number; b: number }
+interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** the bare collar in front of the spike */ collar: boolean; /** on the board: which way the path runs here, and how far it turns to the block's head end and to its tail end */ yaw: number; a: number; b: number }
 
 export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
@@ -106,22 +106,25 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
     const lid = new THREE.MeshStandardMaterial({ color: spec.clay.top, roughness: 0.58 });
-    const web = spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
-    web.side = THREE.DoubleSide;
     const plume = () => featherClay(spec.feathers ?? ['#fff', '#fff', '#fff'], spec.particles === 'embers' ? 0.2 : 0.08, low);
     const shine = () => haloMat(spec.particles === 'embers' ? '#ffd777' : (spec.feathers?.[2] ?? '#fff'), spec.particles === 'embers' ? 0.75 : 0.35);
-    const flap = spec.feathers ? newFlap([1.11, 1.545], 0.3, 2.3) : newFlap([1, 0], 0.25, 1.45);
+    // each wing has a shape of its own: shut, they follow the body round a bend
+    const wings = [1, -1].map(() => {
+      const flap = spec.feathers ? newFlap([1.11, 1.545], 0.3, 2.3) : newFlap([1, 0], 0.25, 1.45);
+      const limb = spec.feathers
+        ? featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low) : sculptClay(spec.bone, { low });
+      if (spec.ice) snowClay(limb, spec.clay.under);
+      const skin = spec.feathers ? plume() : spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7 });
+      skin.side = THREE.DoubleSide;
+      const [a, b] = spec.feathers ? ['arm', 'fan'] as const : ['bat', 'bat'] as const;
+      return { flap, limb: flapping(limb, flap, a), skin: flapping(skin, flap, b), limbShade: flapping(new THREE.MeshDepthMaterial(), flap, a), skinShade: flapping(new THREE.MeshDepthMaterial(), flap, b), halo: flapping(shine(), flap, b) };
+    });
     const mats = {
       feather: plume(),
-      quill: flapping(plume(), flap),
-      wingShade: flapping(new THREE.MeshDepthMaterial(), flap),
-      arm: featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low),
-      clay, chain, lid, web,
+      clay, chain, lid,
       halo: shine(),
-      wingHalo: flapping(shine(), flap),
       horn: sculptClay(spec.horn, { low, roughness: 0.42, sheen: 0.05 }),
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
-      bone: sculptClay(spec.bone, { low }),
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
       leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low) : null,
@@ -130,15 +133,14 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     };
     if (spec.ice) {
       for (const m of [mats.clay, mats.chain]) snowClay(m);
-      snowClay(mats.bone, spec.clay.under);
       mats.lid.color.set('#ccd5ec');
     }
     turning(chain);
     turning(mats.plate);
-    for (const m of [mats.arm, mats.bone, web]) flapping(m, flap);
-    return { ...mats, flap };
+    return { ...mats, wings };
   }, [spec, low, all]);
-  useEffect(() => () => Object.values(M).forEach((m) => m instanceof THREE.Material && m.dispose()), [M]);
+  useEffect(() => () => [...Object.values(M), ...M.wings.flatMap((w) => Object.values(w))].forEach((m) => m instanceof THREE.Material && m.dispose()), [M]);
+  const batGeo = useMemo(() => spec.feathers ? null : { bones: fingers(parts.wing.bones!, false), skin: fingers(parts.wing.membrane!, true) }, [spec, parts]);
 
   // the shared block and plate, with this dragon's own bends per block
   const [blockGeo, plateGeo, glowGeo, turns] = useMemo(() => {
@@ -171,10 +173,11 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const lids = useRef<THREE.Group[]>([]);
   const wings = useRef<THREE.Group>(null);
   const sides = useRef<THREE.Group[]>([]);
+  const glows = useRef<(THREE.Mesh | null)[]>([]);
   const cloud = useRef<CloudPose>({ x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX), n: 0, t: 0, f: null });
   const R = useRef(newReaction());
-  const S = useRef({ yaw: 0, lean: 0, flap: 0, amp: 0.2, rate: 9, up: 1, tail: 0, f: null as SnakeFrame | null, first: true });
-  const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, wide: 1, l: 1, bx: 0, by: 0, chest: 0, collar: false, a: 0, b: 0 })), []);
+  const S = useRef({ yaw: 0, lean: 0, flap: 0, amp: 0.2, rate: 9, up: 1, tail: 0, open: 0, f: null as SnakeFrame | null, first: true });
+  const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, wide: 1, l: 1, bx: 0, by: 0, chest: 0, collar: false, yaw: 0, a: 0, b: 0 })), []);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), m2: new THREE.Matrix4(), v: new THREE.Vector3(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), c: new THREE.Color(), spots: { p: { x: 0, z: 0, yaw: 0 }, a: { x: 0, z: 0, yaw: 0 }, b: { x: 0, z: 0, yaw: 0 } } }), []);
   const path = useMemo(() => new BoardPath(MAX), []);
 
@@ -331,13 +334,18 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       st.flap += still ? 0 : Math.min(0.8, dt * st.rate);
       st.amp = damp(st.amp, still ? 0 : calm ? 0.07 : !f.alive ? 0.02 : f.fast ? 0.34 : 0.24, 4, dt);
       const beat = stroke(st.flap / (Math.PI * 2));
-      st.up = (beat * st.amp) / 0.24;
+      // in play the wings lie shut along the back, out of the way of the cells beside the head; they open to show joy or rage
+      const spread = calm || spine || (f.alive && !still && (f.raging || f.eatAge < 0.8)) ? 1 : 0;
+      st.open = st.first ? spread : damp(st.open, spread, spread ? 9 : 4, dt);
+      const open = st.open * st.open * (3 - 2 * st.open);
+      st.up = (beat * st.amp * open) / 0.24;
       // the tips trail behind the shoulder, and the wing folds a little on its way up
       const late = stroke(st.flap / (Math.PI * 2) - 0.16);
       const rising = Math.max(0, beat - late);
-      const { wBend } = M.flap;
+      const K = spec.feathers ? FLIGHT.feather : FLIGHT.bat;
+      const Z = spec.feathers ? SHUT.feather : SHUT.bat;
+      const at = (k: keyof typeof K) => Z[k] + (K[k] - Z[k]) * open;
       if (spine) {
-        wBend.value.set(0, 0);
         if (spec.feathers && !spine.hung) {
           // the shoulders sit on the neck block's back; the wings themselves stay upright
           tmp.v.set(0, 0.46 * k0.w, 0.12).applyQuaternion(k0.q);
@@ -348,22 +356,32 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
           W.rotation.set(0, 0, 0);
         }
       } else {
-        const K = spec.feathers ? FLIGHT.feather : FLIGHT.bat;
-        wBend.value.set((0.1 + late * st.amp * 1.9) * (spec.feathers ? -1 : 1), -rising * st.amp * 1.1);
-        tmp.v.set(0, K.up * k0.w, K.back).applyQuaternion(k0.q);
+        tmp.v.set(0, at('up') * k0.w, at('back')).applyQuaternion(k0.q);
         W.position.copy(k0.p).add(tmp.v);
-        W.rotation.set(0, tmp.e.setFromQuaternion(k0.q, 'YXZ').y, st.lean);
+        W.rotation.set(0, tmp.e.setFromQuaternion(k0.q, 'YXZ').y, st.lean * open);
       }
+      // how far the body turns under the shut wings
+      const bend = spine ? 0 : wrap(links[Math.min(2, count - 1)]!.yaw - k0.yaw) * 0.7 * (1 - open);
       sides.current.forEach((g, i) => {
         if (!g) return;
+        const { wBend, wFold } = M.wings[i]!.flap;
+        wFold.value = 1 - open;
         const rock = Math.sin(st.flap) * st.amp;
         const hung = spec.feathers ? spine?.hung?.[i] : undefined;
+        wBend.value.set(0, 0);
         if (!spine) {
-          const K = spec.feathers ? FLIGHT.feather : FLIGHT.bat;
-          g.position.set(K.side, 0, 0);
+          const side = i ? -1 : 1;
+          const ruffle = (1 - open) * beat * st.amp * 0.3;
+          wBend.value.set((0.1 + late * st.amp * 1.9) * open * (spec.feathers ? -1 : 1), -rising * st.amp * 1.1 * open);
+          const roof = at('lift');
+          // in the wing's own plane, and out of it; on the outside of the bend it rides up rather than sink into the back
+          const out = bend * side;
+          wBend.value.x += out * Math.sin(roof) * (spec.feathers ? 1 : -1) * (out > 0 ? 1 : 0.2);
+          wBend.value.y += out * Math.cos(roof);
+          g.position.set(at('side'), 0, 0);
           // about the body's length it beats, swept back; then it lies down in the air, its leading edge up
-          g.quaternion.setFromEuler(tmp.e.set(K.pitch, -K.sweep - (f.alive ? 0 : 0.5) - rising * st.amp * 0.5, K.lift + beat * st.amp - hit * 0.3 - (f.alive ? 0 : 0.35), 'ZYX')).multiply(tmp.q.setFromAxisAngle(FORE, K.turn));
-          const size = K.size * (calm && spec.feathers ? 1.4 : 1); // in play they stay small, out of the camera's way
+          g.quaternion.setFromEuler(tmp.e.set(at('pitch'), -at('sweep') - (f.alive ? 0 : 0.5 * open) - rising * st.amp * 0.5 * open + ruffle, roof + beat * st.amp * open + ruffle - hit * 0.3 - (f.alive ? 0 : 0.35 * open), 'ZYX')).multiply(tmp.q.setFromAxisAngle(FORE, at('turn')));
+          const size = at('size') * (calm && spec.feathers ? 1.4 : 1); // in play they stay small, out of the camera's way
           g.scale.set(size, size, size * (spec.feathers ? -1 : 1)); // the feathers' painted side up
         } else if (hung) {
           // each where the pose puts it, in its own plane, rocking about the shoulder
@@ -379,6 +397,11 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
             g.rotation.set(pose.turn[0], pose.turn[1], pose.turn[2] + rock, 'YXZ');
           }
         }
+      });
+      glows.current.forEach((m, i) => {
+        if (!m) return;
+        m.visible = open > 0.02;
+        M.wings[i]!.halo.opacity = M.halo.opacity * open;
       });
     }
     st.first = false;
@@ -436,9 +459,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={spec.feathers ? 0.94 : spine ? 1 : 0.85}>
-              <mesh geometry={spec.feathers ? wingArm(i > 0, low) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} customDepthMaterial={M.wingShade} castShadow={!low} receiveShadow />
-              <mesh geometry={spec.feathers ? featherWing(i > 0, low) : parts.wing.membrane} material={spec.feathers ? M.quill : M.web} customDepthMaterial={M.wingShade} castShadow receiveShadow />
-              {spec.feathers && !low && <mesh geometry={wingHalo(i > 0)} material={M.wingHalo} renderOrder={2} />}
+              <mesh geometry={batGeo?.bones ?? wingArm(i > 0, low)} material={M.wings[i]!.limb} customDepthMaterial={M.wings[i]!.limbShade} castShadow={!low} receiveShadow />
+              <mesh geometry={batGeo?.skin ?? featherWing(i > 0, low)} material={M.wings[i]!.skin} customDepthMaterial={M.wings[i]!.skinShade} castShadow receiveShadow />
+              {spec.feathers && !low && <mesh ref={(m) => { glows.current[i] = m; }} geometry={wingHalo(i > 0)} material={M.wings[i]!.halo} renderOrder={2} />}
             </group>
           </group>
         ))}
@@ -457,6 +480,11 @@ const FORE = new THREE.Vector3(0, 0, 1);
 const FLIGHT = {
   bat: { side: 0.39, up: 0.2, back: 0.26, turn: 0.1, pitch: -1.2, sweep: 0.78, lift: 0.12, size: 0.85 },
   feather: { side: 0.26, up: 0.2, back: 0.2, turn: -1.2, pitch: -1.05, sweep: 0.3, lift: 0.16, size: 0.6 },
+};
+/** And how they lie shut in play: along the top of the back like a resting bird's, tips to the tail. */
+const SHUT: typeof FLIGHT = {
+  bat: { side: 0.36, up: 0.42, back: 0.2, turn: 0, pitch: -1.5, sweep: 0.1, lift: -0.7, size: 0.75 },
+  feather: { side: 0.33, up: 0.74, back: 0.02, turn: -1.2, pitch: -1.5, sweep: 1.2, lift: -0.55, size: 0.62 },
 };
 /** Glacier's head ice: [name, shape, which sides] */
 const ICE: [string, () => THREE.BufferGeometry, number[]][] = [['horn', iceHorn, [1, -1]], ['crest', iceCrest, [1]], ['nape', iceNape, [1]]];
@@ -610,6 +638,7 @@ function layOnPath(f: SnakeFrame, path: BoardPath, links: Link[], T: Tmp, t: num
     const lift = c === 0 ? 0.07 : 0;
     k.p.set(p.x + Math.cos(p.yaw) * shake, -0.5 + w * (1 + gulp(c)) * 0.5 + lift + (f.alive ? 0 : -0.06), p.z - Math.sin(p.yaw) * shake);
     k.q.setFromEuler(T.e.set(c === 0 ? 0.16 : 0, p.yaw, 0, 'YXZ'));
+    k.yaw = p.yaw;
     k.a = wrap(a.yaw - p.yaw);
     k.b = wrap(b.yaw - p.yaw);
     k.w = w;

@@ -63,11 +63,11 @@ export function withTurns(src: THREE.BufferGeometry, turns: THREE.InstancedBuffe
 }
 
 /** A wing's shape now, as its materials share it: how far the tip has curled out of the plane (radians, towards +z)
- *  and folded within it; the arm's direction; how far out it bends from and to. */
-export interface Flap { wBend: { value: THREE.Vector2 }; wAxis: { value: THREE.Vector2 }; wSpan: { value: THREE.Vector2 } }
-export const newFlap = (axis: [number, number], from: number, to: number): Flap => ({ wBend: { value: new THREE.Vector2() }, wAxis: { value: new THREE.Vector2(...axis).normalize() }, wSpan: { value: new THREE.Vector2(from, to) } });
+ *  and within it; how far it is folded (0 open .. 1 shut); the arm's direction; how far out it bends from and to. */
+export interface Flap { wBend: { value: THREE.Vector2 }; wFold: { value: number }; wAxis: { value: THREE.Vector2 }; wSpan: { value: THREE.Vector2 } }
+export const newFlap = (axis: [number, number], from: number, to: number): Flap => ({ wBend: { value: new THREE.Vector2() }, wFold: { value: 0 }, wAxis: { value: new THREE.Vector2(...axis).normalize() }, wSpan: { value: new THREE.Vector2(from, to) } });
 const FLAP = `
-uniform vec2 wBend; uniform vec2 wAxis; uniform vec2 wSpan;
+uniform vec2 wBend; uniform vec2 wAxis; uniform vec2 wSpan; uniform float wFold;
 // the arm's own axes at a distance along it (0 shoulder .. 1 tip): it bends more and more towards the tip
 mat3 wingFrame(float t) {
   vec2 a = wBend * t * sqrt(t);
@@ -83,14 +83,54 @@ vec3 wingBend(vec3 p) {
   vec3 c = 0.5 * u * (wingFrame(t * 0.2113)[0] + wingFrame(t * 0.7887)[0]);
   return wingWorld(vec3(min(q.x, wSpan.x), 0.0, 0.0) + c + wingFrame(t) * vec3(0.0, q.yz));
 }
-vec3 wingNormal(vec3 n, vec3 p) { return wingWorld(wingFrame(max(0.0, wingArm(p).x - wSpan.x) / (wSpan.y - wSpan.x)) * wingArm(n)); }`;
+vec3 wingNormal(vec3 n, vec3 p) { return wingWorld(wingFrame(max(0.0, wingArm(p).x - wSpan.x) / (wSpan.y - wSpan.x)) * wingArm(n)); }
+vec3 wingTurn(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.y, s * v.x + c * v.y, v.z); }`;
+/** What a wing's part does as the wing shuts: an arm stays as it is; feathers close like a fan about the shoulder
+ *  towards the arm; a bat's fingers turn about its knuckle, each by its `fold` (see `fingers`). */
+const FOLD = {
+  arm: 'float wingShut(vec3 p) { return 0.0; }\nconst vec3 wPivot = vec3(0.0);',
+  fan: `const vec3 wPivot = vec3(0.0);
+    float wingShut(vec3 p) { vec3 q = wingArm(p); return (0.5 * wFold) * mod(atan(-q.y, q.x) + 1.5, 6.2832) - 0.75 * wFold; }`,
+  bat: `attribute float fold; const vec3 wPivot = vec3(0.49, 0.65, 0.0);
+    float wingShut(vec3 p) { return fold * wFold; }`,
+};
 /** Lets a wing's material curl and fold with its `Flap`. */
-export function flapping<T extends THREE.Material>(m: T, flap: Flap): T {
-  return patch(m, 'flap', (s) => {
+export function flapping<T extends THREE.Material>(m: T, flap: Flap, part: keyof typeof FOLD = 'arm'): T {
+  return patch(m, `flap-${part}`, (s) => {
     Object.assign(s.uniforms, flap);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>${FLAP}`)
-      .replace('#include <defaultnormal_vertex>', 'objectNormal = wingNormal(objectNormal, position);\n#include <defaultnormal_vertex>')
-      .replace('#include <project_vertex>', 'transformed = wingBend(transformed);\n#include <project_vertex>');
+      .replace('#include <common>', `#include <common>${FLAP}\n${FOLD[part]}`)
+      .replace('#include <defaultnormal_vertex>', 'float shut = wingShut(position);\nobjectNormal = wingNormal(wingTurn(objectNormal, shut), wPivot + wingTurn(position - wPivot, shut));\n#include <defaultnormal_vertex>')
+      .replace('#include <project_vertex>', 'transformed = wingBend(wPivot + wingTurn(transformed - wPivot, wingShut(transformed)));\n#include <project_vertex>');
   });
+}
+
+/** The bat wing's struts in its own frame (ARM, F2 and F3 of scripts/sculpt/body.mjs), and how far each finger turns. */
+const STRUTS: [number, [number, number][]][] = [
+  [0, [[-0.03, -0.27], [-0.03, -0.03], [0.1, 0.045], [0.235, 0.15], [0.37, 0.38], [0.49, 0.65]]],
+  [-0.95, [[0.49, 0.65], [0.78, 0.61], [1.08, 0.45], [1.3, 0.19], [1.43, -0.13]]],
+  [-0.45, [[0.49, 0.65], [0.59, 0.34], [0.65, 0.02], [0.68, -0.37]]],
+];
+/** The same wing part with the angle each point turns by about the knuckle when the wing is shut: bones go with their
+ *  own strut, the skin between them in between. */
+export function fingers(src: THREE.BufferGeometry, skin: boolean): THREE.BufferGeometry {
+  const lines = STRUTS.map(([, c]) => new THREE.SplineCurve(c.map((p) => new THREE.Vector2(...p))).getPoints(40));
+  const p = src.attributes.position as THREE.BufferAttribute;
+  const fold = new Float32Array(p.count);
+  const v = new THREE.Vector2();
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i), p.getY(i));
+    let sum = 0;
+    lines.forEach((l, k) => {
+      const w = (Math.min(...l.map((q) => q.distanceTo(v))) + 0.004) ** (skin ? -2 : -6);
+      sum += w;
+      fold[i]! += w * STRUTS[k]![0];
+    });
+    fold[i]! /= sum;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setIndex(src.index);
+  for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a);
+  g.setAttribute('fold', new THREE.BufferAttribute(fold, 1));
+  return g;
 }
