@@ -636,7 +636,7 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
 function gild(s: { vertexShader: string; fragmentShader: string }): void {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpright; varying vec3 vGrain;').replace('#include <begin_vertex>', `#include <begin_vertex>
     vUpright = normalize((viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz).y;
-    vGrain = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) * 64.0 + instanceMatrix[3].xyz * 31.0;`);
+    vGrain = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) * 50.0 + instanceMatrix[3].xyz * 31.0;`);
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', `#include <common>\nvarying float vUpright; varying vec3 vGrain;${STUDIO}${PAINT}
       vec3 sRgb(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }`)
@@ -671,9 +671,10 @@ function gild(s: { vertexShader: string; fragmentShader: string }): void {
         ink *= mix(vec3(1.0), vec3(0.72, 0.35, 0.09), smoothstep(0.38, 0.5, away));
         ink *= mix(vec3(1.0), mix(vec3(0.85, 0.55, 0.22), vec3(0.9, 0.62, 0.3), lies), smoothstep(0.55, 1.0, near));
         ink = mix(ink, sRgb(255.0, 214.0, 90.0), 0.9 * lies * smoothstep(0.83, 0.97, near));
+        ink *= mix(vec3(1.0), vec3(0.87, 0.68, 0.45), lies * smoothstep(0.75, 0.2, near)); // it deepens towards the floor
         ink = mix(ink, sRgb(255.0, 206.0, 96.0), min(1.0, rim * 1.5));
         ink *= 1.0 + fine * vec3(0.16, 0.26, 0.7);
-        ink += sRgb(150.0, 140.0, 95.0) * smoothstep(0.8, 0.96, sNoise(vGrain * 1.35 + 9.0)) * sNear(vGrain * 1.3);
+        ink += sRgb(150.0, 140.0, 95.0) * smoothstep(0.8, 0.96, sNoise(vGrain * 1.7 + 9.0)) * sNear(vGrain * 1.5);
       }
       ink *= vColor.rgb;
       diffuseColor.rgb = vec3(0.5);`)

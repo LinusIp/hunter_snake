@@ -214,7 +214,7 @@ function Scene() {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <Canvas shadows="percentage" dpr={1} camera={{ fov: 32, near: 0.1, far: 200 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, preserveDrawingBuffer: true }}>
-    <color attach="background" args={[q.has('bg') ? `#${q.get('bg')}` : m === 'fit' ? '#d3cbc5' : '#e8e3dc']} />
+    <color attach="background" args={[q.has('bg') ? `#${q.get('bg')}` : m === 'fit' ? (q.get('skin') === 'x_phoenix' && view.startsWith('sheet') ? '#cbb8ab' : '#d3cbc5') : '#e8e3dc']} />
     <Scene />
   </Canvas>,
 );
