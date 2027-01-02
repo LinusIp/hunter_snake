@@ -15,8 +15,9 @@ const RING: [number, number, number][] = [
 ];
 /** where that seam lies when the belly climbs the flank by `c`: the back above it and the plate below give way */
 const climbed = (y: number, c: number): number => y > 0.05 || y < -0.47 ? y : y > -0.376 ? y + c * THREE.MathUtils.clamp((0.05 - y) / 0.31, 0, 1) : y + (c * (y + 0.47)) / 0.094;
-/** brightness of the belly plates, head end and tail end, from the chin down; the last one goes on to the tail */
-const LIGHT: [number, number][] = [[0.24, 0.32], [0.34, 0.42], [0.42, 0.72], [1.15, 1], [1.08, 0.6], [0.6, 0.48], [0.38, 0.32], [0.32, 0.3], [0.3, 0.3]];
+/** brightness of the belly plates, head end and tail end, from the chin down, and how much of a pink gloss lies on either
+ *  end; the last one goes on to the tail */
+const LIGHT: [number, number, (readonly [number, number])?][] = [[0.24, 0.32], [0.34, 0.42], [0.19, 0.5], [0.36, 1.05, [0, 1]], [1.25, 0.2, [1, 0]], [0.6, 0.48], [0.38, 0.32], [0.32, 0.3], [0.3, 0.3]];
 const EDGE = 0.05; // how far from a seam the clay rounds off
 
 const coil = () => geo('shadow-coil', () => {
@@ -28,6 +29,8 @@ const coil = () => geo('shadow-coil', () => {
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const [back, groove, bevel, edge, plate, deep] = ['#2a2342', '#0e0817', '#7a2ac6', '#c45cff', '#9f3cf6', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
+  const hue = new THREE.Color();
+  const [gloss, soft] = [new THREE.Color('#ee8aff'), new THREE.Color('#45127e')];
   const [shade, sheen, seamB, fold, dusk] = [new THREE.Color('#6c46d8'), new THREE.Color('#4d4868'), new THREE.Color('#241038'), new THREE.Color('#6a22a6'), new THREE.Color('#6a35b8')];
   const [x, y, z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   // rows: close together at the seams, where the clay turns
@@ -58,8 +61,10 @@ const coil = () => geo('shadow-coil', () => {
     const n = marks.filter((q) => q.i <= t).length;
     const from = marks[n - 1]?.i ?? 0;
     const to = marks[n]?.i ?? N;
-    const [l0, l1] = LIGHT[Math.min(n, LIGHT.length - 1)]!;
-    const light = l0 + (l1 - l0) * ((t - from) / (to - from));
+    const [l0, l1, pink] = LIGHT[Math.min(n, LIGHT.length - 1)]!;
+    const along = (t - from) / (to - from);
+    const light = (l0 ** 0.45 + (l1 ** 0.45 - l0 ** 0.45) * along) ** (1 / 0.45);
+    const shine = pink ? pink[0] * (1 - THREE.MathUtils.smoothstep(along, 0.05, 0.42)) + pink[1] * THREE.MathUtils.smoothstep(along, 0.62, 0.92) : 0;
     const under = THREE.MathUtils.smoothstep(n, 4.5, 6.5); // the plates it lies on are in the shade, and bluer
     const tail = 0.5 * THREE.MathUtils.smoothstep(t, N - 7, N - 2);
     const hairy = THREE.MathUtils.smoothstep(t, N - 7.6, N - 6.4); // the tail's end is brushed: fine streaks lead over to its fur
@@ -74,9 +79,10 @@ const coil = () => geo('shadow-coil', () => {
       P.push(p.x + x.x * cx * w + y.x * cy * h, p.y + x.y * cx * w + y.y * cy * h, p.z + x.z * cx * w + y.z * cy * h);
       if (kind === 0) c.copy(back).lerp(dusk, tail * THREE.MathUtils.smoothstep(y.y * cy + x.y * cx, 0.2, 0.48)); // the tail's upper side is lit violet
       else if (kind === 1) c.copy(seamB);
-      else c.copy(kind < 2 ? fold : kind === 2 ? bevel : kind === 3 ? edge : plate).lerp(shade, 0.4 * under).multiplyScalar(light);
+      else c.copy(kind < 2 ? fold : kind === 2 ? hue.copy(soft).lerp(bevel, (j < M / 2 ? j - 10 : M - j - 10) / 3) : kind === 3 ? edge : plate).lerp(shade, 0.4 * under).multiplyScalar(light);
       const lip = THREE.MathUtils.smoothstep(d, 0.008, 0.024) * (1 - THREE.MathUtils.smoothstep(d, 0.028, 0.06));
       if (kind === 0) c.lerp(sheen, 0.6 * lip + (j % 2 ? 0.3 : 0) * hairy);
+      if (kind >= 3) c.lerp(gloss, 0.55 * shine);
       // the lit lip of a plate, just inside its seam
       if (kind >= 3) c.lerp(edge, 0.6 * light * lip);
       c.lerp(low ? deep : groove, 0.95 * (1 - THREE.MathUtils.smoothstep(d, 0.002, 0.022)) + (low ? 0 : 0.2 * Math.max(0, 1 - fine / 0.014)));

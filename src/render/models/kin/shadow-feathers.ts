@@ -13,8 +13,8 @@ const tail = (...p: Pt[]): Pt[] => p.map(([x, y]) => [(52 - x) * PX, (118.5 - y)
 
 const WING: Blade[] = [
   // four long violet feathers behind
-  { l: 0, t: [0.25, 0.3, 0.66], up: wing([28, 22.5], [30.5, 31], [35, 40], [41, 48], [47, 55], [57, 74]), lo: wing([28, 22.5], [24, 29], [22.3, 37], [23.5, 46], [27, 54], [32, 61], [40, 68], [57, 74]) },
-  { l: 0, t: [0.42, 0.6, 0.85], up: wing([15.7, 55.5], [21, 58.5], [27, 62], [33, 65.5], [42, 70], [60, 85]), lo: wing([15.7, 55.5], [16, 61], [18.5, 67.5], [22.5, 73.5], [28, 79], [34, 83.5], [42, 86], [60, 85]) },
+  { l: 0, t: [0.3, 0.42, 0.8], up: wing([28, 22.5], [30.5, 31], [35, 40], [41, 48], [47, 55], [57, 74]), lo: wing([28, 22.5], [24, 29], [22.3, 37], [23.5, 46], [27, 54], [32, 61], [40, 68], [57, 74]) },
+  { l: 0, t: [0.5, 0.62, 0.95], up: wing([15.7, 55.5], [21, 58.5], [27, 62], [33, 65.5], [42, 70], [60, 85]), lo: wing([15.7, 55.5], [16, 61], [18.5, 67.5], [22.5, 73.5], [28, 79], [34, 83.5], [42, 86], [60, 85]) },
   { l: 0, t: [0.48, 0.62, 0.85], up: wing([23.7, 82], [28, 80.8], [33, 81.5], [38, 84], [62, 92]), lo: wing([23.7, 82], [26, 86], [30, 89.8], [35, 92.3], [41, 93], [62, 92]) },
   { l: 0, t: [0.48, 0.6, 0.8], up: wing([29.5, 94.5], [33, 91.8], [38, 91.5], [43, 93], [64, 97]), lo: wing([29.5, 94.5], [33, 97.8], [37.5, 99.8], [42, 100], [47, 98.5], [64, 97]) },
   // dark ones over their quills, and a ruffle down to the shoulder
@@ -44,7 +44,7 @@ export const feathers = (_far: boolean, low: boolean) => geo(`shadow-wing-${low}
     for (let u = 0; u < rows; u++) for (let j = 0; j < face; j++) {
       const i = k * rows * (face + back) + u * face + j;
       if (j === face >> 1) tone.setY(i, Math.min(tone.getY(i), b.l ? 0.28 : Math.max(0.12, tone.getY(i - 1))));
-      if (!b.l) tone.setX(i, Math.min(1, tone.getX(i) + 0.6 * THREE.MathUtils.smoothstep(j / (face - 1), 0.62, 0.8) * THREE.MathUtils.smoothstep(u / (rows - 1), 5 / 16, 12 / 16)));
+      if (!b.l) tone.setX(i, Math.min(1, tone.getX(i) + 0.6 * THREE.MathUtils.smoothstep(j / (face - 1), 0.62, 0.8) * THREE.MathUtils.smoothstep(u / (rows - 1), 5 / 16, 12 / 16) + 0.55 * THREE.MathUtils.smoothstep(j / (face - 1), 0.72, 0.9) * THREE.MathUtils.smoothstep(u / (rows - 1), 2 / 16, 6 / 16)));
     }
   });
   return mergeGeometries([g, behind])!;
@@ -84,11 +84,11 @@ function limb(line: [x: number, y: number, r: number][], place: (...p: Pt[]) => 
   return g;
 }
 /** the arm: thick at the shoulder, in an S up to the first long feather, whose front edge it runs out on */
-export const arm = (_far: boolean, low: boolean) => geo(`shadow-arm-${low}`, () => limb([[75, 109, 3.9], [70.5, 103.5, 3.7], [66, 98.5, 3.3], [62.3, 92.5, 2.9], [60.3, 85, 2.6], [59, 77, 2.5], [56, 69.5, 2.3], [51.5, 62.7, 1.9], [47.5, 58, 1.2], [42.5, 52.6, 0.3]], wing, -0.08, low));
+export const arm = (_far: boolean, low: boolean) => geo(`shadow-arm-${low}`, () => limb([[75, 109, 3.9], [70.5, 103.5, 3.7], [66, 98.5, 3.3], [62.3, 92.5, 2.9], [60.3, 85, 2.6], [59, 77, 2.5], [56, 69.5, 2.3], [52.3, 62.2, 2], [48.8, 57, 1.5], [44.3, 50.8, 0.4]], wing, -0.08, low));
 
 // ------------------------------------------------------------------ the tail: dark fur, and a violet flame at its end
 const FLAME: Blade[] = [
-  { l: 0, t: [0.3, 0.62, 1], up: tail([16.5, 95], [19, 100], [20.3, 105], [22.8, 109.5], [27, 113], [34, 115.5]), lo: tail([16.5, 95], [14, 99.5], [12.8, 105], [14.3, 110.3], [17.2, 114.6], [21.5, 117.6], [26.5, 118], [34, 115.5]) },
+  { l: 0, t: [0.3, 0.8, 1], up: tail([16.5, 95], [19, 100], [20.3, 105], [22.8, 109.5], [27, 113], [34, 115.5]), lo: tail([16.5, 95], [14, 99.5], [12.8, 105], [14.3, 110.3], [17.2, 114.6], [21.5, 117.6], [26.5, 118], [34, 115.5]) },
   { l: 1, t: [0.3, 0.8, 1], up: tail([15.3, 102], [17.5, 106.5], [20, 110.5], [24.5, 113.8], [32, 115.5]), lo: tail([15.3, 102], [14.6, 106.5], [16.5, 111.5], [19.8, 115.2], [24.5, 117], [32, 115.5]) },
 ];
 /** a tuft: a soft pointed tongue from `at` towards `to`, bowed by `bow` */

@@ -87,7 +87,7 @@ export const SHADOW: DragonSpec = {
   eye: { ball: ['#dc9cf0', '#9050c4'], iris: ['#f23cb4', '#6a0a5a'], rim: '#1e0320', pupil: '#0a0309', size: 0.205, look: [0.115, 0.03],
     plain: { look2: [0.145, 0.03], glints: [[[-0.4, 0.3, 0.2, 0.217, '#fff4fb', 0.35], [0.48, 0.1, 0.19, 0.206, '#fff4fb', 0.35]], [[-0.46, 0.22, 0.2, 0.217, '#fff4fb', -0.35]]] } },
   eyeAt: { p: [0.29, 0.1, -0.225], r: [0.182, 0.225, 0.1], yaw: -0.55 },
-  feathers: ['#3a3058', '#7424ea', '#c650fa'],
+  feathers: ['#3a3058', '#7a28f2', '#cc58ff'],
   arm: ['#3b3354', '#332c4a'],
   breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
   kin: 'shadow',

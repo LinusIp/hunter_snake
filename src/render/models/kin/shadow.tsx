@@ -41,7 +41,7 @@ const horn = (low: boolean, play: boolean) => geo(`shadow-horn-${low}-${play}`, 
   ts.sort((a, b) => a - b);
   const M = low ? 9 : 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [dark, body, edge] = ['#0c0a14', '#1d1b2a', '#76718f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [dark, body, edge] = ['#08060e', '#14121d', '#a29cc4'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
   const [c, hue] = [new THREE.Color(), new THREE.Color()];
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -66,8 +66,8 @@ const horn = (low: boolean, play: boolean) => geo(`shadow-horn-${low}-${play}`, 
       const q = p.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
       P.push(q.x, q.y, q.z);
       // the light from above, brushed along it in streaks
-      const top = THREE.MathUtils.smoothstep(((q.y - p.y) * 0.75 - (q.z - p.z) * 0.66) / r, 0.35, 1) * (0.75 + 0.25 * Math.sin(a * 9 + t * 7) * Math.sin(a * 4 - t * 19));
-      hue.copy(c).lerp(edge, 0.42 * top).lerp(dark, Math.min(1, shut));
+      const top = THREE.MathUtils.smoothstep(((q.y - p.y) * 0.75 - (q.z - p.z) * 0.66) / r, 0.72, 1) * (0.65 + 0.35 * Math.sin(a * 9 + t * 7) * Math.sin(a * 4 - t * 19));
+      hue.copy(c).lerp(edge, 0.62 * top).lerp(dark, Math.min(1, shut));
       C.push(hue.r, hue.g, hue.b);
       if (i < ts.length - 1 && j < M) { const b = i * (M + 1) + j; I.push(b, b + 1, b + M + 1, b + 1, b + M + 2, b + M + 1); }
     }
@@ -159,14 +159,14 @@ const glowMat = (kind: 'add' | 'dye' | 'core') => shared(`shadow-glow-${kind}`, 
   const m = new THREE.MeshBasicMaterial({ map: softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: kind === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false });
   m.onBeforeCompile = (s) => {
     // softer than the dot: no rim
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', kind === 'core' ? 'diffuseColor.a *= smoothstep(1.0, 0.45, 2.0 * length(vMapUv - 0.5));' : 'diffuseColor.a *= pow(max(0.0, 1.0 - 2.0 * length(vMapUv - 0.5)), 1.8);');
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', kind === 'core' ? 'vec2 gq = abs(vMapUv - 0.5) * 2.0; gq.x /= mix(0.72, 1.0, vMapUv.y); diffuseColor.a *= smoothstep(1.0, 0.62, pow(pow(gq.x, 2.6) + pow(gq.y, 2.6), 0.385));' : 'diffuseColor.a *= pow(max(0.0, 1.0 - 2.0 * length(vMapUv - 0.5)), 1.8);');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 reach;').replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\nmvPosition.xy += reach;\ngl_Position = projectionMatrix * mvPosition;');
   };
   m.customProgramCacheKey = () => `shadow-glow-${kind}`;
   return m;
 });
 
-const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.5, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45)));
+const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, color: '#c9c2ff' }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.25, sheen: 0.12, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.5)));
 /** On the board the crest lies flat over the crown, and two smaller ones run on down the nape: seen from behind, a violet
  *  flame between the horns that hides nothing in front of the head. */
 const laidCrest = () => geo('shadow-crest-laid', () => {
@@ -177,7 +177,11 @@ const laidCrest = () => geo('shadow-crest-laid', () => {
     p.setXYZ(i, p.getX(i) * (1 + 0.15 * Math.min(1, up / 0.1)), p.getY(i) - 0.76 * up, p.getZ(i) + 0.3 * up);
   }
   const next = (size: number, y: number, z: number, dip: number) => flat.clone().translate(0, -0.42, 0.45).scale(size, size, size).rotateX(dip).translate(0, y, z);
-  const g = mergeGeometries([flat, next(0.72, 0.47, 0.04, 0.35), next(0.5, 0.29, 0.36, 0.3)])!;
+  // the first one's leaves would run through the horns: they keep close to its blade
+  const between = flat.clone();
+  const q = between.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < q.count; i++) { const x = q.getX(i); if (Math.abs(x) > 0.15) q.setX(i, Math.sign(x) * (0.15 + (Math.abs(x) - 0.15) * 0.2)); }
+  const g = mergeGeometries([between, next(0.72, 0.47, 0.04, 0.35), next(0.5, 0.29, 0.36, 0.3)])!;
   g.computeVertexNormals();
   return g;
 });
@@ -208,9 +212,34 @@ function folding(m: THREE.MeshStandardMaterial): void {
       float earOut = max(0.0, abs(position.x) - 0.43) * smoothstep(0.0, 0.1, position.y) * fold;
       transformed.x -= sign(position.x) * earOut * 0.45; transformed.z += earOut * 0.8; transformed.y -= earOut * 0.25;`);
     // the violet in the hollow of the ears shines through
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\ntotalEmissiveRadiance += vec3(0.055, 0.003, 0.07) * vRegion.r * smoothstep(0.42, 0.47, abs(vClayP.x)) * smoothstep(0.0, 0.05, vClayP.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\ntotalEmissiveRadiance += vec3(0.048, 0.004, 0.06) * vRegion.r * (1.0 - 0.75 * smoothstep(0.62, 0.78, abs(vClayP.x))) * smoothstep(0.42, 0.47, abs(vClayP.x)) * smoothstep(0.0, 0.05, vClayP.y);');
   };
   m.customProgramCacheKey = () => `${key}-folding`;
+}
+
+/** the card's light on the face: pale on the forehead and the muzzle's top, deep on the cheeks and under the jaw */
+function modelled(m: THREE.MeshStandardMaterial): void {
+  const own = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      diffuseColor.rgb *= mix(1.0, mix(0.62, 1.6, smoothstep(0.48, 0.88, dot(normal, viewMatrix[1].xyz) * 0.5 + 0.5)), smoothstep(0.1, -0.15, vClayP.z));
+      // the crisp light on the edges of the brows and the muzzle
+      diffuseColor.rgb += vec3(0.2, 0.17, 0.24) * smoothstep(0.5, 0.85, vRegion.b) * (1.0 - vRegion.r);`);
+  };
+  m.customProgramCacheKey = () => `${key}-modelled`;
+}
+/** its feathers' quills and shade are violet-black, not the Phoenix's warm brown */
+function inky(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const own = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('vec3(0.66, 0.42, 0.34)', 'vec3(0.44, 0.36, 0.56)');
+  };
+  m.customProgramCacheKey = () => `${key}-inky`;
+  return m;
 }
 
 /** What hangs in the air on the card: a bright shard behind the cheek, a star below it, one more out front, and sparks.
@@ -218,7 +247,7 @@ function folding(m: THREE.MeshStandardMaterial): void {
 const SHARDS: [at: V, long: number, wide: number, lean: number, heart: string, rim: string][] = [
   [[0.444, 2.218, 0.793], 0.27, 0.095, 0.42, '#ffffff', '#e2c4ff'],
   [[0.005, 1.7, 0.44], 0.12, 0.06, 0.3, '#ffffff', '#b9a8ff'], [[0.05, 1.79, 0.47], 0.12, 0.045, -0.9, '#f4eeff', '#9c86ff'], [[0.0, 1.75, 0.45], 0.12, 0.05, 1.3, '#fbf6ff', '#a794ff'],
-  [[-1.124, 0.864, -1.115], 0.15, 0.055, -0.7, '#f2b4ff', '#9a3cf0'], [[-1.19, 0.9, -1.14], 0.13, 0.05, 0.3, '#e49cff', '#8a30e0'], [[-1.06, 0.83, -1.08], 0.12, 0.045, 1.3, '#d884ff', '#7a28d0'], [[-1.12, 0.8, -1.1], 0.1, 0.04, -0.1, '#f7c8ff', '#9238ea'],
+  [[-1.124, 0.864, -1.115], 0.15, 0.055, -0.7, '#dc7cf6', '#8a2ad8'], [[-1.19, 0.9, -1.14], 0.13, 0.05, 0.3, '#c860ee', '#6e20be'], [[-1.06, 0.83, -1.08], 0.12, 0.045, 1.3, '#b44ce0', '#5e1aa8'], [[-1.12, 0.8, -1.1], 0.1, 0.04, -0.1, '#f0a4ff', '#8230d4'],
   [[1.323, 0.264, 1.135], 0.035, 0.018, -0.9, '#ffb0e8', '#d060d0'], [[-0.844, 0.58, -1.024], 0.04, 0.016, -1, '#ff9ce0', '#c050c8'],
 ];
 /** cut crystals; on high quality the big one is a light instead (`Air`) */
@@ -247,12 +276,11 @@ const shards = (low: boolean) => geo(`shadow-shards-${low}`, () => {
   return mesh(P, C);
 });
 const HAZE: Glow[] = [
-  [[0.45, 2.22, 0.81], [1.9, 1.4, 0.42], '#3a20d8'], [[0.45, 2.22, 0.81], [1, 0.6, 0.42], '#7a5cff'], [[0.02, 1.74, 0.46], 1.4, '#3a20d8'], [[0.02, 1.72, 0.44], 0.6, '#8a78ff'],
-  [[-1.12, 0.86, -1.11], 0.8, '#5a1cc0'], [[1.323, 0.264, 1.135], 0.2, '#7a3cc0'], [[-0.844, 0.58, -1.024], 0.2, '#7a3cc0'],
+  [[0.45, 2.22, 0.81], [1.9, 1.4, 0.42], '#3a20d8'], [[0.45, 2.22, 0.81], [1, 0.6, 0.42], '#7a5cff'], [[0.02, 1.74, 0.46], 1.4, '#3a20d8'], [[0.02, 1.72, 0.44], 0.6, '#8a78ff'], [[0.08, 1.73, 0.29], [0.44, 0.36, 0.3], '#d8ccff'],
+  [[-1.12, 0.86, -1.11], 0.8, '#5a1cc0'], [[1.323, 0.264, 1.135], 0.2, '#35185a'], [[-0.844, 0.58, -1.024], 0.2, '#35185a'],
 ];
 const HEARTS: Glow[] = [
   [[0.447, 2.21, 0.79], [0.72, 0.32, 0.42], '#e8a8ff'], [[0.447, 2.21, 0.79], [0.62, 0.25, 0.42], '#ffffff'], [[0.475, 2.28, 0.8], [0.26, 0.22, 0.42], '#ffffff'],
-  [[0.08, 1.72, 0.29], [0.24, 0.19, 0.3], '#ffffff'], [[0.1, 1.79, 0.31], [0.13, 0.17, 0.3], '#e6d8ff'],
 ];
 const Air = ({ low, play }: View) => {
   const ref = useRef<THREE.Group>(null);
@@ -279,11 +307,13 @@ export const shadow: Kin = {
     if (clay === 'head') {
       rimmed(m, low ? 0 : 0.4);
       folding(m);
+      modelled(m);
     }
     else if (clay === 'body') {
       gilt(m, 0.15, '#9a58ff');
       rimmed(m, low ? 0 : 0.35);
-    } else if (clay === 'arm') rimmed(m, low ? 0 : 0.2);
+    } else if (clay === 'arm') rimmed(inky(m), low ? 0 : 0.2);
+    else if (clay === 'feather') inky(m);
     else if (m instanceof THREE.MeshPhysicalMaterial) {
       if (clay === 'ink') {
         m.specularIntensity = 0.2;
