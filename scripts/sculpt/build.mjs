@@ -6,6 +6,7 @@ import * as C from './crimson-head.mjs';
 import * as B from './body.mjs';
 import * as F from './phoenix-head.mjs';
 import * as FB from './phoenix-body.mjs';
+import * as E from './ember.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -86,5 +87,14 @@ PARTS['phoenix-head'] = async () => writeGlb(`${OUT}/phoenix-head.glb`, {
 PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
   block: { ...mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint }), keep: 0.13, error: 0.003 },
 });
+// Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
+PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });
+const clad = (g, s) => E.clad(mesh(g, { ...E.BLOCK_BOX, cell: 0.03 }), mesh(s, { ...E.BLOCK_BOX, cell: 0.03 }));
+PARTS['ember-body'] = () => writeGlb(`${OUT}/ember-body.glb`, {
+  block: { ...clad(E.green, E.slab), keep: 0.16, error: 0.003 },
+  inset: clad(E.green, E.slabInset),
+  tail: clad(E.tailGreen, E.tailSlab),
+});
+PARTS['ember-bits'] = () => writeGlb(`${OUT}/ember-bits.glb`, { shell: { ...E.shell(), keep: 1, error: 0 }, tongue: mesh(E.tongue, { ...E.TONGUE_BOX, cell: 0.01 }) });
 const want = process.argv.slice(2);
 await Promise.all(Object.entries(PARTS).filter(([k]) => !want.length || want.includes(k)).map(([, f]) => f()));

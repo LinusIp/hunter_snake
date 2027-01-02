@@ -19,6 +19,7 @@ import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
+import { emberReady } from './EmberSnake.tsx';
 
 type Geos = Record<string, THREE.BufferGeometry>;
 export interface DragonParts { head: Geos; body: Geos; wing: Geos }
@@ -46,7 +47,7 @@ export function useDragonParts(spec: DragonSpec | undefined): DragonParts | null
 }
 
 /** True when a skin draws as it finally will (its sculpted parts are in, or it has none). For one-shot renders. */
-export const modelReady = (skin: string): boolean => !DRAGONS[skin] || ready.has(DRAGONS[skin].head);
+export const modelReady = (skin: string): boolean => skin === 'classic' ? emberReady() : !DRAGONS[skin] || ready.has(DRAGONS[skin].head);
 
 const MAX = 260;
 const FULL = 0.95;

@@ -16,9 +16,12 @@ const PORT = process.env.PORT ?? 5173;
 // view -> concept file, and the square of it (in its own pixels) that the camera frames
 const P = 'docs/concepts/dragon-parts/dragon-';
 const SHEET = process.env.SHEET ?? 'docs/concepts/01-dragon-sheet.webp';
+const HATCH = 'docs/concepts/11-evo-1-hatchling-sheet.webp';
 const CROP = {
   front: [P + 'head-front.png'], side: [P + 'head-side.png'], three: [P + 'head-34.png'], close: ['docs/concepts/01-dragon-sheet.webp', 8, 728, 270], top: [P + 'head-34.png'], back: [P + 'head-34.png'],
   'sheet-front': [SHEET, -111, -23, 514], 'sheet-side': [SHEET, 245, -23, 514], 'sheet-three': [SHEET, 615, -23, 514], row: [SHEET, 0, 100, 1029],
+  // Ember's sheet; ember-top and ember-back have no concept (shown beside the front view)
+  'ember-front': [HATCH, -34, 15, 400], 'ember-side': [HATCH, 300, 15, 400], 'ember-three': [HATCH, 640, 15, 400], 'ember-row': [HATCH, 130, 180, 700], 'ember-face': [HATCH, 14, 599, 476], 'ember-top': [HATCH, -34, 15, 400], 'ember-back': [HATCH, -34, 15, 400],
   'sheet-phoenix': ['docs/concepts/03-phoenix.webp'],
   // its head alone, at the same angle
   'sheet-phead': ['docs/concepts/03-phoenix.webp', 420, 20, 460],
@@ -50,7 +53,8 @@ out=sys.argv[1]; rows=sys.argv[2:]
 N=int(os.environ.get('SIZE','500')); Z=os.environ.get('ZOOM')
 o=Image.new('RGB',(4*N,N*len(rows)))
 # what belongs to each view on the sheets (sheet pixels: keep these boxes, then drop those)
-KEEP={'sheet-front':([(0,0,288,470)],[]),'sheet-side':([(262,0,730,470)],[(672,0,730,412)]),'sheet-three':([(676,0,1024,470)],[(676,412,730,470)]),'row':([(0,472,1024,700)],[])}
+KEEP={'sheet-front':([(0,0,288,470)],[]),'sheet-side':([(262,0,730,470)],[(672,0,730,412)]),'sheet-three':([(676,0,1024,470)],[(676,412,730,470)]),'row':([(0,472,1024,700)],[]),
+  'ember-front':([(0,0,295,405)],[]),'ember-side':([(300,0,690,405)],[]),'ember-three':([(700,0,1024,405)],[]),'ember-row':([(130,400,830,660)],[]),'ember-face':([(15,667,488,1005)],[]),'ember-top':([(0,0,295,405)],[]),'ember-back':([(0,0,295,405)],[])}
 def mask(im):
   # the studio backdrop is a pale warm grey: anything darker or more colourful is the model
   a=np.asarray(im.convert('RGB')).astype(float); mx=a.max(2); mn=a.min(2)
