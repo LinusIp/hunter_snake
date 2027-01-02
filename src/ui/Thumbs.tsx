@@ -10,6 +10,7 @@ import { SoftEnvironment } from '../render/GameScene.tsx';
 import { ITEM_BY_ID, type HatItem, type SkinItem } from '../shared/catalog.ts';
 import { SnakeBody, type SnakeFrame } from '../render/Snake.tsx';
 import { modelReady } from '../render/models/SculptDragon.tsx';
+import { portrait, standing } from '../render/models/ShopPose.tsx';
 import type { Vec } from '../game/types.ts';
 
 const cache = new Map<string, string>();
@@ -36,6 +37,7 @@ function Shot({ id, onDone }: { id: string; onDone: (url: string) => void }) {
   const frames = useRef(0);
   const item = ITEM_BY_ID.get(id);
   const hat = item?.kind === 'hat';
+  const spine = hat ? undefined : standing(id);
   const frame = useMemo(() => {
     const f: SnakeFrame = { segments: PATH, prev: PATH, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: true };
     return () => f;
@@ -45,11 +47,15 @@ function Shot({ id, onDone }: { id: string; onDone: (url: string) => void }) {
     if (hat) {
       camera.position.set(1.4, 1.6, -1.9);
       camera.lookAt(0, 0.35, -0.1);
+    } else if (spine) {
+      const [at, to] = portrait(id, 35);
+      camera.position.set(...at);
+      camera.lookAt(...to);
     } else {
       camera.position.set(3.2, 4.2, -2.6);
       camera.lookAt(0.2, -0.2, 1.1);
     }
-  }, [id, hat, camera]);
+  }, [id, hat, spine, camera]);
   useFrame(() => {
     // sculpted skins load their parts first
     if (item?.kind === 'skin' && frames.current < 300 && !modelReady(id)) return;
@@ -58,12 +64,12 @@ function Shot({ id, onDone }: { id: string; onDone: (url: string) => void }) {
   });
   if (!item) return null;
   const skin = (item.kind === 'skin' ? item : ITEM_BY_ID.get('classic')) as SkinItem;
-  return <SnakeBody frame={frame} skin={skin} hat={hat ? (item as HatItem) : null} trail={null} />;
+  return <SnakeBody frame={frame} skin={skin} hat={hat ? (item as HatItem) : null} trail={null} spine={spine} />;
 }
 
 /** Renders the pictures for `ids` that aren't cached yet, one after another. */
 export function ThumbFactory({ ids }: { ids: string[] }) {
-  const todo = useMemo(() => ids.filter((id) => !cache.has(id) && ITEM_BY_ID.get(id)?.kind !== 'trail'), [ids]);
+  const todo = useMemo(() => ids.filter((id) => !cache.has(id) && ITEM_BY_ID.get(id)?.kind !== 'trail').sort((a, b) => +!!standing(b) - +!!standing(a)), [ids]); // the dragons first
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [todo]);
   const id = todo[i];

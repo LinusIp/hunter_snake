@@ -206,7 +206,7 @@ function Scene() {
         <planeGeometry args={[80, 80]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
-      {m === 'hatch' ? <Hatchlings /> : m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('ember') ? <FitEmber view={view} q={q} /> : /^(sheet|row|back|board)/.test(view) ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} view={view} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
+      {m === 'hatch' ? <Hatchlings /> : m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('ember') ? <FitEmber view={view} q={q} /> : /^(sheet|row|back|board|chase)/.test(view) ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} view={view} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
     </>
   );
@@ -214,7 +214,7 @@ function Scene() {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <Canvas shadows="percentage" dpr={1} camera={{ fov: 32, near: 0.1, far: 200 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, preserveDrawingBuffer: true }}>
-    <color attach="background" args={[m === 'fit' ? '#d3cbc5' : '#e8e3dc']} />
+    <color attach="background" args={[q.has('bg') ? `#${q.get('bg')}` : m === 'fit' ? '#d3cbc5' : '#e8e3dc']} />
     <Scene />
   </Canvas>,
 );

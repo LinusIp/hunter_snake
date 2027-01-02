@@ -40,7 +40,6 @@ export function useEmberParts(want: boolean): EmberParts | null {
   }, [want]);
   return want ? parts : null;
 }
-export const emberReady = (): boolean => !!parts;
 
 // ------------------------------------------------------------------ colours, sampled off the sheet
 const LIME = { top: '#afc43e', side: '#97ad2c', under: '#a8b044' };

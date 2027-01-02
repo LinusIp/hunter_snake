@@ -1,6 +1,7 @@
 /** The six dragons of the shop: colours sampled from their concept sheets, and where their parts sit. */
 import type { EyePaint, SculptColors } from './sculpt.ts';
 import type { Look } from './looks.ts';
+import type { KinName } from './kin/index.ts';
 
 type V3 = [number, number, number];
 export interface DragonSpec {
@@ -25,8 +26,8 @@ export interface DragonSpec {
   feathers?: [string, string, string];
   /** the head's own leaves, when they differ from the wings' */
   crest?: [string, string, string];
-  horned?: boolean;
-  blossom?: boolean;
+  /** a relative of the Phoenix with horns and dressing of its own (kin/) */
+  kin?: KinName;
   /** wing arm colours, root and tip */
   arm?: [string, string];
   particles?: Look['particles'];
@@ -80,7 +81,7 @@ export const SHADOW: DragonSpec = {
   feathers: ['#2c2935', '#7a2fc0', '#d68aff'],
   arm: ['#33303b', '#211e28'],
   breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
-  horned: true,
+  kin: 'shadow',
   particles: 'wisps',
 };
 export const SAKURA: DragonSpec = {
@@ -93,8 +94,7 @@ export const SAKURA: DragonSpec = {
   feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
   arm: ['#e688a8', '#d4608a'],
   breath: ['#ffffff', '#ffe0ea', '#ff9fc0', '#e0608f'],
-  horned: true,
-  blossom: true,
+  kin: 'sakura',
   particles: 'petals',
 };
 export const JADE: DragonSpec = {
@@ -107,7 +107,7 @@ export const JADE: DragonSpec = {
   feathers: ['#1d8a5c', '#3fb878', '#b8dc7a'],
   arm: ['#2a9a68', '#1f7a50'],
   breath: ['#ffffff', '#e8ffb0', '#7fdc7a', '#2a9a68'],
-  horned: true,
+  kin: 'jade',
   particles: 'leaves',
 };
 export const DRAGONS: Record<string, DragonSpec> = { x_dragon: CRIMSON, x_glacier: GLACIER, x_phoenix: PHOENIX, x_shadow: SHADOW, x_sakura: SAKURA, x_jade: JADE };

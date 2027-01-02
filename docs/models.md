@@ -122,6 +122,13 @@ Add `&cam=yaw,pitch,x,y,z,height` to `Q` to look from anywhere else (the top, th
 
 Each row of the result is the concept, the render, and the two blended.
 
+Angles without a concept (from behind, as the third-person camera sees the snake; from above; a turn) come from
+`node scripts/look.mjs out.png "m=fit&skin=x_jade&view=chase&go=1&live=1" ...`. Views: `chase`, `chase-near`, `back`,
+`board-back`, `board-front`, or `cam=yaw,pitch,x,y,z,height`; `turn=1` bends the body, `bg=3a1f6b` sets the backdrop.
+
+The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
+else of their own (horns, brows, blossoms, gold, card pose) in `kin/`.
+
 ## Dragon proportions and palette
 
 These are for the older block dragon, now the fallback while the sculpt loads. Measured from `docs/concepts/01-dragon-sheet.webp`, side row. The colours are sampled in light and

@@ -19,7 +19,7 @@ import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
-import { emberReady } from './EmberSnake.tsx';
+import { KIN, type Kin } from './kin/index.ts';
 
 type Geos = Record<string, THREE.BufferGeometry>;
 export interface DragonParts { head: Geos; body: Geos; wing: Geos }
@@ -47,7 +47,7 @@ export function useDragonParts(spec: DragonSpec | undefined): DragonParts | null
 }
 
 /** True when a skin draws as it finally will (its sculpted parts are in, or it has none). For one-shot renders. */
-export const modelReady = (skin: string): boolean => skin === 'classic' ? emberReady() : !DRAGONS[skin] || ready.has(DRAGONS[skin].head);
+export const modelReady = (skin: string): boolean => !DRAGONS[skin] || ready.has(DRAGONS[skin].head);
 
 const MAX = 260;
 const FULL = 0.95;
@@ -91,6 +91,7 @@ type V3 = [number, number, number];
 interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** the bare collar in front of the spike */ collar: boolean }
 
 export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
+  const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const M = useMemo(() => {
     const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
@@ -196,10 +197,13 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       if (k.collar) tmp.s.setScalar(0);
       else if (spec.ice) tmp.s.set(k.w, k.w, Math.min(k.w, k.l));
       else tmp.s.set(k.w * Math.min(1, k.wide), k.w * (1 + 0.5 * Math.max(0, 0.75 - k.w)), k.l * (1 + k.by * 0.15));
-      A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s));
+      if (kin?.trim) {
+        if (!kin.trim.on(i, count)) tmp.m.makeScale(0, 0, 0);
+        A.setMatrixAt(i, tmp.m);
+      } else A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s));
     }
     for (const m of [B, A]) {
-      m.count = m === A && spec.feathers ? 0 : count;
+      m.count = m === A && spec.feathers && !kin?.trim ? 0 : count;
       m.instanceMatrix.needsUpdate = true;
       m.visible = visible;
     }
@@ -324,7 +328,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   return (
     <group>
       <instancedMesh ref={blocks} args={[blockGeo, M.chain, MAX]} castShadow receiveShadow frustumCulled={false} />
-      <instancedMesh ref={plates} visible={!spec.feathers} args={[spec.ice ? icePlate() : parts.body.plate, spec.ice ? iceMat() : M.plate, MAX]} castShadow receiveShadow frustumCulled={false} />
+      <instancedMesh ref={plates} args={[kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate, kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate, MAX]} castShadow receiveShadow frustumCulled={false} />
       {spec.ice && !low && <instancedMesh ref={glowPlates} args={[iceHalo('plate', icePlate, 0.04), iceHaloMat(), MAX]} frustumCulled={false} />}
       <instancedMesh ref={contact} args={[CONTACT, spec.particles === 'embers' ? emberContact() : contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
       {spec.particles === 'embers' && !low && <instancedMesh ref={fire} args={[CONTACT, fireMat(), MAX]} frustumCulled={false} />}
@@ -339,7 +343,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         {parts.head.ink && <mesh ref={(m) => { inked.current = m; m?.updateMorphTargets(); }} geometry={parts.head.ink} material={M.ink} />}
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
-            {parts.head.horn && !spec.ice && (!spec.feathers || spec.horned) && <mesh geometry={parts.head.horn} material={M.horn} position={spec.horned ? [0.02, -0.02, -0.06] : [0, 0, 0]} rotation={spec.horned ? [-0.32, 0, -0.06] : [0, 0, 0]} scale={spec.horned ? 1.2 : 1} castShadow receiveShadow />}
+            {kin ? <mesh geometry={kin.horn()} material={kin.hornMaterial(!!low)} castShadow receiveShadow /> : parts.head.horn && !spec.ice && !spec.feathers && <mesh geometry={parts.head.horn} material={M.horn} castShadow receiveShadow />}
             {/* the eye and its lid share the lens's own axes, so a closed lid lies on it */}
             <group position={E.p} scale={E.r} rotation={[0, E.yaw, 0]}>
               <mesh geometry={eyeBall(!!spec.eye.iris2)} material={(s < 0 && M.eye2) || M.eye} receiveShadow />
@@ -351,9 +355,10 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         ))}
         {spec.feathers && (
           <>
-            <mesh geometry={crest(!!spec.horned)} material={M.leaf!} castShadow receiveShadow />
-            <mesh geometry={earFans()} material={M.leaf!} castShadow receiveShadow />
-            {!spec.horned && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
+            <mesh geometry={kin?.crest?.() ?? crest(!!kin)} material={M.leaf!} castShadow receiveShadow />
+            <mesh geometry={kin?.ears?.() ?? earFans()} material={M.leaf!} castShadow receiveShadow />
+            {!kin && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
+            {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
         {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow receiveShadow />}

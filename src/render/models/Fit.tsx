@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
 import { SculptDragon, useDragonParts, type Spine } from './SculptDragon.tsx';
-import { COIL, POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './ShopPose.tsx';
+import { POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './poses.ts';
+import { standing } from './ShopPose.tsx';
 import { SoftEnvironment } from '../GameScene.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
 import { EmberSnake, useEmberParts } from './EmberSnake.tsx';
@@ -64,7 +65,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
 }
 
 // ------------------------------------------------------------------ the whole dragon, posed as on its sheet
-const SHEET_VIEWS: Record<string, [number, number, [number, number, number], number]> = {
+const SHEET_VIEWS: typeof FRAMES = {
   'sheet-front': [0, 0.085, [0, 1.4, 0], 4.28],
   'sheet-side': [-Math.PI / 2, 0.05, [0, 1.35, 0.7], 4.3],
   'sheet-three': [0.5, 0.18, [-0.15, 1.52, 0.2], 4.4],
@@ -76,6 +77,9 @@ const SHEET_VIEWS: Record<string, [number, number, [number, number, number], num
   back: [Math.PI - 0.5, 0.35, [0, 1.3, 0.7], 5],
   'board-back': [Math.PI - 0.25, 0.95, [0, 0, 2.5], 8],
   'board-front': [0.35, 0.8, [0, 0, 1], 5],
+  // as the player sees it in the third-person view: near, low, behind (add turn=1, go=1, live=1)
+  chase: [Math.PI, 0.3, [0, 0.55, -2.2], 8.2, 55],
+  'chase-near': [Math.PI - 0.35, 0.34, [0, 0.5, 1.2], 4.6, 50],
   row: [-Math.PI / 2, 0.19, [0, 0.0, 3.13], 8.75],
 };
 Object.assign(FRAMES, SHEET_VIEWS);
@@ -85,7 +89,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   const spec = DRAGONS[skin] ?? CRIMSON;
   const parts = useDragonParts(spec);
   const frame = useMemo(() => {
-    const segs = Array.from({ length: Number(q.get('n') ?? 8) }, (_, i) => ({ x: 0, z: i }));
+    const segs = Array.from({ length: Number(q.get('n') ?? 8) }, (_, i) => (q.get('turn') === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : { x: 0, z: i }));
     const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: q.get('live') !== '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
     return () => f;
   }, [q]);
@@ -93,9 +97,9 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   useFrame(() => {
     if (parts && ++n > 6) (window as unknown as { __ready: boolean }).__ready = true;
   });
-  const spine = view.startsWith('board') ? undefined
+  const spine = /^(board|chase)/.test(view) ? undefined
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
-      : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : COIL)
+      : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
         : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
   return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
 }
