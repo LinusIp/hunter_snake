@@ -46,6 +46,7 @@ Plan and rules: `docs/retention.md`.
 
 ## New art and fixes (done)
 - All 11 worlds rebuilt as one system (`src/render/worlds/`); each heals as its levels are cleared. Sculpted Dragon and Phoenix; four more dragons are held back in `DRAFTS` (`src/shared/catalog.ts`). Story scenes use the game's own models.
+- Four cameras (`src/render/cameras.ts`): chase, free (mouse drag turns it, wheel zooms), flat from above, and the whole board turning with the snake. C or 1-4 in play, or the pause menu. Chase and turning steer with left/right only; free steers by what you see. Two-finger gestures are not checked on a real phone.
 - The play camera shows every cell on wide windows; the nearest two rows used to be below the screen edge.
 - Changes to the save are sent one at a time, so they can't undo each other. Two devices playing one account at the same moment can still overwrite each other.
 

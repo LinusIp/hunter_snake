@@ -127,17 +127,42 @@ test('this week: the event card opens its world in level select', async ({ page 
   await expect(page.getByText('Double coins').first()).toBeVisible();
 });
 
-test('camera: rides behind the snake, where left is its own left, and C shows the whole board', async ({ page }) => {
+test('cameras: four to choose from, each with its own steering, and the mouse turns the free one', async ({ page }) => {
   await page.goto('/?debug&menu');
   await page.waitForFunction(() => !!(window as any).__hs);
   await page.evaluate(() => (window as any).__hs.start(100_001)); // a challenge starts without story scenes
-  await expect(page.getByRole('img', { name: 'Map of the board' })).toBeVisible();
+  const map = page.getByRole('img', { name: 'Map of the board' });
+  await expect(map).toBeVisible();
   await page.waitForFunction(() => (window as any).__hs.session?.countdown <= 0, null, { timeout: 60_000 });
-  await page.keyboard.press('ArrowUp'); // nothing: the snake already goes forward
+  // what the last key asked for; the game crawls here (about a picture a second), so don't wait for the turn itself
+  const heads = async (dir: string) => expect(await page.evaluate(() => { const s = (window as any).__hs.session.state; return s.queue.at(-1) ?? s.dir; })).toBe(dir);
+  const fresh = (dir: string) => page.evaluate((d) => { const s = (window as any).__hs.session; s.state.queue.length = 0; s.state.dir = d; s.state.nextStepAt = 1e9; }, dir);
+  await fresh('UP'); // stand still, so nothing crashes while the cameras change
+  const camera = () => page.evaluate(() => JSON.parse(localStorage.getItem('hs_settings')!).camera);
+  // 1, behind the snake: up does nothing, right is the snake's own right
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'RIGHT', null, { timeout: 20_000 });
-  await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'DOWN', null, { timeout: 20_000 });
+  await heads('RIGHT');
+  // 3, from above: down is down
+  await fresh('RIGHT');
+  await page.keyboard.press('3');
+  await expect(map).toBeHidden();
+  await expect(page.getByText('From above')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await heads('DOWN');
+  // 2, free: half a turn with the right button, and the arrows follow
+  await fresh('DOWN');
+  await page.keyboard.press('2');
+  await page.mouse.move(400, 400);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(400 + Math.round(Math.PI / 0.006), 400, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  await page.keyboard.press('ArrowLeft'); // seen from behind, left on the screen is the board's right
+  await heads('RIGHT');
+  // C goes on to the next one and round again
+  await page.keyboard.press('3');
   await page.keyboard.press('c');
-  await expect(page.getByRole('img', { name: 'Map of the board' })).toBeHidden();
+  expect(await camera()).toBe('turn');
+  await page.keyboard.press('c');
+  expect(await camera()).toBe('chase');
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Session } from '../state/session.ts';
-import { DIRS } from '../game/board.ts';
+import { CAMERA_MODES, dragOrbit, nextCamera, orbit, steering, zoomOrbit, type CameraMode } from '../render/cameras.ts';
 import { MAX_HEALTH, POWER_MS, objectiveProgress, objectiveText, powerActive } from '../game/engine.ts';
 import { findLevel, isChallenge } from '../game/challenge.ts';
 import { featOf } from '../game/feats.ts';
@@ -16,19 +16,15 @@ import { Burst, CountUp, Toggle, WorldEmblem } from './common.tsx';
 import { GameIcon, POWER_ICON, POWER_NAME } from './icons.tsx';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Home, LayoutGrid, Trophy, Pause, Play, RotateCcw, Target, Video } from 'lucide-react';
 
-/** Screen direction -> world direction, given the camera's quarter turns. */
-export function toWorld(screen: Dir, view: number): Dir {
-  const i = DIRS.indexOf(screen);
-  return DIRS[(((i - view) % 4) + 4) % 4] as Dir;
+/** Left on the screen is the snake's own left, or a side of the board, depending on the camera. */
+function steer(session: Session, d: Dir, camera: CameraMode): void {
+  const s = steering(camera, d);
+  if (!s) return;
+  if ('turn' in s) session.turn(s.turn);
+  else session.input(s.dir);
 }
 
-/** Behind the snake, left and right are the snake's own; up and down mean nothing. */
-function steer(session: Session, d: Dir, view: number, chase: boolean): void {
-  if (!chase) session.input(toWorld(d, view));
-  else if (d === 'LEFT' || d === 'RIGHT') session.turn(d === 'LEFT' ? 'left' : 'right');
-}
-
-export function useGameInput(session: Session | null, view: number, chase: boolean, onPause: () => void): void {
+export function useGameInput(session: Session | null, camera: CameraMode, onPause: () => void): void {
   useEffect(() => {
     if (!session) return;
     const onKey = (e: KeyboardEvent) => {
@@ -38,16 +34,16 @@ export function useGameInput(session: Session | null, view: number, chase: boole
         onPause();
         return;
       }
-      if (k === 'a' || k === 'A') return session.turn('left');
-      if (k === 'd' || k === 'D') return session.turn('right');
-      if (k === 'c' || k === 'C') return updateSettings({ camera: chase ? 'board' : 'chase' });
-      if (!chase && (k === 'q' || k === 'Q')) return updateSettings({ view: (view + 3) % 4 });
-      if (!chase && (k === 'e' || k === 'E')) return updateSettings({ view: (view + 1) % 4 });
-      const map: Record<string, Dir> = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', w: 'UP', W: 'UP', s: 'DOWN', S: 'DOWN' };
+      if (k === 'c' || k === 'C') return updateSettings({ camera: nextCamera(camera) });
+      const pick = CAMERA_MODES[Number(k) - 1];
+      if (pick) return updateSettings({ camera: pick });
+      if (camera === 'free' && (k === 'q' || k === 'Q')) return void (orbit.yaw += Math.PI / 2);
+      if (camera === 'free' && (k === 'e' || k === 'E')) return void (orbit.yaw -= Math.PI / 2);
+      const map: Record<string, Dir> = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', w: 'UP', W: 'UP', s: 'DOWN', S: 'DOWN', a: 'LEFT', A: 'LEFT', d: 'RIGHT', D: 'RIGHT' };
       const d = map[k];
       if (d) {
         e.preventDefault();
-        steer(session, d, view, chase);
+        steer(session, d, camera);
       }
     };
     const onHide = () => {
@@ -59,45 +55,73 @@ export function useGameInput(session: Session | null, view: number, chase: boole
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [session, view, chase, onPause]);
+  }, [session, camera, onPause]);
 }
 
-function SwipeLayer({ session, view, chase }: { session: Session; view: number; chase: boolean }) {
+/**
+ * Swipes steer. With the free camera the mouse turns the view (right button as well as left), the wheel zooms, and
+ * on a touch screen two fingers turn and pinch it.
+ */
+function SwipeLayer({ session, camera }: { session: Session; camera: CameraMode }) {
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
-  const fire = (dx: number, dy: number) => {
-    const d: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP';
-    steer(session, d, view, chase);
+  const gap = useRef(0);
+  const free = camera === 'free';
+  const lift = (e: React.PointerEvent) => {
+    fingers.current.delete(e.pointerId);
+    start.current = null;
+    gap.current = 0;
   };
   return (
     <div
-      className="absolute inset-0 touch-none"
+      className={`absolute inset-0 touch-none ${free ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      onContextMenu={(e) => e.preventDefault()}
+      onWheel={(e) => free && zoomOrbit(Math.exp(e.deltaY * 0.0012))}
       onPointerDown={(e) => {
-        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        gap.current = 0;
+        start.current = fingers.current.size === 1 && !(free && e.pointerType === 'mouse') ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
       }}
       onPointerMove={(e) => {
+        const was = fingers.current.get(e.pointerId);
+        if (!was) return;
+        const now = { x: e.clientX, y: e.clientY };
+        fingers.current.set(e.pointerId, now);
+        const two = fingers.current.size === 2;
+        if (free && (e.pointerType === 'mouse' || two)) {
+          const share = two ? 0.5 : 1;
+          dragOrbit((now.x - was.x) * share, (now.y - was.y) * share);
+          if (two) {
+            const [a, b] = [...fingers.current.values()] as [typeof now, typeof now];
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (gap.current > 0 && d > 0) zoomOrbit(gap.current / d);
+            gap.current = d;
+          }
+          return;
+        }
         const s = start.current;
         if (!s || s.id !== e.pointerId) return;
-        const dx = e.clientX - s.x;
-        const dy = e.clientY - s.y;
+        const dx = now.x - s.x, dy = now.y - s.y;
         if (Math.hypot(dx, dy) > 26) {
-          fire(dx, dy);
-          start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+          steer(session, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP', camera);
+          start.current = { ...now, id: e.pointerId };
         }
       }}
-      onPointerUp={() => (start.current = null)}
-      onPointerCancel={() => (start.current = null)}
+      onPointerUp={lift}
+      onPointerCancel={lift}
     />
   );
 }
 
-function DPad({ session, view }: { session: Session; view: number }) {
+function DPad({ session, camera }: { session: Session; camera: CameraMode }) {
   const btn = (d: Dir, label: React.ReactNode, cls: string) => (
     <button
       aria-label={`Move ${d.toLowerCase()}`}
       className={`btn absolute h-16 w-16 rounded-[20px] p-0 opacity-95 active:[--base:var(--color-leaf)] active:[--top:#8ee070] ${cls}`}
       onPointerDown={(e) => {
         e.preventDefault();
-        session.input(toWorld(d, view));
+        steer(session, d, camera);
       }}
     >
       {label}
@@ -142,7 +166,7 @@ export function Hud({ session, skin, onPause }: { session: Session; skin: SkinIt
   const { settings } = useApp();
   const s = session.state;
   const level = session.level;
-  const chase = settings.camera === 'chase';
+  const own = settings.camera === 'chase' || settings.camera === 'turn'; // left and right are the snake's own
   const prog = objectiveProgress(s);
   const comboLeft = Math.max(0, s.comboUntil - s.time);
   const timeLeft = level.timeLimit ? Math.max(0, level.timeLimit - Math.floor(s.time / 1000)) : null;
@@ -174,12 +198,12 @@ export function Hud({ session, skin, onPause }: { session: Session; skin: SkinIt
             <span aria-hidden className="h-6 w-0.5 rounded bg-line" />
             <span className="num min-w-8 text-right text-[22px] leading-none" aria-label={`Score ${s.score}`}>{s.score.toLocaleString()}</span>
           </div>
-          <button className="btn on-scene hidden h-12 w-12 rounded-full p-0 sm:inline-flex" onClick={() => updateSettings({ camera: chase ? 'board' : 'chase' })} aria-label={chase ? 'See the whole board' : 'Ride behind the snake'} title="Change camera (C)"><Video size={22} strokeWidth={2.75} /></button>
+          <button className="btn on-scene hidden h-12 w-12 rounded-full p-0 sm:inline-flex" onClick={() => updateSettings({ camera: nextCamera(settings.camera) })} aria-label={`Camera: ${CAMERA_NAME[settings.camera]}. Change camera`} title="Change camera (C, or 1 to 4)"><Video size={22} strokeWidth={2.75} /></button>
           <button className="btn on-scene h-12 w-12 rounded-full p-0" onClick={onPause} aria-label="Pause" title="Pause (Esc)"><Pause size={22} fill="currentColor" strokeWidth={0} /></button>
         </div>
       </div>
 
-      {chase && <div className="absolute top-[132px] left-2 sm:top-[84px] sm:left-5 short:top-[62px]"><Radar session={session} head={skin.head} body={skin.body} /></div>}
+      {settings.camera === 'chase' && <div className="absolute top-[132px] left-2 sm:top-[84px] sm:left-5 short:top-[62px]"><Radar session={session} head={skin.head} body={skin.body} /></div>}
 
       <div className="mt-2.5 flex flex-col items-center gap-2 sm:-mt-12 short:mt-1.5 short:gap-1 short:min-[700px]:-mt-12">
         <div className="chip w-[260px] rounded-[18px] px-3.5 pt-1.5 pb-2.5 sm:w-[320px] short:w-[230px] short:pt-1 short:pb-1.5 short:max-[699px]:py-1">
@@ -235,21 +259,73 @@ export function Hud({ session, skin, onPause }: { session: Session; skin: SkinIt
       )}
 
       {(tipOpen || session.countdown > 0) && (
-        <p className={`chip mt-auto self-center rounded-[18px] px-5 py-2.5 text-center text-base font-bold short:py-1.5 short:text-sm ${settings.dpad ? (chase ? 'mb-28 short:mb-2' : 'mb-60 short:mb-2') : 'mb-4 sm:mb-2'} ${s.ability ? 'max-w-[calc(100vw-2*7.5rem)] max-sm:mr-[6.5rem] max-sm:ml-0 max-sm:self-start max-sm:max-w-none max-sm:text-left' : 'max-w-[92vw]'}`}>
-          {level.tip ?? (chase ? 'Turn left or right with the arrow keys, A and D, or a swipe. Knights hurt you.' : 'Steer with the arrow keys, WASD or a swipe. Knights hurt you.')}
+        <p className={`chip mt-auto self-center rounded-[18px] px-5 py-2.5 text-center text-base font-bold short:py-1.5 short:text-sm ${settings.dpad ? (own ? 'mb-28 short:mb-2' : 'mb-60 short:mb-2') : 'mb-4 sm:mb-2'} ${s.ability ? 'max-w-[calc(100vw-2*7.5rem)] max-sm:mr-[6.5rem] max-sm:ml-0 max-sm:self-start max-sm:max-w-none max-sm:text-left' : 'max-w-[92vw]'}`}>
+          {level.tip ?? (own ? 'Turn left or right with the arrow keys, A and D, or a swipe. Knights hurt you.' : 'Steer with the arrow keys, WASD or a swipe. Knights hurt you.')}
         </p>
       )}
     </div>
   );
 }
 
-export function PlayControls({ session, view, chase, dpad }: { session: Session; view: number; chase: boolean; dpad: boolean }) {
+const CAMERA_NAME: Record<CameraMode, string> = { chase: 'Behind the snake', free: 'Free camera', top: 'From above', turn: 'Turns with you' };
+const CAMERA_HELP: Record<CameraMode, string> = {
+  chase: 'Left and right turn the snake',
+  free: 'Hold the right mouse button to look around',
+  top: 'Flat map, arrows go where they point',
+  turn: 'Whole board, left and right turn the snake',
+};
+const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const cameraHelp = (c: CameraMode): string => (c === 'free' && touch ? 'Use two fingers to look around' : CAMERA_HELP[c]);
+
+/** Names the camera for a moment after it changes. */
+function CameraLabel({ camera }: { camera: CameraMode }) {
+  const first = useRef(true);
+  const [shown, setShown] = useState<CameraMode | null>(null);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setShown(camera);
+    const t = window.setTimeout(() => setShown(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [camera]);
+  if (!shown) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[30%] z-30 flex justify-center px-4" role="status">
+      <div key={shown} className="chip pop rounded-[20px] px-5 py-2.5 text-center">
+        <p className="display text-xl leading-tight">{CAMERA_NAME[shown]}</p>
+        <p className="text-[15px] font-bold text-ink-2">{cameraHelp(shown)}</p>
+      </div>
+    </div>
+  );
+}
+
+function CameraPicker() {
+  const { settings } = useApp();
+  return (
+    <div role="radiogroup" aria-label="Camera">
+      <p className="display mb-1.5 text-base">Camera</p>
+      <div className="grid grid-cols-2 gap-2">
+        {CAMERA_MODES.map((c, i) => (
+          <button key={c} role="radio" aria-checked={settings.camera === c} onClick={() => updateSettings({ camera: c })} className={`min-h-12 rounded-xl px-3 py-2 text-left text-[15px] leading-tight font-bold ${settings.camera === c ? 'bg-ink text-paper' : 'well text-ink-2'}`}>
+            <span className="num mr-1.5 opacity-60">{i + 1}</span>{CAMERA_NAME[c]}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-sm font-bold text-ink-3">{cameraHelp(settings.camera)}</p>
+    </div>
+  );
+}
+
+export function PlayControls({ session, camera, dpad }: { session: Session; camera: CameraMode; dpad: boolean }) {
   return (
     <>
       <div className="pointer-events-auto absolute inset-0">
-        <SwipeLayer session={session} view={view} chase={chase} />
+        <SwipeLayer session={session} camera={camera} />
       </div>
-      {dpad && (chase ? <TurnPads session={session} /> : <DPad session={session} view={view} />)}
+      {dpad && (camera === 'chase' || camera === 'turn' ? <TurnPads session={session} /> : <DPad session={session} camera={camera} />)}
+      <CameraLabel camera={camera} />
     </>
   );
 }
@@ -272,7 +348,7 @@ export function PauseMenu({ onResume, onRestart, onQuit }: { onResume: () => voi
         <div className="well mt-5 divide-y-2 divide-line rounded-2xl px-4">
           <Toggle label="Sound" on={settings.sfx} onChange={() => updateSettings({ sfx: !settings.sfx })} />
           <Toggle label="Music" on={settings.music} onChange={() => updateSettings({ music: !settings.music })} />
-          <Toggle label="Camera behind the snake" on={settings.camera === 'chase'} onChange={() => updateSettings({ camera: settings.camera === 'chase' ? 'board' : 'chase' })} />
+          <CameraPicker />
           <Toggle label="On-screen arrows" on={settings.dpad} onChange={() => updateSettings({ dpad: !settings.dpad })} />
           <Toggle label="Reduced motion" on={settings.reducedMotion} onChange={() => updateSettings({ reducedMotion: !settings.reducedMotion })} />
         </div>
