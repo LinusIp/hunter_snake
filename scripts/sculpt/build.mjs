@@ -68,7 +68,7 @@ function thin(m, tris) {
 }
 await MeshoptSimplifier.ready;
 const PARTS = {
-  'crimson-head': () => writeGlb(`${OUT}/crimson-head.glb`, { head: thin(jawed(mesh(C.head, { ...C.BOX, cell: CELL * 0.8, paint: C.paint, ao: 0.28 }), C), 30000), horn: C.horn(), lids: C.lids() }),
+  'crimson-head': () => writeGlb(`${OUT}/crimson-head.glb`, { head: thin(jawed(mesh(C.head, { ...C.BOX, cell: CELL * 0.8, paint: C.paint, ao: 0.28, aoGain: 0.7 }), C), 30000), horn: C.horn(), lids: C.lids() }),
 };
 PARTS.body = () => writeGlb(`${OUT}/body.glb`, {
   block: { ...B.block(), keep: 1 },

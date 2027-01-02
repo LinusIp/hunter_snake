@@ -105,7 +105,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       arm: featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low),
       clay, chain, lid, web,
       halo: haloMat(spec.particles === 'embers' ? '#ffd777' : (spec.feathers?.[2] ?? '#fff'), spec.particles === 'embers' ? 0.75 : 0.35),
-      horn: sculptClay(spec.horn, { low, roughness: 0.42, sheen: 0.05 }),
+      horn: sculptClay(spec.horn, { low, roughness: 0.42, metalness: 0.12, sheen: 0.05 }),
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
       bone: sculptClay(spec.bone, { low }),
       eye: eyeMaterial(spec.eye),
