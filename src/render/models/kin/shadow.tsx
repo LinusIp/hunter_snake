@@ -6,6 +6,7 @@ import type { Kin } from './index.ts';
 import { geo, shared } from '../clay.ts';
 import { softDot } from '../sprites.ts';
 import { arm, feathers, plume, plumeHalo, wingHalo } from './shadow-feathers.ts';
+import { coilGeo, coilMat } from './shadow-coil.ts';
 import { POSE } from './shadow-pose.ts';
 
 type V = [number, number, number];
@@ -176,12 +177,15 @@ const Air = ({ low }: { low: boolean }) => {
   );
 };
 
+const Body = ({ low }: { low: boolean }) => <mesh geometry={coilGeo()} material={coilMat(low)} castShadow receiveShadow />;
+
 export const shadow: Kin = {
   horn,
   hornMaterial: (low) => shared(`shadow-horn-${low}`, () => (low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.7, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }))),
   crest: none,
   ears: none,
   Head,
+  Body,
   Air,
   wing: { feathers, arm, halo: wingHalo },
   plume: { feathers: plume, halo: plumeHalo },

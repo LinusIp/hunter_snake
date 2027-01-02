@@ -203,7 +203,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       } else A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s));
     }
     for (const m of [B, A]) {
-      m.count = m === A && spec.feathers && !kin?.trim ? 0 : count;
+      m.count = (m === A && spec.feathers && !kin?.trim) || (spine && kin?.Body) ? 0 : count;
       m.instanceMatrix.needsUpdate = true;
       m.visible = visible;
     }
@@ -372,6 +372,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         {children}
       </group>
       {spec.particles && !low && <FloatCloud pose={cloud} kind={spec.particles} />}
+      {spine && kin?.Body && <kin.Body low={!!low} />}
       {spine && kin?.Air && <kin.Air low={!!low} />}
       <group ref={wings}>
         {[1, -1].map((s, i) => (

@@ -24,6 +24,8 @@ export interface Kin {
   trim?: { geometry(): THREE.BufferGeometry; material(low: boolean): THREE.Material; /** which blocks wear it, from the neck */ on(i: number, count: number): boolean };
   /** how it stands on its card */
   pose: Spine;
+  /** the posed body in one piece, in the pose's own space, drawn instead of the blocks */
+  Body?: React.FC<{ low: boolean }>;
   /** what hangs in the air round that pose, drawn in the pose's own space */
   Air?: React.FC<{ low: boolean }>;
   /** the card's camera: yaw, pitch, the point it looks at, and the height of the frame (FitCam's &cam=) */
