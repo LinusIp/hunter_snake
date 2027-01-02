@@ -164,19 +164,19 @@ function spears(list: [V6[], Spear, boolean][], out: (x: number) => [number, num
 const grown = (s: Spear, flip = false): [V6[], Spear, boolean] => [stations(s), s, flip];
 const ROOT: [number, number, number, number] = [121, 63.8, 122.4, 63.4];
 /** their quills lie on the forehead, not in it */
-const OUT = (k: number) => 0.075 * Math.max(0, 1 - 3 * k);
+const OUT = (k: number) => 0.075 * Math.max(0, 1 - 2 * k);
 const TEAL: Spear['c'] = ['#008058', '#00bf8c', '#2cf0c0'];
 const DEEP: Spear['c'] = ['#004a34', '#00724f', '#00946a'];
 export const jadeCrest = () => geo('jade-crest', () => {
   // four leaves fan out of one point on the forehead
   const main: Spear = { axis: 'x', on: (k) => 0.01 + OUT(k), e: [ROOT, [116, 55.5, 121.5, 54], [109, 46, 118.5, 43], [103.5, 37, 115, 33.5], [102.3, 32, 111.5, 28], [103.8, 26.5, 108.3, 25], [105.8, 22.6, 105.8, 22.6]], c: TEAL, lit: 0.25 };
   const right: Spear = { axis: 'x', on: (k) => -0.05 + 1.6 * OUT(k), e: [ROOT, [119.3, 53.5, 124, 54.5], [117.3, 43.5, 124, 47], [116.6, 38.5, 121.3, 42], [117.4, 35.2, 117.4, 35.2]], c: ['#0b9a70', '#3fe0b0', '#86f4d2'], lit: 0.2 };
-  const left: Spear = { axis: 'x', on: (k) => 0.02 + 0.09 * k + OUT(k), e: [ROOT, [114.3, 56.5, 118.5, 53], [105, 47.5, 111, 43], [98, 40, 103, 36], [94.3, 33.2, 94.3, 33.2]], c: ['#006b4a', '#00a676', '#20d8a4'], lit: 0.3 };
-  const low: Spear = { axis: 'x', on: (k) => 0.03 + 0.17 * k + OUT(k), e: [ROOT, [113, 58.5, 116.5, 55.5], [103.8, 50.5, 108, 46.5], [97.2, 43, 100.6, 39.6], [94.2, 36.4, 94.2, 36.4]], c: DEEP, lit: 0.3 };
+  const left: Spear = { axis: 'x', on: (k) => 0.01 + 0.15 * k + OUT(k), e: [ROOT, [118, 60.6, 120, 58.6], [114.3, 56.5, 118.5, 53], [105, 47.5, 111, 43], [98, 40, 103, 36], [94.3, 33.2, 94.3, 33.2]], c: ['#006b4a', '#00a676', '#20d8a4'], lit: 0.3 };
+  const low: Spear = { axis: 'x', on: (k) => 0.02 + 0.22 * k + 1.2 * OUT(k), e: [ROOT, [117, 61.2, 119.6, 59.6], [112.4, 57.8, 116, 55], [103.8, 50.5, 108, 46.5], [97.2, 43, 100.6, 39.6], [94.2, 36.4, 94.2, 36.4]], c: DEEP, lit: 0.3 };
   // out of the card's sight: rows down the back of the head, which the player sees on the board
   const nape = (x: number, y: number, c: Spear['c'], flip = false): [V6[], Spear, boolean] => [([[0, y, -0.12, 0.03], [x * 0.5, y + 0.14, 0.1, 0.13], [x, y + 0.19, 0.34, 0.15], [x * 1.25, y + 0.15, 0.56, 0.1], [x * 1.4, y + 0.1, 0.74, 0]] as const).map(([a, b, d, w]): V6 => [new THREE.Vector3(a, b, d), new THREE.Vector3(w, 0, 0)]), { ...left, c }, flip];
   const rows = [nape(0, 0.47, TEAL), nape(0.21, 0.4, left.c), nape(0.21, 0.4, left.c, true), nape(0, 0.3, DEEP), nape(0.24, 0.24, DEEP), nape(0.24, 0.24, DEEP, true)];
-  return spears([grown(main), grown(right), grown(left), grown(low), grown(left, true), grown(low, true), ...rows], (x) => [x * 2, 0.6, -1], 0.05);
+  return spears([grown(main), grown(right), grown(left), grown(low), ...[left, low].map((l, i) => grown({ ...l, on: (k: number) => (0.14 + 0.06 * i) * k }, true)), ...rows], (x) => [x * 2, 0.6, -1], 0.05);
 });
 export const jadeEars = () => geo('jade-ears', () => {
   const long: Spear = { axis: 'z', on: (k) => 0.16 + 0.3 * k, e: [[84.5, 58, 84, 64.5], [76, 53, 77, 63.3], [69, 50, 70.5, 60.5], [64.5, 48.8, 65, 55.5], [61, 48.2, 61, 48.2]], c: ['#005a3f', '#00825b', '#06a878'], lit: 0.22 };

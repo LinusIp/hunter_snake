@@ -43,21 +43,22 @@ const roll = (d, r) => (d < r ? r - Math.sqrt(Math.max(0, r * r - (r - d) ** 2))
 
 // ------------------------------------------------------------------ a block: back, belly and two cords
 const ROWS = [-0.5, -0.496, -0.48, -0.455, -0.43, -0.4, -0.35, -0.27, 0];
+const DOME = [[0.515, 0.06], [0.58, 0.18], [0.64, 0.42], [0.66, 0.98]];
 /** a tile of the cross-section: `side` its edges' roll along the seam, `end` at the joints; kind = its region */
 function tile(at, width, n, side, end, kind, sink = 0) {
   const ws = [0, 0.15, 0.4, 0.75, 1.15].map((k) => (k * side) / width);
   for (let i = 1; i <= n; i++) ws.push(mix(ws[4], 0.5, i / n));
   const W = [-1, ...ws, ...ws.slice(0, -1).reverse().map((w) => 1 - w), 2];
-  const Z = [-0.47, ...ROWS, ...ROWS.slice(0, -1).reverse().map((z) => -z), 0.47];
-  return sheet(Z.map((z, i) => W.map((w) => {
-    const cap = !i || i === Z.length - 1;
+  // the ends close in a dome: round a turn it fills the wedge between two blocks, as a dark fold
+  const Z = [...[...DOME].reverse().map(([z, c]) => [-z, c]), ...ROWS.map((z) => [z, 0]), ...ROWS.slice(0, -1).reverse().map((z) => [-z, 0]), ...DOME];
+  return sheet(Z.map(([z, cap]) => W.map((w) => {
     const k = Math.max(0, Math.min(1, w));
     const [x, y, nx, ny] = at(k);
     const [ds, dz] = [Math.min(k, 1 - k) * width, 0.5 - Math.abs(z)];
-    const d = sink + roll(ds, side) + (cap ? 0.3 : roll(dz, end)) + 0.035 * (z / 0.5) ** 2 + (k !== w ? 0.1 : 0);
-    const shut = Math.min(ss(-0.2 * side, side * 0.8, k === w ? ds : -1), ss(0.03, 0.085, cap ? -1 : dz));
+    const d = sink + roll(ds, side) + roll(Math.max(0, dz), end) + 0.035 * Math.min(1, (z / 0.5) ** 2) + (k !== w ? 0.1 : 0);
+    const shut = Math.min(ss(-0.2 * side, side * 0.8, k === w ? ds : -1), ss(0.03, 0.085, dz));
     const lit = Math.max(ss(side * 0.35, side, ds) * ss(side * 2.6, side * 1.2, ds), ss(0.06, 0.1, dz) * ss(0.2, 0.11, dz));
-    return [x - nx * d, y - ny * d, z, kind, 0, lit, mix(0.06, 1, shut)];
+    return [(x - nx * d) * (1 - cap), (y - ny * d) * (1 - cap), z, kind, 0, lit, cap ? 0.3 : mix(0.12, 1, shut)];
   })));
 }
 function cord(s) {
@@ -135,10 +136,12 @@ const leaf = (p, [a, b, r, n]) => {
   const h = dot(d, f) / Math.hypot(...f);
   const k = Math.max(0, Math.min(1, t));
   const s = Math.sqrt(Math.max(0, dot(d, d) - (t * L) ** 2 - h * h));
-  const w = r * Math.sin(Math.PI * (0.22 + 0.78 * k)) ** 0.55 + 0.012;
-  return Math.max(Math.hypot(s / w, (h + 0.5 * s * s - 0.02 * (s < 0.03 ? 1 - s / 0.03 : 0)) / (0.04 + 0.12 * w)) - 1, 0) * 0.06 + Math.max(0, Math.abs(t - 0.5) - 0.5) * L - 0.012;
+  const w = r * Math.sin(Math.PI * (0.2 + 0.72 * k)) ** 0.5;
+  // it swells in the middle and tucks its tip in
+  const H = h - 0.09 * Math.sin(Math.PI * k);
+  return Math.max(Math.hypot(s / w, (H + 0.9 * s * s) / (0.05 + 0.18 * w)) - 1, 0) * 0.07 + Math.max(0, Math.abs(t - 0.5) - 0.5) * L - 0.012;
 };
-const LEAVES = [[[0, 0.42, -0.5], [0, 0.62, 0.6], 0.34, [0, 1, 0]], [[0.3, 0.3, -0.5], [0.47, 0.42, 0.52], 0.32, [0.8, 0.6, 0]], [[0.42, 0.04, -0.5], [0.54, 0.08, 0.46], 0.27, [1, 0.1, 0]]];
+const LEAVES = [[[0, 0.4, -0.5], [0, 0.5, 0.62], 0.33, [0, 1, 0]], [[0.3, 0.27, -0.55], [0.42, 0.33, 0.5], 0.3, [0.8, 0.6, 0]], [[0.42, 0, -0.5], [0.5, 0.02, 0.42], 0.25, [1, 0.1, 0]]];
 const ruff = (X, y, z) => LEAVES.reduce((d, l) => Math.min(d, leaf([Math.abs(X), y, z], l)), 9);
 const ruffPaint = (X, y, z) => [0, 0, ss(0.1, 0.75, z)];
 
@@ -147,13 +150,13 @@ const hemline = () => sheet(Array.from({ length: 11 }, (_, i) => Array.from({ le
   const edge = Math.abs(u) ** 6;
   const [x, y, nx, ny] = under(0.5 - u * (0.5 + 0.06 * Math.sin(z * 11) * edge));
   const d = 0.03 + 0.05 * edge + 0.02 * Math.sin(z * 11 + 1) * edge;
-  return [x + nx * d, y + ny * d + 0.05 * edge, z, 0, 1, 0, mix(0.55, 1, edge)];
+  return [x + nx * d, y + ny * d + 0.05 * edge, z, 0, 0.72 + 0.28 * Math.sin(z * 19 + 6 * u), 0, mix(0.5, 1, edge)];
 })));
 export const parts = () => ({
   block: block(),
   // both ornaments in one mesh: the material shows the one whose block it is on (b = 0 the collar, 1 the second)
   chest: merge(hem(COLLAR, (u) => 0.05 + 0.03 * ss(0.5, 0.75, Math.abs(u)), () => 0.04, 0), pendant(), hem(ZIG, (u) => 0.046, () => 0.04, 1, 72), tabard()),
-  leaves: mesh(ruff, { min: [-0.9, -0.2, -0.7], max: [0.9, 1.05, 0.95], cell: 0.028, paint: ruffPaint }),
+  leaves: mesh(ruff, { min: [-0.9, -0.2, -0.7], max: [0.9, 1.05, 0.95], cell: 0.028, paint: ruffPaint, aoGain: 1.5 }),
   // the tail's belly has no plates: a gold hem, ruffled at its edge
-  hem: flipped(hemline()),
+  hem: hemline(),
 });

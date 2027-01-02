@@ -7,24 +7,24 @@ import { jadeCrest, jadeEars, jadePlume, jadeWing, onHead } from './jade-leaves.
 import { JadeAround } from './jade-around.tsx';
 import { JADE_POSE } from './jade-pose.ts';
 
-const GOLD = '#d2a63c';
+const GOLD = '#d0b048';
 
 // ------------------------------------------------------------------ horns
 /** The horn on +x, each station where both of the card's horns cross in head space, and its radius: a boss like a cup on the skull, a groove, then a thick sweep out and up. */
 const HORN: [number, number, number, number][] = [
-  [0.374, 0.394, -0.166, 0.1], [0.39, 0.427, -0.131, 0.146], [0.433, 0.5, -0.027, 0.157], [0.468, 0.566, 0.093, 0.122], [0.534, 0.59, 0.284, 0.123],
+  [0.374, 0.394, -0.166, 0.142], [0.392, 0.43, -0.129, 0.142], [0.433, 0.5, -0.027, 0.157], [0.468, 0.566, 0.093, 0.122], [0.534, 0.59, 0.284, 0.123],
   [0.571, 0.633, 0.437, 0.117], [0.591, 0.729, 0.573, 0.1], [0.594, 0.885, 0.651, 0.062], [0.594, 0.97, 0.668, 0.036], [0.594, 1.03, 0.675, 0.012],
 ];
 function horn(): THREE.BufferGeometry {
   const line = new THREE.CatmullRomCurve3(HORN.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
   const last = HORN.length - 1;
-  const ks = [0, 0.15, 0.4, 0.7, 1, 1.35, 1.7, 2, 2.3, 2.6, 2.8, 2.88, 2.95, 3.02, 3.1, 3.22, 3.5, 3.8, 4.1, 4.4, 4.7, 4.86, 4.94, 5.02, 5.15, 5.4, 5.7, 6, 6.3, 6.6, 7, 7.35, 7.7, 8, 8.35, 8.7, 8.9, 9];
+  const ks = [0, 0.05, 0.2, 0.45, 0.7, 1, 1.35, 1.7, 2, 2.3, 2.6, 2.8, 2.88, 2.95, 3.02, 3.1, 3.22, 3.5, 3.8, 4.1, 4.4, 4.7, 4.86, 4.94, 5.02, 5.15, 5.4, 5.7, 6, 6.3, 6.6, 7, 7.35, 7.7, 8, 8.35, 8.7, 8.9, 9];
   const near = (k: number, at: number, w: number) => Math.exp(-(((k - at) / w) ** 2));
   const M = 20;
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
-  const [gold, pale, deep, jadeish] = ['#a8660f', '#f2b53e', '#6b360a', '#12703f'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [gold, pale, deep, jadeish] = ['#9a5a0c', '#ffc94c', '#5e2e08', '#0b7a48'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
   const [p, t, u, v, n] = Array.from({ length: 5 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   ks.forEach((k, i) => {
@@ -36,6 +36,7 @@ function horn(): THREE.BufferGeometry {
     const groove = near(k, 3.02, 0.08);
     const notch = near(k, 4.98, 0.06);
     let r = THREE.MathUtils.lerp(HORN[q]![3], HORN[q + 1]![3], k - q) * (1 - 0.13 * groove - 0.05 * notch + 0.05 * near(k, 2.78, 0.16) + 0.03 * near(k, 3.25, 0.12));
+    if (k < 1) r *= Math.sqrt(1 - (1 - k) ** 2) + 0.01;
     if (k > 8.5) r *= Math.sqrt(1 - ((k - 8.5) / 0.5) ** 2) + 0.01;
     for (let j = 0; j <= M; j++) {
       const a = (j / M) * Math.PI * 2;
@@ -43,7 +44,7 @@ function horn(): THREE.BufferGeometry {
       P.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r);
       // two planes: lit above and in front, umber below; the far one's inner side mirrors the jade beside it
       c.copy(gold).lerp(pale, ss(0.3, 0.42, n.y * 0.75 - n.z * 0.5 - n.x * 0.25)).lerp(deep, 0.6 * ss(0.15, 0.8, n.x * 0.3 - n.y * 0.85 + n.z * 0.3));
-      c.lerp(jadeish, 0.85 * ss(0.36, 0.5, -n.x * 0.85 + n.z * 0.5) * ss(3.3, 3.9, k) * ss(8.6, 7.6, k));
+      c.lerp(jadeish, ss(0.7, 0.8, -n.x) * ss(3.3, 3.9, k) * ss(8.6, 7.6, k));
       c.lerp(deep, Math.max(0.8 * groove, 0.35 * notch)).lerp(pale, 0.5 * near(k, 2.72, 0.16) + 0.4 * ss(8, 9, k));
       C.push(c.r, c.g, c.b);
       if (i && j) I.push((i - 1) * (M + 1) + j - 1, (i - 1) * (M + 1) + j, i * (M + 1) + j - 1, (i - 1) * (M + 1) + j, i * (M + 1) + j, i * (M + 1) + j - 1);
@@ -55,7 +56,7 @@ function horn(): THREE.BufferGeometry {
   g.setIndex(I);
   smooth(g, ks.length, M + 1);
   // the gold bead under the ear
-  const bead = paint(new THREE.SphereGeometry(0.045, 10, 8).scale(0.85, 1.15, 0.8).translate(...onHead(74.6, 85.6, 'z', 0.25).toArray()), '#b98b2a').toNonIndexed();
+  const bead = paint(new THREE.SphereGeometry(0.045, 10, 8).scale(0.85, 1.15, 0.8).translate(...onHead(74.6, 85.6, 'z', 0.25).toArray()), '#94782a').toNonIndexed();
   return merge([g.toNonIndexed(), bead]);
 }
 /** normals of a closed tube of rows, without a seam where its ends meet */
@@ -75,17 +76,17 @@ function clad(m: THREE.MeshStandardMaterial): void {
   const own = m.onBeforeCompile;
   if (m instanceof THREE.MeshPhysicalMaterial) {
     m.sheen = 0;
-    m.specularIntensity = 0.5;
-    m.clearcoat = 0.3;
+    m.specularIntensity = 0.28;
+    m.clearcoat = 0.12;
     m.clearcoatRoughness = 0.28;
   }
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThroat = clamp(5.0 - 2.0 * (float(gl_InstanceID) + position.z), 0.0, 1.0) * (gl_InstanceID < 2 ? 1.0 : 0.75);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;\nvarying float vNape;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNape = clamp(2.0 - float(gl_InstanceID) - position.z, 0.0, 1.0);\nvThroat = clamp(5.0 - 2.0 * (float(gl_InstanceID) + position.z), 0.0, 1.0) * (gl_InstanceID < 2 ? 1.0 : 0.75) + (gl_InstanceID > 4 ? 0.5 : 0.0);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vThroat;`)
-      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r)', `vec3 clayC = mix(cTop, mix(cUnder, vec3(0.17, 0.2, 0.05), vThroat), vRegion.r);
+        varying float vThroat; varying float vNape;`)
+      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r)', `vec3 clayC = mix(cTop * (1.0 - 0.3 * vNape), mix(cUnder, vec3(0.17, 0.2, 0.05), vThroat), vRegion.r);
         clayC = mix(clayC, clayC * vec3(1.5, 1.3, 1.2) + 0.01, vRegion.b * (1.0 - vRegion.g))`)
       .replace('diffuseColor.rgb *= clayC;', 'clayC *= mix(0.25, 1.0, smoothstep(0.05, 0.7, occ));\ndiffuseColor.rgb *= clayC;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.4, 0.34, vRegion.g);')
@@ -112,6 +113,20 @@ function chestGold(low: boolean): THREE.Material {
   });
 }
 
+/** The tail's leaves pale towards the plume: the blocks that wear them are counted from the first one. */
+const tailLeaves = (low: boolean): THREE.Material => shared(`jade-ruff-${low}`, () => {
+  const m = sculptClay({ top: '#067a55', accent: '#25b88a', under: '#14875f', cavity: '#86702a' }, { low, bend: true, sheen: 0, roughness: 0.75 });
+  const own = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    own.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPale;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPale = smoothstep(2.9, 5.0, float(gl_InstanceID) + position.z);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPale;').replace('clayC = mix(clayC, cCavity, vRegion.g);', 'clayC = mix(mix(clayC, vec3(0.4, 0.62, 0.24), vPale), cCavity, vRegion.g);');
+  };
+  const key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => `${key}-tail`;
+  return m;
+});
+
 export const jade: Kin = {
   horn: () => geo('jade-horn', horn),
   hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25 })),
@@ -124,7 +139,7 @@ export const jade: Kin = {
   clad,
   trims: [
     { part: 'chest', material: chestGold, on: (i, _n, posed) => posed && (i === 3 || i === 4) },
-    { part: 'ruff', material: (low) => shared(`jade-ruff-${low}`, () => sculptClay({ top: '#0f8a62', accent: '#3fd6a4', under: '#14875f', cavity: '#8e742c' }, { low, bend: true })), on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
+    { part: 'ruff', material: tailLeaves, on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
   ],
   pose: JADE_POSE,
 };

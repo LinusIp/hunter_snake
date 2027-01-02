@@ -35,7 +35,8 @@ const drift = () => geo('jade-drift', () => {
     const q = O[(i + 1) % O.length]!;
     const top: [number, number, number] = i >= 2 && i <= 4 ? [32.4, 29.2, 4] : [28, 29.6, 5];
     tri(tint[i]!, [...p, 0], top, [...q, 0]);
-    if (i === 1 || i === 4) tri(i === 1 ? '#f4f6b4' : '#b8b04a', [...(i === 1 ? q : q), 0], [28, 29.6, 5], [32.4, 29.2, 4]);
+    if (i === 1) tri('#f4f6b4', [...q, 0], [28, 29.6, 5], [32.4, 29.2, 4]);
+    if (i === 4) tri('#c0b850', [...q, 0], [32.4, 29.2, 4], [28, 29.6, 5]);
     tri('#8c7430', [...q, 0], [29, 30, -5], [...p, 0]);
   });
   const nugget = new THREE.BufferGeometry();

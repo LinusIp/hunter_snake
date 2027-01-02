@@ -120,7 +120,7 @@ export interface EyePaint {
   look?: [number, number];
   /** and of that eye: the pupil's share of the iris (0.64), and the colour of its second, larger catch light */
   pupilSize?: number;
-  /** how far down the brow's shade reaches (0.5 of the disc) and how dark it is (0.75) */
+  /** how far down the brow's shade reaches (0.5 of the disc) and how dark it is (0.75); then the iris is black above its middle too */
   shade?: [number, number];
   glint?: string;
 }
@@ -299,6 +299,12 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   g.restore();
   const pup = p.pupilSize ?? 0.64;
   oval(X + R * 0.05, Y - H * 0.02, R * pup, H * (pup + 0.03), p.pupil, 3);
+  if (p.shade) {
+    const dark = g.createLinearGradient(0, Y - H * 0.55, 0, Y + H * 0.3);
+    dark.addColorStop(0, p.pupil);
+    dark.addColorStop(1, `${p.pupil}00`);
+    oval(X, Y, R * 0.99, H, dark, 2);
+  }
   // the brow's shade over the top of the eye
   const shade = g.createLinearGradient(0, S * 0.24, 0, S * (p.shade?.[0] ?? 0.5));
   shade.addColorStop(0, p.rim);
@@ -308,10 +314,10 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   g.filter = 'none';
   g.fillRect(0, 0, S, S * (p.shade?.[0] ?? 0.5));
   g.globalAlpha = 1;
-  oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * 0.3, R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
+  oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * (p.glint ? 0.2 : 0.3), R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
   if (side > 0) {
     g.globalAlpha = p.glint ? 0.95 : 0.75;
-    oval(X - R * 0.46, Y - H * 0.48, R * 0.19, H * (p.glint ? 0.2 : 0.15), p.glint ?? '#e39452', 2);
+    oval(X - R * 0.46, Y - H * (p.glint ? 0.36 : 0.48), R * 0.19, H * (p.glint ? 0.2 : 0.15), p.glint ?? '#e39452', 2);
     g.globalAlpha = 1;
   }
   g.filter = 'none';

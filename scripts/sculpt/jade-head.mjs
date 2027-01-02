@@ -38,8 +38,8 @@ function lump(x, y, z) {
   // the bridge: a flat ridge from the forehead down to the tip of the nose
   d = smin(d, roundBox(x, y - 0.13, z + 0.34 - 0.4 * (y - 0.27), mix(0.15, 0.185, ss(0, 0.35, y)), 0.28, 0.13, 0.055), 0.055);
   // the muzzle: its front falls back to a small chin
-  const hw = mix(0.235, 0.18, ss(-0.06, -0.24, y));
-  d = smin(d, roundBox(x * (0.24 / hw), y + 0.188, z + 0.43 - 0.25 * Math.max(0, -0.12 - y), 0.24, 0.138, 0.22, 0.07), 0.14);
+  const hw = mix(0.262, 0.2, ss(-0.06, -0.24, y));
+  d = smin(d, roundBox(x * (0.24 / hw), y + 0.188, z + 0.43 - 0.25 * Math.max(0, -0.12 - y), 0.24, 0.138, 0.22, 0.09), 0.14);
   // and the lips between muzzle and cheek
   return smin(d, ellipsoid(x - 0.19, y + 0.145, z + 0.4, 0.12, 0.11, 0.12), 0.12);
 }
@@ -71,7 +71,7 @@ export function paint(X, y, z) {
   const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
   // the gold's upper edge: crisp over the nostrils, down to the corner of the mouth, soft along the cheek
   const line = curve([[0.15, -0.035], [0.25, -0.13], [0.34, -0.21], [0.5, -0.18]])(x) + 0.1 * ss(-0.3, 0.1, z);
-  const soft = mix(0.008, 0.022, ss(0.17, 0.3, x));
+  const soft = mix(0.008, 0.045, ss(0.17, 0.3, x));
   const low = ss(line + soft, line - soft, y);
   const rim = ss(0.05, 0.015, Math.abs(z - 0.2 - 0.25 * Math.max(0, y))) * ss(0.24, 0.12, y) * ss(0.3, 0.38, x);
   const back = ss(0.22, 0.3, z) * ss(-0.25, -0.1, y);
@@ -93,7 +93,7 @@ export function inkAt(X, y, z) {
   const e = ring(a, b);
   const up = b / Math.hypot(a, b, 1e-6);
   // the heavy upper lash; `lines` draws the hairline under the eye
-  const heavy = ss(a > 0 ? 0 : -0.3, 0.7, up);
+  const heavy = ss(a > 0 ? 0 : 0.15, 0.7, up);
   const lid = smax(Math.max(-0.002 - 0.036 * heavy - e, e - 0.005 - 0.026 * heavy, -c - 0.07), l - 0.007, 0.006) + (heavy < 0.04 ? 1 : 0);
   const fl = (p, q, r0) => limb(a, b, 0, [...p, 0], [...q, 0], r0, 0.002);
   const flick = smax(fl([0.11, 0.118], [0.142, 0.135], 0.022), on, 0.006) + (z > 0 ? 1 : 0);
@@ -145,7 +145,7 @@ export function lines() {
   const run = [0];
   for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(...fine[i].map((c, k) => c - fine[i - 1][k])));
   const N = 110;
-  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0072, 5)];
+  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0058, 8)];
   for (const side of [1, -1]) {
     const under = Array.from({ length: 49 }, (_, i) => {
       const w = mix(0.5, -0.7, i / 48);
@@ -176,7 +176,7 @@ export const brow = (X, y, z) => {
 export const browPaint = (X, y, z, n) => {
   const [a, b] = eyeSpace(Math.abs(X), y, z);
   const v = b - curve(ARCH.map((p) => [p[0], p[1]]).reverse())(a) - 0.25 * Math.max(0, -a - 0.05);
-  return [0.9 * ss(0.0, 0.03, v) * ss(-0.1, 0.3, n[1]), 0.6 * ss(-0.005, -0.045, v), 1];
+  return [0.9 * ss(-0.01, 0.025, v) * ss(-0.1, 0.3, n[1]), 0.62 * ss(0.004, -0.04, v), 1];
 };
 /** in a rage the brows come down over the eyes, the inner ends most */
 export const padMove = (X) => [0, mix(-0.05, 0.02, ss(0.12, 0.45, Math.abs(X))), 0];
