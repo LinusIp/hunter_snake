@@ -39,12 +39,12 @@ const socket = (x, y, z) => {
 /** a soft fold of brow over the eye: how far it swells */
 const brow = (x, y, z) => {
   const [a, b] = eyeFrame(x, y, z);
-  return z > 10 ? 0 : 2 * Math.exp(-(((Math.hypot(a, b) - 49) / 9) ** 2)) * ss(-8, 26, b) * ss(10, -12, z);
+  return z > 10 ? 0 : 2.6 * Math.exp(-(((Math.hypot(a, b) - 46) / 7.5) ** 2)) * ss(-8, 26, b) * ss(10, -12, z);
 };
 const dish = (x, y, z) => {
   const [a, b, c] = eyeFrame(x, y, z);
   const o = c - 8 - 60;
-  return (((Math.abs(a) / 66) ** 2.4 + (Math.abs(b - 1) / 62) ** 2.4 + (Math.abs(o) / 60) ** 2.4) ** (1 / 2.4) - 1) * 55;
+  return (((Math.abs(a) / 66) ** 2.4 + (Math.abs(b - 1) / (b > 1 ? 52 : 60)) ** 2.4 + (Math.abs(o) / 60) ** 2.4) ** (1 / 2.4) - 1) * 55;
 };
 /** the smile: height of the line between the lips, across the face */
 export const smileY = (x) => -50 - 0.00997 * x * x + 9.3e-6 * x ** 4;
@@ -56,7 +56,7 @@ function lump(x, y, z) {
   let d = skull(x, y, z);
   // the muzzle: a low wide bump; the jaw under it, set back
   d = smin(d, ellipsoid(x, y + 33, z + 78, 35, 19, 33), 21);
-  d = smin(d, ellipsoid(x, y + 56, z + 60, 46, 20, 31), 28);
+  d = smin(d, ellipsoid(x, y + 56, z + 62, 44, 20, 32), 28);
   d = smax(d, -dish(x, y, z), 14) - brow(x, y, z);
   return smax(d, -socket(x, y, z), 4);
 }
@@ -105,7 +105,7 @@ export function jawed(m) {
 export const BOX = { min: [-0.72, -0.62, -0.76], max: [0.72, 0.64, 0.64] };
 
 // ------------------------------------------------------------------ tongue: two lobes, side by side out of the smile
-const LOBE = spline([[4.6, -48, -72, 4.2], [4.9, -50.5, -88, 4.4], [4.9, -54.5, -98, 4.6], [5.1, -61, -103.5, 4.5], [5.4, -67, -107, 3.5], [5.6, -71, -108.5, 2.2]], 20);
+const LOBE = spline([[4.6, -48, -72, 4.2], [4.9, -50.5, -88, 4.4], [4.9, -54.5, -98, 4.6], [5, -60, -103.5, 4.5], [5.3, -65.5, -106.5, 3.5], [5.5, -69, -108, 2.2]], 20);
 export const tongue = (X, Y, Z) => {
   const [x, y, z] = [X / K, Y / K, Z / K];
   const one = (s) => {

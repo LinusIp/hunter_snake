@@ -108,10 +108,12 @@ function emberClay(o: { low?: boolean; head?: boolean; blocks?: 'block' | 'inset
         ${o.head ? `
         vec3 p = vec3(abs(vP.x), vP.y, vP.z) / ${num(K)};
         // airbrushed cheeks
-        float cheek = length((p - vec3(88.0, -42.0, -38.0)) * vec3(0.9, 1.0, 0.85));
+        float cheek = length((p - vec3(84.0, -42.0, -45.0)) * vec3(0.9, 1.0, 0.85));
         clay = mix(clay, cBlush, smoothstep(26.0, 9.0, cheek) * 0.95);
         // a little warmth round the lips
         clay = mix(clay, vec3(0.78, 0.36, 0.2), 0.16 * smoothstep(14.0, 3.0, length((p - vec3(0.0, -50.0, -100.0)) * vec3(0.7, 1.0, 1.0))));
+        // thin clay at the lips lets light through
+        clay *= 1.0 + 0.3 * smoothstep(34.0, 8.0, length((p - vec3(0.0, -50.0, -96.0)) * vec3(0.6, 1.0, 0.8)));
         float lip = length(vec2(max(0.0, p.x - 38.0), p.y - smileY(p.x))) + step(-45.0, p.z) * 99.0;
         clay *= 1.0 - 0.3 * smoothstep(5.0, 0.5, lip);
         clay = mix(clay, vec3(0.03, 0.03, 0.004), smoothstep(1.3, 0.5, lip) * 0.9);
@@ -281,7 +283,7 @@ export function EmberSnake({ parts: G, frame, calm, low, pose, trail, children }
       m.setMatrixAt(j, T.m);
       (m.geometry.attributes.bend as THREE.InstancedBufferAttribute).setXY(j, k.bx, k.by);
       const flash = hit * 0.5 * (Math.floor(t * 14) % 2);
-      const shade = i % 2 ? 0.9 : 1;
+      const shade = i % 2 ? 0.88 : 1;
       m.setColorAt(j, T.c.setRGB(shade + flash, shade, shade));
     };
     for (let i = 0; i < count - 1; i++) set(blocks.current, i, i);
