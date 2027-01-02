@@ -312,10 +312,13 @@ function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.036, N = 30, LE
 }
 const mirror = ([t0, t1, lean, st, tile]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!]), tile];
 const traced = (...k: string[]): Leaf[] => k.map((n) => { const [a, b, c, d] = TRACED[n]!; return [a, b, c, d, PAINTED.indexOf(n)]; });
-/** The crest: a flame swept up and back from the forehead gem; head space. */
 /** a low-quality leaf's loops and the points round each */
 const coarse = (low: boolean): [number, typeof LEAF_FULL] => low ? [7, LEAF_LOW] : [30, LEAF_FULL];
-export const crest = (horned: boolean, low = false) => geo(`plumage-crest-${horned}-${low}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'), ([x]) => [x! * 2, 0.6, -1], 0.032, ...coarse(low)));
+/**
+ * The crest: a flame swept up and back from the forehead gem; head space. The concept shows the far side's leaves
+ * nearly edge on; from behind, in `play`, the near side's stand there in their place, so that the flame is full.
+ */
+export const crest = (horned: boolean, low = false, play = false) => geo(`plumage-crest-${horned}-${low}-${play}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : play ? [...traced('A', 'B', 'C', 'D', 'E', 'F', 'G'), ...traced('A', 'B', 'C').map(mirror)] : traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'), ([x]) => [x! * 2, 0.6, -1], 0.032, ...coarse(low)));
 /** A fan of small leaves behind each cheek. */
 export const earFans = (low = false) => geo(`plumage-ears-${low}`, () => { const l = traced('e1', 'e2', 'e3', 'e4', 'e5'); return leaves([...l, ...l.map(mirror)], ([x]) => [x!, 0.1, -1], 0.028, ...coarse(low)); });
 
