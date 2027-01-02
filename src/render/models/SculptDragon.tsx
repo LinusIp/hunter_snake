@@ -112,7 +112,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
       leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low) : null,
-      ink: sculptClay(spec.ink ?? { top: spec.clay.cavity, under: spec.clay.cavity, cavity: spec.clay.cavity }, { low, roughness: 0.5, sheen: 0 }),
+      ink: sculptClay(spec.ink ?? { top: spec.clay.cavity, under: spec.clay.cavity, cavity: spec.clay.cavity }, { low, roughness: 0.85, sheen: 0 }),
       gem: gemClay(),
     };
     if (spec.ice) {

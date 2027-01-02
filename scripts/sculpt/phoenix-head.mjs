@@ -4,9 +4,9 @@ import { clamp, curve, ellipsoid, mix, smax, smin, ss } from './sdf.mjs';
 
 export const SLOT = 0.042;
 /** the eye opening: its middle on the surface, which way it looks out, and its half width and height */
-export const EYE = [0.338, 0.1, -0.312];
-export const EYE_OUT = 0.55;
-export const EYE_R = [0.142, 0.167];
+export const EYE = [0.326, 0.092, -0.297];
+export const EYE_OUT = 0.645;
+export const EYE_R = [0.144, 0.161];
 /** the smile, seen from the front: a small bump in the middle, a dip to each side, then up to the corners */
 const SMILE = [[-0.085, -0.214], [0, -0.203], [0.085, -0.214], [0.15, -0.203], [0.22, -0.174], [0.3, -0.147], [0.36, -0.147]];
 const smile = (x) => {
@@ -37,18 +37,18 @@ function lump(x, y, z) {
   const [a, b, c] = eyeSpace(x, y, z);
   d = smax(d, c - 0.3 * Math.max(0, Math.hypot(a, b * 0.9) - 0.16), 0.06);
   // flat ground for the eye, so its rim stays a true oval
-  d = smin(d, softBox(a + 0.01, b - 0.01, c + 0.1, 0.17, 0.205, 0.1, 0.09), 0.07);
-  // the forehead slopes back under the gem
-  d = smax(d, 0.661 * (y - 0.286) - 0.75 * (z + 0.486) - 0.002 - 0.5 * Math.max(0, x - 0.1), 0.09);
+  d = smin(d, softBox(a + 0.005, b, c + 0.1, 0.165, 0.195, 0.1, 0.05), 0.06);
   // full cheeks under the eyes
   d = smin(d, ellipsoid(x - 0.3, y + 0.12, z + 0.22, 0.15, 0.12, 0.17), 0.12);
   // the bridge: a broad flat band from the forehead down to the tip of the nose
   d = smin(d, softBox(x, y - 0.15, z + 0.335 - 0.3 * (y - 0.27), mix(0.15, 0.19, ss(0, 0.35, y)), 0.27, 0.13, 0.05), 0.05);
-  // the muzzle steps out broad and low; its front falls back to a small chin
-  const hw = mix(0.155, 0.125, ss(-0.06, -0.24, y));
-  d = smin(d, softBox(x * (0.24 / hw), y + 0.17, z + 0.4 - 0.25 * Math.max(0, -0.09 - y), 0.24, 0.12, 0.215, 0.085), 0.15);
-  // and the lips between muzzle and cheek
-  return smin(d, ellipsoid(x - 0.18, y + 0.17, z + 0.34, 0.12, 0.1, 0.12), 0.13);
+  // the forehead slopes back under the gem
+  d = smax(d, 0.661 * (y - 0.286) - 0.75 * (z + 0.486) + 0.004 - 0.6 * Math.max(0, x - 0.11), 0.04);
+  // the muzzle steps out broad and low, its sides running back into the cheeks; its front falls back to a small chin
+  const hw = mix(0.155, 0.125, ss(-0.06, -0.24, y)) + 0.17 * ss(-0.52, -0.3, z);
+  d = smin(d, softBox(x * (0.24 / hw), y + 0.17 - 0.3 * Math.max(0, x - 0.13), z + 0.4 - 0.25 * Math.max(0, -0.09 - y), 0.24, 0.12, 0.215, 0.07), 0.11);
+  // and nothing swells up over the eye's own ground
+  return smax(d, c - 0.004 - 0.55 * Math.max(0, Math.hypot(a, b * 0.9) - 0.165), 0.04);
 }
 /** a point in the eye's own axes: across (outward), up, and out of the head */
 function eyeSpace(x, y, z) {
@@ -75,7 +75,7 @@ export const shut = (X, y, z) => { const x = Math.abs(X); return smax(smax(lump(
 /** r = the pale lower face, g = cavities */
 export function paint(X, y, z) {
   const x = Math.abs(X);
-  const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
+  const deep = ss(-0.014, -0.035, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
   // orange above, gold below: the line dips along the bridge to the nostrils, and climbs round the cheeks
   const line = mix(-0.05, 0.05, ss(0.1, 0.3, x)) + 0.06 * ss(-0.1, 0.3, z);
   // where the light lies along the top of the brow, and low on the bridge where it turns out to the nose
@@ -106,52 +106,49 @@ const onFace = (x, y, h) => {
 };
 /** rows of points as a sheet, mirrored to both sides of the head; its normals lie along the light the clay gets */
 function sheets(rows, paint, closed = false) {
-  const position = [], normal = [], color = [], index = [], quads = [];
+  const position = [], normal = [], color = [], index = [];
   const w = rows[0].length;
-  const P = (i) => position.slice(i * 3, i * 3 + 3);
   for (const side of [1, -1]) {
     const base = position.length / 3;
     const at = (i, j) => rows[clamp(i, 0, rows.length - 1)][closed ? (j + w) % w : clamp(j, 0, w - 1)];
-    rows.forEach((row, i) => row.forEach(([x, y, z], j) => {
+    const ns = rows.map((row, i) => row.map((_, j) => {
       const u = at(i + 1, j).map((c, k) => c - at(i - 1, j)[k]);
       const v = at(i, j + 1).map((c, k) => c - at(i, j - 1)[k]);
-      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      const l = Math.hypot(...n) * (n[2] > 0 ? -1 : 1) || 1;
-      n = Math.hypot(...n) < 1e-12 ? [0, 0, -1] : n.map((c) => c / l);
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const l = Math.hypot(...n) || 1;
+      return n.map((c) => c / l);
+    }));
+    // the sheet as a whole looks forward
+    const out = ns.flat().reduce((m, n) => m + n[2], 0) < 0 ? 1 : -1;
+    rows.forEach((row, i) => row.forEach(([x, y, z], j) => {
+      const n = ns[i][j].map((c) => c * out);
       position.push(x * side, y, z);
       normal.push(n[0] * side, n[1], n[2]);
       color.push(...paint, 255);
       if (i < rows.length - 1 && (closed || j < w - 1)) {
         const [q, q1] = [base + i * w + j, base + i * w + ((j + 1) % w)];
-        quads.push([q, q1, q1 + w, q + w]);
+        index.push(...(out * side > 0 ? [q, q + w, q1, q1, q + w, q1 + w] : [q, q1, q + w, q1, q1 + w, q + w]));
       }
     }));
-  }
-  // every face is wound to look the way its corners' normals do
-  for (const [a, b, c, d] of quads) for (const t of [[a, b, c], [a, c, d]]) {
-    const [p, q, r] = t.map(P);
-    const u = q.map((v, k) => v - p[k]), v = r.map((c2, k) => c2 - p[k]);
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const out = t.reduce((m, i) => m + n[0] * normal[i * 3] + n[1] * normal[i * 3 + 1] + n[2] * normal[i * 3 + 2], 0);
-    index.push(...(out < 0 ? [t[0], t[2], t[1]] : t));
   }
   return { position, normal, color, index };
 }
 /** the heavy upper lash, from the outer corner over the top and down the nose's side; its flick; brow dashes; nostrils */
 export function marks() {
   const N = 64;
-  const heavy = curve([[0.12, 0], [0.75, 0.019], [1.5, 0.031], [2.5, 0.031], [3.3, 0.024], [4.3, 0]]);
+  const heavy = curve([[0, 0.002], [0.3, 0.006], [0.75, 0.016], [1.5, 0.026], [2.4, 0.026], [3.2, 0.016], [4.3, 0]]);
   const lash = Array.from({ length: N + 1 }, (_, i) => {
-    const w = mix(0.12, 4.3, i / N);
+    const w = mix(0, 4.3, i / N);
     const t = heavy(w);
-    // across: from the clay, over a low round back, and down inside the lid
-    return [[0.006, -0.009], [0.001, 0.003], [-t * 0.5, 0.0055], [-t, 0.003], [-t - 0.002, -0.05]].map(([e, h]) => onEye(Math.cos(w) * (EYE_R[0] + e), Math.sin(w) * (EYE_R[1] + e), t < 0.002 ? Math.min(h, 0) : h));
+    const k = ss(0, 0.4, Math.min(w, 4.3 - w));
+    // across: up out of the clay, clear of the socket's rough edge, over a low round back, and down inside the lid
+    return [[0.002 + 0.009 * k, -0.014], [0.001 + 0.007 * k, 0.003 + 0.004 * k], [-t * 0.5, 0.003 + 0.0055 * k], [-t, 0.003 + 0.002 * k], [-t - 0.002, -0.05 * k]].map(([e, h]) => onEye(Math.cos(w) * (EYE_R[0] + e), Math.sin(w) * (EYE_R[1] + e), h));
   });
   const flick = Array.from({ length: 11 }, (_, i) => {
     const t = i / 10;
     const [a, b] = [mix(0.094, 0.15, t), mix(0.112, 0.134, t) - 0.008 * Math.sin(Math.PI * t) + 0.006 * t * t];
     const r = 0.027 * (1 - t) ** 1.25 + 0.003;
-    return [[1, -0.004], [0.6, 0.003], [0, 0.005], [-0.6, 0.003], [-1, -0.004]].map(([s, h]) => onEye(a - s * r * 0.55, b + s * r * 0.83, h));
+    return [[1, -0.006], [0.75, 0.005], [0, 0.007], [-0.75, 0.005], [-1, -0.006]].map(([s, h]) => onEye(a - s * r * 0.55, b + s * r * 0.83, h));
   });
   const disc = (x, y, turn, rx, ry, h) => [1, 0.94, 0.75, 0.4, 0.02].map((k, j) => Array.from({ length: 24 }, (_, i) => {
     const [p, q] = [Math.cos((i / 24) * Math.PI * 2) * rx * k, Math.sin((i / 24) * Math.PI * 2) * ry * k];
@@ -224,7 +221,8 @@ export function lines() {
   return out;
 }
 
-export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
+/** the jaw's share of a point: all below the middle of the slit, so no speck of the upper lip goes with it */
+export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) - SLOT * 0.5 * gape(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
 /** how far the lower lip rises to meet the upper one at rest: the chin below it stays put */
 export const seal = (y, z, x = 0) => jaw(y, z, x) * ss(-0.1, -0.02, y - smile(Math.abs(x)));
 export const browMove = (X, y, z) => {

@@ -19,7 +19,7 @@ const STUDIO = `
       mix(mix(sHash(i + vec3(0, 0, 1)), sHash(i + vec3(1, 0, 1)), f.x), mix(sHash(i + vec3(0, 1, 1)), sHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
   // it melts away before it could shimmer at a distance
-  float sNear(vec3 p) { return clamp(1.4 - length(fwidth(p)), 0.0, 1.0); }
+  float sNear(vec3 p) { return smoothstep(1.8, 0.7, length(fwidth(p))); }
   vec3 sBump(vec3 n, vec3 p) { return (vec3(sNoise(p), sNoise(p + 31.0), sNoise(p + 57.0)) - 0.5) * sNear(p); }
   float sKey(vec3 n) { return smoothstep(-0.25, 0.95, dot(n, vec3(0.76, 0.42, 0.5))); }
   float sWindow(vec3 n, float p) { return pow(max(dot(n, vec3(0.05, 0.49, 0.87)), 0.0), p); }
@@ -240,7 +240,7 @@ const TRACED: Record<string, Leaf> = {
 };
 // --- end of traced leaves
 /** Across a leaf, from edge to edge over its face and back underneath: rolled rims, and one half riding over the other at the midrib. */
-const LEAF: [number, number][] = [[-1, 0], [-0.975, 0.5], [-0.87, 0.9], [-0.5, 1.06], [-0.1, 1.14], [-0.035, 1.04], [0.015, 0.55], [0.1, 0.88], [0.5, 1], [0.87, 0.86], [0.975, 0.48], [1, 0], [0.8, -0.8], [0, -1], [-0.8, -0.8]];
+const LEAF: [number, number][] = [[-1, 0], [-0.975, 0.5], [-0.87, 0.9], [-0.5, 1.06], [-0.12, 1.14], [-0.055, 1.08], [0.02, 0.5], [0.13, 0.84], [0.5, 0.98], [0.87, 0.86], [0.975, 0.48], [1, 0], [0.8, -0.8], [0, -1], [-0.8, -0.8]];
 /** Thick soft clay leaves. `leaf` = along, across, quill tone, tip tone; `tile` = its place in the painting, or -1. */
 function leaves(list: Leaf[], out: (x: number) => V, thick = 0.036, N = 30): THREE.BufferGeometry {
   const M = LEAF.length;
@@ -330,7 +330,7 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false): 
         if (vTile > -0.5) {
           float row = clamp(ls / 0.88 * 0.5 + 0.5, ${(0.5 / TILE[1]).toFixed(4)}, ${(1 - 0.5 / TILE[1]).toFixed(4)});
           vec2 ink = texture2D(tLeaf, vec2(lt, (floor(vTile + 0.5) + row) / ${PAINTED.length}.0)).rg;
-          lx = ink.r; lv = mix(1.0, 0.55 + 0.7 * ink.g, 0.75);
+          lx = ink.r; lv = mix(1.0, 0.55 + 0.7 * ink.g, 0.9);
         } else {
           float b1 = 0.3 + 0.07 * ls + 0.08 * abs(sin(ls * 3.1 + 0.5));
           float b2 = 0.52 + 0.09 * ls + 0.08 * abs(sin(ls * 2.6 + 1.0));
@@ -338,20 +338,20 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false): 
         }
         // the tones lie in washes with soft edges
         float wash = lx * 6.0;
-        lx = mix(lx, (floor(wash) + smoothstep(0.32, 0.68, fract(wash))) / 6.0, 0.75);
+        lx = mix(lx, (floor(wash) + smoothstep(0.32, 0.68, fract(wash))) / 6.0, 0.6);
         vec3 fc = mix(mix(f0, f1, smoothstep(0.0, 0.5, lx)), f2, smoothstep(0.5, 1.0, lx)) * lv;
         // the midrib: a fine line in a deeper shade of the leaf's own colour, its raised side catching the light
         float ribbed = smoothstep(0.03, 0.12, lt) * smoothstep(0.97, 0.8, lt);
-        fc *= mix(vec3(1.0), vec3(0.74, 0.45, 0.3), smoothstep(0.05, 0.015, abs(ls - 0.02)) * ribbed);
-        fc *= 1.0 + 0.14 * smoothstep(0.02, 0.045, -ls) * smoothstep(0.13, 0.06, -ls) * ribbed;
+        fc *= mix(vec3(1.0), vec3(0.72, 0.42, 0.28), smoothstep(0.07, 0.02, abs(ls - 0.01)) * ribbed);
+        fc *= 1.0 + 0.14 * smoothstep(0.045, 0.07, -ls) * smoothstep(0.17, 0.09, -ls) * ribbed;
         diffuseColor.rgb *= fc;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + sBump(normal, vLeafP * 95.0) * 0.06);
-        diffuseColor.rgb *= mix(vec3(0.8, 0.62, 0.42), vec3(0.95, 0.95, 0.8), sKey(normal)) * vec3(1.0, 1.0, 1.0 - 0.35 * smoothstep(0.25, 0.6, lx));`)
+        diffuseColor.rgb *= mix(vec3(0.7, 0.52, 0.34), vec3(0.82, 0.82, 0.68), sKey(normal)) * vec3(1.0, 1.0, 1.0 - 0.35 * smoothstep(0.25, 0.6, lx));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += fc * (fGlow + 0.24 * smoothstep(0.6, 1.0, lx));
+        totalEmissiveRadiance += fc * (fGlow + vec3(0.3, 0.2, 0.06) * smoothstep(0.45, 1.0, lx));
         totalEmissiveRadiance += diffuseColor.rgb * sWindow(normal, 22.0) * 0.16;
-        totalEmissiveRadiance += mix(f1, f2, 0.2) * sEmber(normal, normalize(vViewPosition)) * 0.9;`);
+        totalEmissiveRadiance += f1 * vec3(1.1, 0.9, 0.6) * sEmber(normal, normalize(vViewPosition)) * 0.8;`);
   };
   m.customProgramCacheKey = () => 'leaf-clay';
   return m;
@@ -379,24 +379,25 @@ export const gem = () => geo('plumage-gem', () => {
       });
     });
   };
-  const rings: [THREE.Vector3[], string, string?][] = [
+  const rings: [THREE.Vector3[], string][] = [
     [ring(FRAME, 0, 0.016, -0.12), '#e0560c'], [ring(FRAME, 0, 0.016, 0.02), '#ec6a14'], [ring(FRAME, 0.03, 0.014, 0.03), '#ff9038'], [ring(FRAME, 0.06, 0.012, 0.033), '#f57a1e'],
     [ring(GOLD, -0.09, 0.008, 0.05), '#f0701a'], [ring(GOLD, -0.03, 0.007, 0.047), '#b84404'], [ring(GOLD, 0, 0.007, 0.055), '#ee8a10'], [ring(GOLD, 0.03, 0.006, 0.061), '#ffcf48'],
-    [ring(GOLD, 0.09, 0.011, 0.064), '#fcae1c', '#fff0a8'], [ring(GOLD, 0.94, 0.003, 0.1), '#fdb524', '#fff3b4'],
+    [ring(GOLD, 0.09, 0.011, 0.064), '#fcae1c'], [ring(GOLD, 0.94, 0.003, 0.1), '#fdb524'],
   ];
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
   const c = new THREE.Color();
   const n = (ARC + 1) * 4;
-  rings.forEach(([pts, hex, ridge], r) => pts.forEach((p, i) => {
+  rings.forEach(([pts, hex], r) => pts.forEach((p, i) => {
     P.push(p.x, p.y, p.z);
-    // the ridge runs bright from point to point
-    C.push(...c.set(ridge && i % 10 === ARC / 2 ? ridge : hex).toArray());
+    C.push(...c.set(hex).toArray());
     if (!r) return;
     const [a, b] = [(r - 1) * n + i, (r - 1) * n + ((i + 1) % n)];
     I.push(a, b, a + n, b, b + n, a + n);
   }));
+  const top = (rings.length - 1) * n;
+  for (let i = 1; i < n - 1; i++) I.push(top, top + i, top + i + 1);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
@@ -414,9 +415,12 @@ export function gemClay(): THREE.MeshPhysicalMaterial {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float gold = smoothstep(0.3, 0.45, diffuseColor.g);
         normal = normalize(normal + sBump(normal, vGemP * 110.0) * mix(0.05, 0.16, gold));
-        diffuseColor.rgb *= mix(vec3(0.95, 0.8, 0.6), vec3(1.02, 1.08, 1.0), sKey(normal));`)
+        diffuseColor.rgb *= mix(vec3(0.84, 0.7, 0.5), vec3(0.92, 0.96, 0.85), sKey(normal));
+        // the ridge, bright from point to point
+        float ridge = gold * smoothstep(0.0065, 0.002, abs(vGemP.x));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.8, 0.3), ridge * 0.8);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * (0.04 + 0.1 * gold) + mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.6), 0.5) * sWindow(normal, 20.0) * (0.08 + 0.1 * gold);`);
+        totalEmissiveRadiance += diffuseColor.rgb * (0.04 + 0.22 * gold + 0.12 * ridge) + mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.6), 0.5) * sWindow(normal, 20.0) * (0.08 + 0.1 * gold);`);
   };
   m.customProgramCacheKey = () => 'gem-clay';
   return m;
@@ -467,10 +471,12 @@ export function embered(m: THREE.MeshStandardMaterial, warm: string): THREE.Mesh
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + sBump(normal, vClayP * 95.0) * 0.07);
         float lit = sKey(normal);
+        float cave = smoothstep(0.5, 0.9, vRegion.g); // inside the mouth
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.008, 0.004), cave);
         diffuseColor.rgb *= mix(vec3(0.9, 0.72, 0.5), vec3(1.03, 1.16, 1.3), lit);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.62, 0.34), 0.45) * sWindow(normal, 22.0) * 0.34 * (1.0 - vRegion.g);
-        totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.55, 0.25), 0.4) * smoothstep(0.35, 1.0, dot(normal, vec3(0.93, 0.28, 0.24))) * 0.3; // and the far side's own light
+        totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.55, 0.25), 0.4) * smoothstep(0.35, 1.0, dot(normal, vec3(0.93, 0.28, 0.24))) * 0.3 * (1.0 - cave); // and the far side's own light
         totalEmissiveRadiance += gWarm * (sEdge(normal, normalize(vViewPosition)) * 0.25 + sEmber(normal, normalize(vViewPosition)) * 0.5);`);
   };
   m.customProgramCacheKey = () => `${key}-embered`;
@@ -499,18 +505,26 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.1, gBelly);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 gp = vClayP * 46.0;
-        normal = normalize(normal + sBump(normal, gp) * mix(0.07, 0.3, gBelly));
+        float fine = sNoise(gp) * 0.6 + sNoise(gp * 1.9) * 0.4 - 0.5;
+        normal = normalize(normal + sBump(normal, gp) * mix(0.05, 0.2, gBelly));
         float lit = sKey(normal);
         float ember = min(1.0, gGlow * 2.0);
-        vec3 inShade = mix(vec3(0.82, 0.6, 0.5), vec3(0.94, 0.7, 0.36), gBelly);
-        vec3 inLight = mix(vec3(0.98, 1.05, 1.1), vec3(1.06, 1.16, 1.5), gBelly);
+        vec3 inShade = mix(vec3(0.86, 0.62, 0.5), vec3(0.95, 0.72, 0.34), gBelly);
+        vec3 inLight = mix(vec3(0.94, 0.92, 0.9), vec3(1.04, 1.14, 1.3), gBelly);
         diffuseColor.rgb *= mix(vec3(1.0), mix(inShade, inLight, lit), ember);
-        // the gold deepens to orange where it turns in to the joint
-        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.8, 0.62, 0.5), vec3(0.97, 0.72, 0.4), gBelly), gSeam * (0.35 + 0.65 * ember) * mix(0.35, 1.0, gBelly));
-        diffuseColor.rgb *= 1.0 + vRegion.b * (1.0 - gBelly) * (0.25 + 0.75 * lit) * ember * vec3(0.35, 1.1, 1.0);`)
+        diffuseColor.rgb *= 1.0 + fine * sNear(gp) * mix(vec3(0.2), vec3(0.12, 0.38, 0.95), gBelly); // in a strong light only a change of hue shows
+        // both clays deepen where they turn in to a joint: along the seam, and where block meets block
+        float joint = max(gSeam * mix(0.15, 1.0, gBelly), smoothstep(0.385, 0.475, abs(vClayP.z)));
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.72, 0.5, 0.4), vec3(0.96, 0.68, 0.32), gBelly), joint * (0.35 + 0.65 * ember));
+        diffuseColor.rgb *= 1.0 + vRegion.b * (1.0 - gBelly) * lit * ember * vec3(0.25, 0.8, 0.7);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float spark = pow(sNoise(gp * 1.7), 6.0) * sNear(gp * 1.7);
-        totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.9, 0.55), 0.55 * gBelly) * (sWindow(normal, 34.0) * mix(0.16, 0.4, gBelly) + spark * gBelly * 0.55 * (0.25 + lit)) * (0.3 + 0.7 * ember);
+        float spark = smoothstep(0.74, 0.9, sNoise(gp * 1.5)) * sNear(gp * 1.2);
+        vec3 shine = mix(diffuseColor.rgb, vec3(1.0, 0.9, 0.56), 0.7 * gBelly);
+        totalEmissiveRadiance += shine * (sWindow(normal, mix(30.0, 48.0, gBelly)) * mix(0.2, 0.85, gBelly) + gBelly * 0.1 * sWindow(normal, 7.0) + spark * gBelly * 0.42 * (0.25 + lit)) * (0.3 + 0.7 * ember);
+        totalEmissiveRadiance += gWarm * gBelly * (1.0 - 0.75 * lit) * gGlow * 0.3; // its shade stays warm
+        // the gold throws its light back onto the clay beside it
+        float beside = smoothstep(-0.165, -0.12, vClayP.y) * smoothstep(0.02, -0.09, vClayP.y) * (1.0 - smoothstep(0.38, 0.47, abs(vClayP.z)));
+        totalEmissiveRadiance += gWarm * vec3(0.95, 0.5, 0.5) * beside * gGlow * 0.85 * smoothstep(-0.2, 0.7, normal.z);
         totalEmissiveRadiance += gWarm * gGlow * (sEdge(normal, normalize(vViewPosition)) * 0.5 + sEmber(normal, normalize(vViewPosition)) * 1.1);`);
   };
   const key = m.customProgramCacheKey();

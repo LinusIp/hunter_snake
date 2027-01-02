@@ -11,8 +11,8 @@ const pillow = (x, y, z, hx, hy, hz, r, swell) => {
   const o = (Math.max(a, 0) ** P + Math.max(b, 0) ** P + Math.max(c, 0) ** P) ** (1 / P);
   return o + Math.min(Math.max(a, b, c), 0) - r - bow;
 };
-const back = (x, y, z) => pillow(x, y - 0.155, z, 0.465, 0.325, 0.475, 0.235, 0.05);
-const belly = (x, y, z) => pillow(x, y + 0.325, z, 0.465, 0.17, 0.475, 0.165, 0.06);
+const back = (x, y, z) => pillow(x, y - 0.155, z, 0.465, 0.325, 0.465, 0.24, 0.05);
+const belly = (x, y, z) => pillow(x, y + 0.325, z, 0.465, 0.17, 0.465, 0.165, 0.06);
 export const block = (x, y, z) => smin(back(x, y, z), belly(x, y, z), 0.012);
 /** r = belly, g = the seam between the two, b = the rolled edges (the clay draws r and g crisply, from y = SEAM) */
 export const blockPaint = (x, y, z, n) => {
