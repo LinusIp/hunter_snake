@@ -26,7 +26,9 @@ for (const skin of skins) for (const low of [0, 1]) {
   await page.goto(at(8));
   await page.waitForFunction(() => window.__ready, null, { timeout: 60000, polling: 200 });
   await page.waitForTimeout(700);
-  const c = await page.evaluate(() => window.__cost);
+  // a settled frame: the same as the one before (the first ones also paint the sky's light)
+  let c = null;
+  for (let was = ''; !c || !c.calls || JSON.stringify(c) !== was; await page.waitForTimeout(250)) { was = JSON.stringify(c); c = await page.evaluate(() => window.__cost); }
   // the lab's floor is one call of two triangles
   console.log(`${skin.padEnd(10)} ${low ? 'low ' : 'high'}  picture ${c.calls - 1} calls, ${Math.round(c.tris - 2)} triangles   shadow ${c.shadowCalls} calls, ${Math.round(c.shadowTris)} triangles`);
   await page.close();
