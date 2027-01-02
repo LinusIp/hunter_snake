@@ -44,7 +44,7 @@ export interface Kin {
   /** How it stands on its card. With `turns`, its blocks bend into pieces of a ring there. */
   pose: Spine;
   /** The camera of its card, 0.5 round to the right and 0.19 up like every skin's: the height it looks at, and the height of its frame. */
-  card: { look: number; tall: number };
+  card: { look: number; tall: number; /** the shop's picture, where the card's own frame would cut something off */ shop?: { look: number; tall: number } };
   /** The posed body in one piece, in the pose's space, instead of the blocks. */
   Body?: React.FC<View>;
   /** What hangs in the air round it, in the world's space, besides the spec's `particles`; `cloud` says where its body is. */

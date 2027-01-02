@@ -99,7 +99,7 @@ const earRoll = (u, v) => v - earMid(u) - earRim(u) + 0.1 * ss(0.4, 0.06, u);
 const ear = (x, y, z) => {
   const [u, v, w] = earSpace(x, y, z);
   if (u < -0.15 || u > 0.6 || Math.abs(v) > 0.45) return 0.1;
-  const roll = ss(-0.02, 0.022, earRoll(u, v));
+  const roll = ss(-0.02, 0.022, earRoll(u, v)) * ss(0.42, 0.32, u);
   const dish = mix(0.07 * (1 - clamp(Math.abs(v - earMid(u)) / 0.16) ** 2) * ss(-0.02, 0.12, u) * ss(0.47, 0.28, u), -0.012 - 0.5 * Math.max(0, earRoll(u, v)) * ss(0.4, 0.2, u), 0.85 * roll);
   const side = Math.max(earEdge(u, v), u - 0.43, -u - 0.1);
   const t = Math.abs(w - dish) - mix(0.03, 0.012, ss(0, 0.4, u)) - 0.012 * roll;
@@ -134,6 +134,8 @@ export function head(X, y, z) {
 export function paint(X, y, z) {
   const x = Math.abs(X);
   const deep = Math.max(ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0), 0.9 * ss(0.012, -0.01, nostril(x, y, z)));
+  // the edge of the eye's opening, in the lid's shade
+  const rim = z < 0 && y > -0.15 ? 0.9 * ss(0.014, 0.002, socket(x, y, z)) : 0;
   const low = 0.27 * ss(0.02, -0.28, y);
   const b = brow(x, y, z);
   const ridge = ss(0.03, 0.004, b);
@@ -143,13 +145,13 @@ export function paint(X, y, z) {
   const [u, v, w] = earSpace(x, y, z);
   // violet strands in the hollow of the ear, under the shade of its rolled edge; the roll itself is paler
   const roll = earRoll(u, v);
-  const near = x > 0.36 && u > -0.02 && ear(x, y, z) < 0.012;
+  const near = x > 0.36 && u > -0.02 ? ss(0.03, 0.008, ear(x, y, z)) * ss(0, 0.06, u) : 0;
   const strand = 0.6 + 0.4 * Math.sin((v - earMid(u)) * 80 - u * 20);
-  const inEar = near && w < 0.085 ? ss(0.05, 0.16, u) * ss(0.42, 0.36, u) * ss(-0.01, -0.04, earEdge(u, v)) * ss(-0.012, -0.05, roll) * strand : 0;
-  const lap = near && w < 0.06 ? 0.85 * ss(0.022, 0.0, Math.abs(roll + 0.016)) * ss(0.38, 0.28, u) : 0;
-  const fore = near && w < 0.03 ? 0.4 * ss(0.01, 0.04, roll) * ss(0.02, 0.1, u) * ss(0.3, 0.2, u) : 0;
+  const inEar = near ? near * ss(0.1, 0.07, w) * ss(0.05, 0.16, u) * ss(0.42, 0.36, u) * ss(-0.01, -0.04, earEdge(u, v)) * ss(-0.012, -0.05, roll) * strand : 0;
+  const lap = near ? near * ss(0.08, 0.05, w) * 0.85 * ss(0.022, 0.0, Math.abs(roll + 0.016)) * ss(0.38, 0.28, u) : 0;
+  const fore = near ? near * ss(0.05, 0.02, w) * 0.4 * ss(0.01, 0.04, roll) * ss(0.02, 0.1, u) * ss(0.3, 0.2, u) : 0;
   const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.3, z < -0.5 ? 0.85 * ss(0.03, 0.004, Math.abs(y + 0.085)) * ss(0.195, 0.16, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.2 * ss(0.05, 0.003, Math.abs(y - 0.0)) * ss(0.17, 0.13, x) : 0) * (1 - ridge);
-  return [Math.max(low, inEar), Math.max(deep, lap, 0.16 * ridge * (1 - crown)), Math.max(lit, crown, fore)];
+  return [Math.max(low, inEar), Math.max(deep, lap, rim, 0.16 * ridge * (1 - crown)), Math.max(lit, crown, fore)];
 }
 
 // ------------------------------------------------------------------ the ink: upper lids and the mouth

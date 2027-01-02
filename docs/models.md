@@ -170,7 +170,7 @@ through one interface, `Kin` in `kin/index.ts`:
 | `finish?` | last touches to a clay: called once for each of `head`, `body`, `ink`, `eye`, `arm`, `feather` |
 | `trims?` | ornaments on body blocks: named meshes of its own block file, and which blocks wear them |
 | `press?` | how long a block is drawn against its share of the body (1.11) |
-| `pose`, `card` | how it stands on its card, and its card's camera: the height it looks at, and the height of its frame |
+| `pose`, `card` | how it stands on its card, and its card's camera: the height it looks at, and the height of its frame (`shop`: a wider one for the shop's picture) |
 | `Body?` | the posed body in one piece, instead of the blocks (Shadow's coil) |
 | `Air?` | what hangs or falls round it, besides the spec's `particles` |
 

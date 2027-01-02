@@ -27,7 +27,7 @@ const mesh = (P: number[], C: number[], I?: number[]) => {
   return g;
 };
 /** The horn's middle line and thickness in head space, solved from both horns of the card together. */
-const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.17], [0.325, 0.42, -0.155, 0.178], [0.378, 0.515, -0.14, 0.158], [0.43, 0.6, -0.071, 0.138], [0.5, 0.67, 0.106, 0.12], [0.557, 0.735, 0.285, 0.104], [0.585, 0.835, 0.44, 0.075], [0.592, 0.945, 0.527, 0.046], [0.6, 1.065, 0.56, 0.01]];
+const HORN: [...V, number][] = [[0.285, 0.31, -0.12, 0.17], [0.325, 0.42, -0.155, 0.178], [0.378, 0.515, -0.14, 0.158], [0.43, 0.6, -0.071, 0.138], [0.5, 0.67, 0.106, 0.12], [0.557, 0.735, 0.285, 0.104], [0.585, 0.835, 0.44, 0.083], [0.592, 0.945, 0.527, 0.057], [0.6, 1.055, 0.56, 0.018]];
 /** where one ring of horn ends and the next one starts, as fractions of its length */
 const RINGS = [0.19, 0.32, 0.455, 0.6];
 const DEEP = [0.6, 1, 1, 0.3];
@@ -41,7 +41,7 @@ const horn = (low: boolean, play: boolean) => geo(`shadow-horn-${low}-${play}`, 
   ts.sort((a, b) => a - b);
   const M = low ? 9 : 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [dark, body, edge] = ['#0e0b15', '#231f30', '#6a6086'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [dark, body, edge] = ['#0c0a14', '#1d1b2a', '#76718f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
   const [c, hue] = [new THREE.Color(), new THREE.Color()];
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -66,15 +66,15 @@ const horn = (low: boolean, play: boolean) => geo(`shadow-horn-${low}-${play}`, 
       const q = p.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
       P.push(q.x, q.y, q.z);
       // the light from above, brushed along it in streaks
-      const top = THREE.MathUtils.smoothstep((q.y - p.y) / r, 0.1, 0.95) * (0.75 + 0.25 * Math.sin(a * 9 + t * 7) * Math.sin(a * 4 - t * 19));
-      hue.copy(c).lerp(edge, 0.5 * top).lerp(dark, Math.min(1, shut));
+      const top = THREE.MathUtils.smoothstep(((q.y - p.y) * 0.75 - (q.z - p.z) * 0.66) / r, 0.35, 1) * (0.75 + 0.25 * Math.sin(a * 9 + t * 7) * Math.sin(a * 4 - t * 19));
+      hue.copy(c).lerp(edge, 0.42 * top).lerp(dark, Math.min(1, shut));
       C.push(hue.r, hue.g, hue.b);
       if (i < ts.length - 1 && j < M) { const b = i * (M + 1) + j; I.push(b, b + 1, b + M + 1, b + 1, b + M + 2, b + M + 1); }
     }
   });
   // its blunt tip
   const last = (ts.length - 1) * (M + 1);
-  P.push(...line.getPoint(1.0).add(line.getTangent(1, t3).multiplyScalar(0.006)).toArray());
+  P.push(...line.getPoint(1.0).add(line.getTangent(1, t3).multiplyScalar(0.012)).toArray());
   C.push(body.r, body.g, body.b);
   for (let j = 0; j < M; j++) I.push(last + j, last + j + 1, last + M + 1);
   return mesh(P, C, I);
@@ -83,9 +83,9 @@ const horn = (low: boolean, play: boolean) => geo(`shadow-horn-${low}-${play}`, 
 /** The crest: a folded flame of glass-like clay, a band of light down its ridge, its tip blue-white; and a leaf each
  *  side that runs down to the same point on the forehead. */
 type Station = [...V, half: number];
-const BLADE: Station[] = [[0, 0.29, -0.5, 0.006], [0, 0.36, -0.462, 0.055], [0, 0.45, -0.405, 0.112], [0, 0.56, -0.315, 0.155], [0, 0.69, -0.165, 0.15], [0, 0.81, -0.005, 0.095], [0, 0.945, 0.17, 0.003]];
-const OUTER: V[] = [[0.004, 0.285, -0.5], [0.07, 0.386, -0.475], [0.13, 0.463, -0.41], [0.19, 0.536, -0.28], [0.23, 0.61, -0.125], [0.25, 0.707, 0.011]];
-const INNER: V[] = [[0, 0.3, -0.505], [0.045, 0.4, -0.465], [0.07, 0.498, -0.395], [0.13, 0.631, -0.215], [0.182, 0.722, -0.1], [0.25, 0.712, 0.011]];
+const BLADE: Station[] = [[0, 0.32, -0.492, 0.006], [0, 0.375, -0.458, 0.05], [0, 0.45, -0.405, 0.112], [0, 0.56, -0.315, 0.155], [0, 0.69, -0.165, 0.15], [0, 0.8, -0.01, 0.095], [0, 0.922, 0.157, 0.003]];
+const OUTER: V[] = [[0.004, 0.318, -0.492], [0.07, 0.386, -0.475], [0.13, 0.463, -0.41], [0.19, 0.536, -0.28], [0.23, 0.61, -0.125], [0.25, 0.707, 0.011]];
+const INNER: V[] = [[0, 0.328, -0.496], [0.045, 0.4, -0.465], [0.07, 0.498, -0.395], [0.13, 0.631, -0.215], [0.182, 0.722, -0.1], [0.25, 0.712, 0.011]];
 const crest = (even = false) => geo(`shadow-crest-${even}`, () => {
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
   const c = new THREE.Color();
@@ -207,6 +207,8 @@ function folding(m: THREE.MeshStandardMaterial): void {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float fold;').replace('#include <begin_vertex>', `#include <begin_vertex>
       float earOut = max(0.0, abs(position.x) - 0.43) * smoothstep(0.0, 0.1, position.y) * fold;
       transformed.x -= sign(position.x) * earOut * 0.45; transformed.z += earOut * 0.8; transformed.y -= earOut * 0.25;`);
+    // the violet in the hollow of the ears shines through
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\ntotalEmissiveRadiance += vec3(0.055, 0.003, 0.07) * vRegion.r * smoothstep(0.42, 0.47, abs(vClayP.x)) * smoothstep(0.0, 0.05, vClayP.y);');
   };
   m.customProgramCacheKey = () => `${key}-folding`;
 }
@@ -300,7 +302,7 @@ export const shadow: Kin = {
     }
   },
   pose: POSE,
-  card: { look: 1.56, tall: 4.28 },
+  card: { look: 1.56, tall: 4.28, shop: { look: 1.47, tall: 4.5 } },
   Body,
   Air,
 };
