@@ -1,9 +1,9 @@
 /** What the jade dragon has of its own (its shop card in docs/concepts/09-shop-screen-v2.webp). */
 import * as THREE from 'three';
 import type { Kin } from './index.ts';
-import { geo, shared, ss } from '../clay.ts';
+import { geo, merge, paint, shared, ss } from '../clay.ts';
 import { sculptClay } from '../sculpt.ts';
-import { jadeCrest, jadeEars, jadePlume, jadeWing } from './jade-leaves.ts';
+import { jadeCrest, jadeEars, jadePlume, jadeWing, onHead } from './jade-leaves.ts';
 import { JadeAround } from './jade-around.tsx';
 import { JADE_POSE } from './jade-pose.ts';
 
@@ -15,34 +15,37 @@ const SEAM = -0.2;
 /** The horn on +x: a fat boss on the skull, a groove, then a smooth sweep out and up whose tip curls back in. */
 function horn(): THREE.BufferGeometry {
   const line = new THREE.CatmullRomCurve3(([[0.27, 0.34, -0.2], [0.35, 0.44, -0.12], [0.42, 0.52, -0.01], [0.49, 0.59, 0.11], [0.565, 0.67, 0.28], [0.61, 0.76, 0.48], [0.615, 0.88, 0.64], [0.59, 1.04, 0.7]] as const).map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  const N = 54;
-  const M = 18;
+  const N = 44;
+  const RINGS = [14, 25]; // the rows pressed in as grooves
+  const M = 16;
   const g = new THREE.TubeGeometry(line, N, 1, M, false);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const col = new Float32Array(pos.count * 3);
   const c = new THREE.Vector3();
   const v = new THREE.Vector3();
-  const [gold, pale, deep] = ['#bd7f28', '#ffd468', '#7c4716'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [gold, pale, deep] = ['#b87a26', '#ffd96e', '#6e3c10'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color];
   const k = new THREE.Color();
   for (let i = 0; i <= N; i++) {
     const u = i / N;
     line.getPointAt(u, c);
-    const boss = ss(0.34, 0.31, u);
-    let r = 0.15 * (1 - u) ** 0.54 * (1 + 0.16 * boss * Math.sin(Math.PI * Math.min(1, u / 0.34)));
-    const ring = [0.33, 0.56].reduce((m, s) => Math.max(m, Math.exp(-(((u - s) / 0.012) ** 2))), 0);
-    r *= 1 - 0.09 * ring;
+    const boss = i < RINGS[0]! ? 1 : 0;
+    let r = 0.15 * (1 - u) ** 0.54 * (1 + 0.16 * boss * Math.sin((Math.PI * i) / RINGS[0]!));
+    const ring = RINGS.includes(i) ? 1 : 0;
+    r *= 1 - 0.1 * ring + (RINGS.includes(i - 1) || RINGS.includes(i + 1) ? 0.03 : 0);
     if (i === N) r = 0.004;
     for (let j = 0; j <= M; j++) {
       const q = i * (M + 1) + j;
       v.fromBufferAttribute(pos, q).sub(c);
       pos.setXYZ(q, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
-      k.copy(gold).lerp(pale, 0.85 * ss(0.25, 0.55, v.y * 0.75 - v.x * 0.5 - v.z * 0.25)).lerp(deep, Math.max(0.75 * ring, 0.6 * ss(0, 0.9, v.x * 0.5 - v.y * 0.7))).lerp(pale, 0.5 * ss(0.8, 1, u));
+      k.copy(gold).lerp(pale, 0.85 * ss(0.25, 0.55, v.y * 0.75 - v.x * 0.5 - v.z * 0.25)).lerp(deep, Math.max(0.85 * ring, 0.8 * ss(-0.15, 0.75, v.x * 0.45 - v.y * 0.75 + v.z * 0.2))).lerp(pale, 0.5 * ss(0.8, 1, u));
       col.set([k.r, k.g, k.b], q * 3);
     }
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  return g;
+  // the small gold bead under the ear
+  const bead = paint(new THREE.SphereGeometry(0.042, 10, 8).scale(0.9, 1.15, 0.8).translate(...onHead(75.5, 84, 'z', 0.25).toArray()), '#c8962e');
+  return merge([g, bead]);
 }
 
 // ------------------------------------------------------------------ the body's gold
@@ -86,7 +89,7 @@ function chestGold(low: boolean): THREE.Material {
 
 export const jade: Kin = {
   horn: () => geo('jade-horn', horn),
-  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35 })),
+  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.4 })),
   crest: jadeCrest,
   ears: jadeEars,
   wing: jadeWing,

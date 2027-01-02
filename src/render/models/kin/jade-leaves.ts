@@ -79,7 +79,7 @@ export const jadePlume = () => geo('jade-plume', () => {
 
 // ------------------------------------------------------------------ crest and ears
 /** a card pixel in head space, where its line of sight crosses the plane x = v or z = v */
-function onHead(x: number, y: number, axis: 'x' | 'z', v: number): THREE.Vector3 {
+export function onHead(x: number, y: number, axis: 'x' | 'z', v: number): THREE.Vector3 {
   const a = FACE(new THREE.Vector3(...at(x, y, 0)));
   const b = FACE(new THREE.Vector3(...at(x, y, 40)));
   return a.lerp(b, (v - a[axis]) / (b[axis] - a[axis]));

@@ -101,7 +101,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
         : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
-  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
+  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} low={q.get('low') === '1'} spine={spine} />;
 }
 
 // ------------------------------------------------------------------ Ember, in the poses of the hatchling sheet

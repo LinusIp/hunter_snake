@@ -129,6 +129,10 @@ Angles without a concept (from behind, as the third-person camera sees the snake
 The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
 else of their own (horns, brows, blossoms, gold, card pose) in `kin/`.
 
+Jade also has its own head and body blocks (`scripts/sculpt/jade-head.mjs`, `jade-body.mjs`) and leaves. Its leaves and
+pose are written in the pixels of its card (`kin/jade-pose.ts`, `kin/jade-leaves.ts`), so overlay it through the same
+camera: `CARD=2,1 Q="skin=x_jade&bg=0a5c55&cam=0.5,0.19,0,1.67,0,4.07" node scripts/fit.mjs out.png sheet-card`.
+
 ## Dragon proportions and palette
 
 These are for the older block dragon, now the fallback while the sculpt loads. Measured from `docs/concepts/01-dragon-sheet.webp`, side row. The colours are sampled in light and
