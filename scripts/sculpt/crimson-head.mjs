@@ -303,7 +303,7 @@ export function lids() {
 }
 
 // ---------------------------------------------------------------- horns (the right one; mirrored in the game)
-const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.045, 0.17], [0.303, 0.472, 0.05, 0.172], [0.365, 0.586, 0.2, 0.158], [0.406, 0.66, 0.375, 0.132], [0.42, 0.717, 0.55, 0.104], [0.416, 0.795, 0.725, 0.075], [0.386, 0.935, 0.872, 0.034]], 120);
+const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.05, 0.172], [0.303, 0.475, 0.037, 0.175], [0.365, 0.59, 0.182, 0.158], [0.406, 0.668, 0.357, 0.13], [0.42, 0.724, 0.535, 0.102], [0.416, 0.795, 0.725, 0.075], [0.386, 0.935, 0.872, 0.034]], 120);
 /** the seams between the horn's segments, as [x, y, z] the seam passes through */
 const RINGS = [0.3, 0.46, 0.61, 0.8];
 export function horn(low) {
@@ -361,7 +361,7 @@ export function horn(low) {
     const [p, q] = [[0, 1, 2].map((k) => m.position[i * 3 + k]), [0, 1, 2].map((k) => m.normal[i * 3 + k])];
     const s = m.color[i * 4 + 2] / 255;
     const lip = m.color[i * 4] / 255;
-    const front = ss(-0.1, 0.5, 0.7 * (q[1] - q[2])) * ss(0.95, 0.25, q[0]) * mix(1, 0.65, ss(-0.2, -0.7, q[0]));
+    const front = ss(-0.1, 0.5, 0.7 * (q[1] - q[2])) * ss(0.8, 0.1, q[0]) * mix(1, 0.65, ss(-0.2, -0.7, q[0]));
     const near = ss(0.12, 0.02, lump(Math.abs(p[0]), p[1], p[2]));
     m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.2, 1, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.62 * front) * (1 - lip * 0.6));
     m.color[i * 4 + 3] = 255 * mix(0.5, 1, ss(-1, 0.4, q[1] - 0.25 * q[2])); // its own shade below
