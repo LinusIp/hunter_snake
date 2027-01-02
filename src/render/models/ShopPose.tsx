@@ -10,7 +10,7 @@ import type { Vec } from '../../game/types.ts';
 import { SnakeBody, type SnakeFrame } from '../Snake.tsx';
 import { GlbShowcase } from './Glb.tsx';
 import { DRAGONS } from './dragons.ts';
-import { KIN } from './kin/index.ts';
+import { KIN, type Kin } from './kin/index.ts';
 import { POSE, STANCE_TURNED } from './poses.ts';
 import type { Spine } from './SculptDragon.tsx';
 
@@ -25,7 +25,8 @@ export const standing = (id: string): Spine | undefined => {
 /** A camera that frames a standing dragon as its concept does: where it is, and what it looks at. */
 export function portrait(id: string, fov: number): [at: [number, number, number], to: [number, number, number]] {
   const dragon = DRAGONS[id];
-  const card = dragon?.kin && KIN[dragon.kin].card;
+  const own: Kin['card'] | undefined = dragon?.kin && KIN[dragon.kin].card;
+  const card = own?.shop ?? own;
   const [to, h]: [[number, number, number], number] = card ? [[0, card.look, 0], card.tall] : dragon?.feathers ? [[0, 1.33, 0], 4.75] : [[-0.1, 1.33, 0.3], 4.1];
   const d = h / 2 / Math.tan((fov * Math.PI) / 360);
   return [[to[0] + Math.sin(0.5) * Math.cos(0.19) * d, to[1] + Math.sin(0.19) * d, to[2] - Math.cos(0.5) * Math.cos(0.19) * d], to];
