@@ -47,7 +47,7 @@ function arm(): THREE.BufferGeometry {
       const q = (j / M) * Math.PI * 2;
       const c = Math.sign(Math.cos(q)) * Math.abs(Math.cos(q)) ** 0.75;
       P.push(cx + dx * c, cy + dy * c, -0.02 - deep * Math.sin(q));
-      C.push(c > 0.62 ? 1 : 0, 0, 0);
+      C.push(c > 0.85 ? 1 : 0, 0, 0);
     }
   });
   for (let i = 0; i < up.length - 1; i++) for (let j = 0; j < M; j++) {
@@ -73,7 +73,7 @@ const PLUME: Blade[] = [
 ];
 export const jadePlume = () => geo('jade-plume', () => {
   const place = (x: number, y: number, h: number): [number, number, number] => [x, h - 0.05, y];
-  const back = PLUME.map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.9, y * 0.85]), lo: b.lo.map(([x, y]) => [-x * 0.9, y * 0.85]) }));
+  const back = PLUME.slice(1).map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.9, y * 0.85]), lo: b.lo.map(([x, y]) => [-x * 0.9, y * 0.85]) }));
   return mergeGeometries([blades(PLUME, 0.045, place), blades(back, 0.04, (x, y, h) => place(x, y, h - 0.09))])!;
 });
 
@@ -102,7 +102,10 @@ export const jadeCrest = () => geo('jade-crest', () => {
   const right = leaf(0.95, 0.95, 'x', () => -0.08, [[121.4, 66, 123.2, 66], [120.5, 57, 124.6, 56.5], [118.5, 48, 124.2, 46.5], [117, 41, 121, 39.5], [117.3, 35.5, 117.3, 35.5]]);
   const left = leaf(0.5, 0.5, 'x', (k) => 0.09 * k, [[120.6, 66, 122.4, 66], [116.8, 58.3, 120.4, 57], [110, 50, 115.5, 47.5], [102.5, 43.5, 108.5, 40.5], [96.8, 38.2, 101.5, 35.7], [94.8, 35, 96.6, 34], [94.2, 33, 94.2, 33]]);
   const low = leaf(0.25, 0.25, 'x', (k) => 0.01 + 0.17 * k, [[120.4, 66, 122.2, 66], [115.2, 58.8, 118.8, 57], [107, 51.5, 112.5, 48.5], [99.5, 45, 104.5, 42], [95.3, 40.2, 98.6, 38], [94, 36.5, 94, 36.5]]);
-  return leaves([main, right, left, low, mirror(left), mirror(low)], (x) => [x * 2, 0.6, -1], 0.04);
+  // out of the card's sight: two rows down the back of the head, which the player sees on the board
+  const nape = (x: number, y: number, tone: number): Leaf => [tone, tone, 0, [[0, y, -0.1, 0.03, 0, 0], [x * 0.5, y + 0.13, 0.12, 0.13, 0, 0], [x, y + 0.16, 0.34, 0.14, 0, 0], [x * 1.2, y + 0.12, 0.52, 0.09, 0, 0], [x * 1.3, y + 0.06, 0.64, 0, 0, 0]]];
+  const row = [nape(0, 0.46, 0.5), nape(0.2, 0.4, 0.3), nape(0, 0.3, 0.2)];
+  return leaves([main, right, left, low, mirror(left), mirror(low), ...row, mirror(row[1]!)], (x) => [x * 2, 0.6, -1], 0.04);
 });
 export const jadeEars = () => geo('jade-ears', () => {
   const e = [

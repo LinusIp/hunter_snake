@@ -7,9 +7,9 @@ import { jadeCrest, jadeEars, jadePlume, jadeWing } from './jade-leaves.ts';
 import { JadeAround } from './jade-around.tsx';
 import { JADE_POSE } from './jade-pose.ts';
 
-const GOLD = '#cfa444';
+const GOLD = '#c19c3a';
 /** the blocks' seam between back and belly, as in scripts/sculpt/jade-body.mjs */
-const SEAM = -0.165;
+const SEAM = -0.2;
 
 // ------------------------------------------------------------------ horns
 /** The horn on +x: a fat boss on the skull, a groove, then a smooth sweep out and up whose tip curls back in. */
@@ -62,7 +62,7 @@ function clad(m: THREE.MeshStandardMaterial): void {
         varying float vThroat;
         #define jCord smoothstep(0.085, 0.073, abs(vClayP.y - ${SEAM.toFixed(3)}))
         #define jBelly smoothstep(${(SEAM + 0.01).toFixed(3)}, ${(SEAM - 0.01).toFixed(3)}, vClayP.y)`)
-      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, jBelly)', 'vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), mix(cUnder, vec3(0.19, 0.25, 0.05), vThroat), jBelly);\nclayC *= mix(1.0, 0.4, smoothstep(0.43, 0.49, abs(vClayP.z)))')
+      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, jBelly)', 'vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), mix(cUnder, vec3(0.17, 0.235, 0.06), vThroat), jBelly);\nclayC *= mix(1.0, 0.3, smoothstep(0.42, 0.485, abs(vClayP.z)))')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.42, 0.36, jCord);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.3, jCord);');
   };

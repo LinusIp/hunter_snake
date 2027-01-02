@@ -4,7 +4,7 @@
 import { limb, merge, mesh, mix, smax, smin, ss } from './sdf.mjs';
 
 /** where the back meets the belly; kin/jade.tsx colours the cord by it */
-export const SEAM = -0.165;
+export const SEAM = -0.2;
 const P = 2.2;
 const corner = (a, b, r) => { const p = Math.max(a + r, 0), q = Math.max(b + r, 0); return (p ** P + q ** P) ** (1 / P) + Math.min(Math.max(a + r, b + r), 0) - r; };
 /** the whole body's cross-section, nearly round, a little full in the middle of a block; its ends only softly rolled so that neighbours press together */
@@ -20,7 +20,7 @@ const blockPaint = (x, y, z, n) => [belly(x, y, z) < back(x, y, z) ? 1 : 0, ss(0
 
 // ------------------------------------------------------------------ the chest's gold
 /** how far round the belly a point lies from its middle (a little to the near side, as on the card); the cord is at about 0.68 */
-const round = (x, y) => Math.abs(x - 0.09 * (1 - Math.min(1, (x / 0.45) ** 2))) + Math.max(0, y + 0.4);
+const round = (x, y) => Math.abs(x - 0.14 * (1 - Math.min(1, (x / 0.45) ** 2))) + Math.max(0, y + 0.42);
 const toLine = (u, z, L) => { let d = 9; for (let i = 1; i < L.length; i++) d = Math.min(d, limb(u, z, 0, [...L[i - 1], 0], [...L[i], 0], 0, 0)); return d; };
 const over = (x, y, z) => shell(x, y, Math.max(z, -0.46), y - SEAM + 0.03) - 0.012;
 const lerp = (L) => (u) => { let i = 1; while (i < L.length - 1 && u > L[i][0]) i++; const [a, b] = [L[i - 1], L[i]]; return mix(a[1], b[1], Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); };

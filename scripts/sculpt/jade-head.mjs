@@ -52,8 +52,8 @@ function eyeSpace(x, y, z) {
 const ring = (a, b) => smax((Math.hypot(a / EYE_R[0], b / EYE_R[1]) - 1) * 0.16, (b - lidAt(a)) * 0.85, 0.03);
 const socket = (x, y, z) => { const [a, b, c] = eyeSpace(x, y, z); return Math.max(ring(a, b), -c - 0.09); };
 /** how far the jaw opens across the muzzle; the slit is cut to match, so the lips meet exactly when shut */
-const gape = (x) => ss(0.285, 0.04, x);
-const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape(x)) - SLOT * 0.5 * gape(x), x - 0.28, z + 0.25, -l - mix(0.03, 0.2, gape(x)));
+const gape = (x) => ss(0.315, 0.13, x);
+const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape(x)) - SLOT * 0.5 * gape(x), x - 0.31, z + 0.25, -l - mix(0.03, 0.2, gape(x)));
 /** a nostril's own axes: it leans outward as it rises */
 const nostril = (x, y, z) => ellipsoid((x - 0.118) * 0.5 - (y + 0.11) * 0.866, (y + 0.11) * 0.5 + (x - 0.118) * 0.866, z + 0.61, 0.015, 0.032, 0.045);
 export function head(X, y, z) {
@@ -179,7 +179,8 @@ export const browPaint = (X, y, z, n) => {
 /** in a rage the brows come down over the eyes, the inner ends most */
 export const padMove = (X) => [0, mix(-0.05, 0.02, ss(0.12, 0.45, Math.abs(X))), 0];
 
-export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
+// split in the middle of the slit, so that no bit of the upper lip goes down with the jaw
+export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) - SLOT * 0.5 * gape(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * ss(0.27, 0.12, Math.abs(x)) : 0);
 /** how far the lower lip rises to meet the upper one at rest: the chin below it stays put */
 export const seal = (y, z, x = 0) => jaw(y, z, x) * ss(-0.1, -0.02, y - smile(Math.abs(x)));
 export const browMove = (X, y, z) => {

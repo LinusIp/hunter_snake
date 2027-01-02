@@ -26,9 +26,14 @@ const drift = () => geo('jade-drift', () => {
     g.rotateY(0.4);
     return paint(put(g, x, y, n, turn), color);
   });
-  const nugget = new THREE.IcosahedronGeometry(6.4 * PX, 0).scale(1.05, 0.85, 0.8);
+  const nugget = new THREE.IcosahedronGeometry(6.4 * PX, 0).scale(1.02, 1, 0.8);
+  const p = nugget.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.95 + 0.22 * Math.sin(p.getX(i) * 97 + p.getY(i) * 61 + p.getZ(i) * 43); // a rough lump, not a die
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+  }
   nugget.computeVertexNormals();
-  parts.push(paint(put(nugget, 29, 30, -30, 0.5), '#dcd56a'));
+  parts.push(paint(put(nugget, 29, 30, -30, 0.5), '#ece884'));
   return merge(parts);
 });
 
