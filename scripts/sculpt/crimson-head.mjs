@@ -168,7 +168,7 @@ export function head(X, y, z) {
 export function paint(X, y, z, n) {
   const x = Math.abs(X);
   // behind the closed lips the dark starts deep inside, or it would peep through them
-  const shy = z < -0.85 ? 0 : 0.06;
+  const shy = 0.05 * ss(-0.7, -0.55, z);
   const deep = z < -0.85 || y < mouthY(z) + 0.02 ? ss(-0.015 - shy, mix(-0.05, -0.115, ss(-0.37, -0.3, y)) - shy, lump(x, y, z)) * (z < -0.85 ? mix(0.55, 1, ss(-0.235, -0.15, y)) : 1) : 0; // light falls into the nostrils' lower halves
   const [u, v, h] = eyeLocal(x, y, z);
   const a = Math.atan2(v, u);

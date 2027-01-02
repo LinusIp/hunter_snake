@@ -112,7 +112,7 @@ function walk(f: SnakeFrame, s: number, n: number): SnakeFrame {
   return f;
 }
 // drawn from the front, the sheet's lowest blocks show more of their red flanks
-const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW, blocks: STANCE.blocks!.map((b, i) => (i === 3 ? { ...b, chest: -0.3 } : i === 4 ? { ...b, p: [b.p[0], b.p[1] - 0.1, b.p[2]] } : b)) };
+const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW, blocks: STANCE.blocks!.map((b, i) => (i === 3 ? { ...b, chest: -0.3 } : i === 4 ? { ...b, chest: -0.6, p: [b.p[0], b.p[1] - 0.1, b.p[2]] } : b)) };
 const FRONT_ICE: Spine = { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] }; // its sheet has the head a little lower
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';

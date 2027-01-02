@@ -131,7 +131,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       clay, chain, lid, lash,
       halo: shine(),
       horn: sculptClay(spec.horn, { low, roughness: 0.42, metalness: 0.1, sheen: 0, gloss: 0.6, rim: 0.5 }),
-      plate: sculptClay(spec.plate, { low, roughness: 0.4, metalness: 0.6, sheen: 0, rim: 0.25 }),
+      plate: sculptClay(spec.plate, { low, roughness: 0.4, metalness: 0.5, sheen: 0, rim: 0.25 }),
       spike: sculptClay(spec.spike ?? spec.plate, { low, roughness: 0.4, metalness: 0.2, sheen: 0, rim: 0.3 }),
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
@@ -463,7 +463,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
             {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
-        {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.465]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow={!low} receiveShadow />}
+        {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.465]} rotation={[Math.PI / 2, 0, 0]} scale={[0.68, 0.7, 0.67]} castShadow={!low} receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
             <group position={HORN_ROOT} rotation={key === 'horn' && s < 0 && spine?.splay ? [...spine.splay, 'YXZ'] : [0, 0, 0]}>

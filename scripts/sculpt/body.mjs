@@ -28,21 +28,21 @@ export const block = (low) => merge(
   boxMesh(belly, { ...bellyBox, near: whole, flat: 2, bend: low ? 1 : 5, paint: [1, 0, 0], skip: ['+y'] }),
 );
 
-// ---- plate: a low gold tile with a faint ridge down the spine, clipped corners and a bright bevelled rim,
+// ---- plate: a thick gold tile, its top faintly raised along the spine, clipped corners and a bright bevelled rim,
 // half sunk in the clay (the clay's surface is at y = 0). In the block's own units.
 export function plate(low) {
   const [HX, HZ, CUT] = [0.38, 0.305, 0.09];
   const line = outline([[HX, -HZ + CUT], [HX, HZ - CUT], [HX - CUT, HZ], [-HX + CUT, HZ], [-HX, HZ - CUT], [-HX, -HZ + CUT], [-HX + CUT, -HZ], [HX - CUT, -HZ]], 0.04, low ? 0 : 3);
-  const [EDGE, TOP] = [0.062, 0.145];
+  const [EDGE, TOP] = [0.1, 0.142];
   // [how far in towards the ridge, height]
   const rings = [[0, -0.2], [0, EDGE - 0.035], [0.007, EDGE - 0.013], [0.022, EDGE], [0.042, EDGE + 0.011], [0.066, EDGE + 0.019], [9, TOP]];
   const kept = rings.filter((_, i) => !low || i % 2 || i === 6);
   // the bevel catches the light, the foot is in shade
   const lit = kept.map(([, y]) => (y > EDGE - 0.005 && y < EDGE + 0.015 ? 255 : 0));
   return loft(kept.map(([inset, y]) => line.map(([x, z]) => {
-    const r = [0, clamp(z, -0.265, 0.265)]; // the ridge runs from end to end
+    const r = [0, clamp(z, -0.14, 0.14)];
     const t = Math.min(1, inset / Math.hypot(x, z - r[1]));
-    return [mix(x, r[0], t), y + (y > 0 && inset < 9 ? 0.06 * (1 - Math.abs(x) / HX) : 0), mix(z, r[1], t)];
+    return [mix(x, r[0], t), y, mix(z, r[1], t)];
   })), (ring) => lit[ring]);
 }
 /** A closed outline with every corner rounded over `soft`, n + 1 points to a corner. */
