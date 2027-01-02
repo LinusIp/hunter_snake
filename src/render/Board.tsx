@@ -44,7 +44,7 @@ function Instanced({ cells, geometry, material, y = 0, scaleY = 1, cast = true }
   return <instancedMesh ref={ref} args={[geometry, material, cells.length]} castShadow={cast} receiveShadow />;
 }
 
-/** What fills a hole in the board: water in most lands, lava in the Volcano. The rest drop into the dark. */
+/** What fills a hole in the board: water in most lands, lava in the Volcano, chocolate, or the sky below. The rest drop into the dark. */
 const LIQUID: Partial<Record<Theme['id'], { deep: string; shallow: string; glow: number }>> = {
   VALLEY: { deep: '#1f7fc4', shallow: '#58c3ee', glow: 0 },
   NIGHT: { deep: '#1b2f86', shallow: '#4f7be0', glow: 0.15 },
@@ -53,7 +53,9 @@ const LIQUID: Partial<Record<Theme['id'], { deep: string; shallow: string; glow:
   JUNGLE: { deep: '#149a8e', shallow: '#6fe3c4', glow: 0.1 },
   REEF: { deep: '#0a3f78', shallow: '#1b78b8', glow: 0 },
   CRYSTAL: { deep: '#1446b0', shallow: '#4fb4ff', glow: 0.2 },
-  CANDY: { deep: '#5a2a12', shallow: '#9a5a2c', glow: 0 },
+  CANDY: { deep: '#7d3d17', shallow: '#bd7438', glow: 0.1 },
+  // open sky, deep enough to stand out from the pale tiles
+  SKY: { deep: '#1668c8', shallow: '#4fa8f2', glow: 0 },
   VOLCANO: { deep: '#c4260b', shallow: '#ffb52e', glow: 0.9 },
 };
 
@@ -88,7 +90,7 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
   const portals = useCells(tiles, 'portal');
 
   const mats = useMemo(() => ({
-    pit: LIQUID[theme.id] ? withClock(waterMaterial(LIQUID[theme.id]!.deep, LIQUID[theme.id]!.shallow, 1, LIQUID[theme.id]!.glow)) : new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
+    pit: LIQUID[theme.id] ? withClock(waterMaterial(LIQUID[theme.id]!.deep, LIQUID[theme.id]!.shallow, 1, LIQUID[theme.id]!.glow)) : new THREE.MeshBasicMaterial({ color: '#05030a' }),
     ice: new THREE.MeshPhysicalMaterial({ color: '#f6f2ff', emissive: '#b9a8e8', emissiveIntensity: 0.15, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.45, map: patternTexture('ice', '#ece6fb', '#ffffff'), depthWrite: false }),
   }), [theme]);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
