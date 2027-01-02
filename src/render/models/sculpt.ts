@@ -116,6 +116,8 @@ export interface EyePaint {
   /** for an eye that is a shallow lens in a slanted face: where the iris sits on it (towards the nose, up) and its
    *  half axes, as fractions of the lens */
   iris2?: { at: [number, number]; r: [number, number] };
+  /** the catch lights and the sheen round them, as r,g,b: warm unless given */
+  shine?: string;
   /** how much the painting shines by itself (0.3) */
   glow?: number;
   /** the phoenix family's big round eye (`roundEye`): where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
@@ -182,14 +184,14 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   g.bezierCurveTo(X(iu + w * 0.85), Y(iv - rv * 0.5), X(iu + w * 1.15), Y(iv + rv * 0.3), X(iu + w * 0.7), Y(top));
   g.fill();
   // the studio window in the cornea
-  blob(iu - ru * 0.55, iv + rv * 0.48, ru * 0.3, rv * 0.165, 0.25, 5, 'rgba(255,246,238,0.92)');
-  blob(iu + ru * 0.55, iv + rv * 0.24, ru * 0.07, rv * 0.1, 0.1, 3, 'rgba(255,226,200,0.5)');
-  blob(-0.4, 0.4, 0.3, 0.12, 0.2, 22, 'rgba(255,226,180,0.5)');
-  blob(-0.45, 0.42, 0.1, 0.075, -0.15, 7, 'rgba(255,244,226,0.8)');
+  blob(iu - ru * 0.55, iv + rv * 0.47, ru * 0.27, rv * 0.14, 0.3, 6, `rgba(${p.shine ?? '255,246,238'},0.88)`);
+  blob(iu + ru * 0.55, iv + rv * 0.24, ru * 0.07, rv * 0.1, 0.1, 3, `rgba(${p.shine ?? '255,226,200'},0.5)`);
+  blob(-0.4, 0.4, 0.3, 0.12, 0.2, 22, `rgba(${p.shine ?? '255,226,180'},0.5)`);
+  blob(-0.45, 0.42, 0.1, 0.075, -0.15, 7, `rgba(${p.shine ?? '255,244,226'},0.8)`);
   // the lids' soft shade on the ball
   const lid = g.createLinearGradient(0, Y(0.85), 0, Y(0.35));
-  lid.addColorStop(0, 'rgba(60,20,4,0.6)');
-  lid.addColorStop(1, 'rgba(60,20,4,0)');
+  lid.addColorStop(0, `${p.rim}4d`);
+  lid.addColorStop(1, `${p.rim}00`);
   g.fillStyle = lid;
   g.fillRect(0, 0, S, S);
   // and the ball turning away into the dark at the rim of the opening

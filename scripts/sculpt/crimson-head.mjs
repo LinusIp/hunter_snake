@@ -48,13 +48,13 @@ const flow = (keys) => (x) => {
   return (2 * t ** 3 - 3 * t * t + 1) * a[1] + (t ** 3 - 2 * t * t + t) * w * m(i - 1) + (3 * t * t - 2 * t ** 3) * b[1] + (t ** 3 - t * t) * w * m(i);
 };
 /** the closed mouth seen from the side, as [up, back]: a dimple, a curl, then a long easy line to the nose */
-const SMILE = spline([[-0.186, -0.257, 0, 0], [-0.212, -0.267, 0, 0], [-0.246, -0.3, 0, 0], [-0.287, -0.38, 0, 0], [-0.332, -0.516, 0, 0], [-0.376, -0.68, 0, 0], [-0.42, -0.855, 0, 0], [-0.446, -0.96, 0, 0], [-0.46, -1.06, 0, 0]], 72);
+const SMILE = spline([[-0.186, -0.257, 0, 0], [-0.212, -0.275, 0, 0], [-0.246, -0.315, 0, 0], [-0.287, -0.395, 0, 0], [-0.332, -0.516, 0, 0], [-0.376, -0.68, 0, 0], [-0.42, -0.855, 0, 0], [-0.453, -0.96, 0, 0], [-0.472, -1.06, 0, 0]], 72);
 const mouthY = flow([...SMILE].filter((p, i) => i >= 9 && i % 3 === 0).map((p) => [p[1], p[0]]).sort((a, b) => a[0] - b[0]));
 const CORNER = -0.33; // where the lips part; the smile runs on behind it as a groove
 export const SLOT = 0.03;
-const brow = spline([[0.21, 0.25, -0.47, 0.11], [0.29, 0.3, -0.38, 0.107], [0.375, 0.344, -0.282, 0.103], [0.46, 0.368, -0.2, 0.103], [0.52, 0.315, -0.16, 0.085]], 24);
+const brow = spline([[0.21, 0.25, -0.47, 0.11], [0.29, 0.3, -0.38, 0.107], [0.375, 0.344, -0.282, 0.103], [0.45, 0.372, -0.2, 0.104], [0.49, 0.325, -0.15, 0.085]], 24);
 const snoutTop = flow([[-1.06, -0.05], [-0.97, -0.03], [-0.87, -0.01], [-0.8, 0.008], [-0.7, 0.035], [-0.6, 0.075], [-0.45, 0.14]]);
-const snoutBot = flow([[-1.06, -0.54], [-0.94, -0.53], [-0.86, -0.515], [-0.78, -0.495], [-0.66, -0.463], [-0.5, -0.402], [-0.3, -0.385]]);
+const snoutBot = flow([[-1.06, -0.565], [-0.94, -0.55], [-0.86, -0.525], [-0.78, -0.495], [-0.66, -0.463], [-0.5, -0.402], [-0.3, -0.385]]);
 
 /** the muzzle: a soft loaf, narrower at the top, whose nose is domed; below the lips it is smaller and sits back */
 const NOSE = 0.25; // how far back the nose's dome begins
@@ -95,7 +95,7 @@ function lump(x, y, z) {
   d = smin(d, muzzle(x, y, z), mix(0.03, 0.14, ss(0.1, 0.3, x)));
   d = smin(d, ellipsoid(x - 0.25, y + 0.145, z + 0.9, 0.108, 0.102, 0.12), 0.16); // the nostrils' soft bulbs
   // the rim of bone behind the eye, running from the brow down into the cheek
-  d = smin(d, chain(x, y, z, [[0.51, 0.28, -0.14, 0.07], [0.545, 0.1, -0.145, 0.06], [0.545, -0.1, -0.155, 0.055]], 0.05), 0.14);
+  d = smin(d, chain(x, y, z, [[0.49, 0.28, -0.14, 0.07], [0.545, 0.1, -0.145, 0.06], [0.545, -0.1, -0.155, 0.055]], 0.05), 0.14);
   // the heavy brow, one piece with the forehead
   return smin(d, chain(x, y, z, brow, 0.03), mix(0.025, 0.1, ss(0.3, 0.5, x)));
 }
@@ -133,7 +133,8 @@ function full(x, y, z) {
     const a = Math.atan2(v, u);
     const k = Math.min(0.97, Math.hypot((lidR(a) * Math.cos(a)) / EYE.r[0], (lidR(a) * Math.sin(a)) / EYE.r[1]));
     const edge = EYE.r[2] * Math.sqrt(1 - k * k); // how high the eyeball stands at the lids
-    const open = 0.9 * ss(0.6, 0.1, Math.sin(a)) * ss(0.45, -0.2, Math.cos(a)); // the clay slopes down to the lids from the cheek, but hangs over them under the brow
+    const outer = ss(-0.3, -0.7, Math.cos(a));
+    const open = 0.9 * ss(mix(0.6, 0.95, outer), mix(0.1, 0.45, outer), Math.sin(a)) * ss(0.45, -0.2, Math.cos(a)); // the clay slopes down to the lids from the cheek, but hangs over them under the brow
     d = smax(d, -Math.max((outside(u, v) - lash(a) * 0.95 - open * clamp(h - edge, 0, 0.09)) / Math.hypot(1, open), -h - 0.02), 0.025);
   }
   const n = nostril(x, y, z);
@@ -159,7 +160,7 @@ export function paint(X, y, z, n) {
   const a = Math.atan2(v, u);
   const o = outside(u, v) - lash(a);
   // under the brow the whole recess is in shade; elsewhere only what the lids cover
-  const socket = h > -0.1 && h < 0.2 ? Math.max(ss(0.006, -0.002, o) * ss(0.11, 0.08, h), ss(0.018, 0.0, o) * ss(0.15, 0.1, h) * ss(0.45, 0.7, Math.sin(a))) : 0;
+  const socket = h > -0.1 && h < 0.2 ? Math.max(ss(0.006, -0.002, o) * ss(0.11, 0.08, h), ss(0.018, 0.0, o) * ss(0.15, 0.1, h) * ss(0.45, 0.7, Math.sin(a)) * ss(-0.85, -0.55, Math.cos(a))) : 0;
   const dimple = x > 0.4 ? 0.75 * Math.exp(-(((y + 0.19) / 0.02) ** 2) - ((z + 0.258) / 0.013) ** 2) : 0;
   // the clay darkens softly towards the eye, most on the nose's side
   const near = h > -0.1 && h < 0.25 ? Math.exp(-Math.max(0, o) / 0.03) * mix(0.45, 0.75, ss(0.2, 0.9, Math.cos(a))) : 0;
@@ -236,7 +237,7 @@ function smileLine() {
       const e = 0.004;
       const n = [f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)];
       const l = Math.hypot(...n);
-      return [p.map((c, k) => c + (n[k] / l) * 0.005), n.map((c) => c / l)];
+      return [p.map((c, k) => c + (n[k] / l) * 0.0065), n.map((c) => c / l)];
     };
     // across the line, in the picture plane of the side view
     const q = path[Math.min(side - 1, i + 1)];
@@ -248,7 +249,7 @@ function smileLine() {
       const [P, n] = cast([-tz * k * w, ty * k * w]);
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0, Math.abs(k) > 2 ? 0 : mix(0.42, 0.65, ss(6, 30, i)) * (a ? 0.7 : 1), 0, 0.75]);
+      color[j].push([0, Math.abs(k) > 2 ? 0 : mix(0.34, 0.45, ss(6, 30, i)) * (a ? ss(0.9, 0.2, a) : 1), 0, 0.75]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);
@@ -342,7 +343,7 @@ export function horn() {
     const lip = m.color[i * 4] / 255;
     const front = ss(0.0, 0.95, 0.35 * q[1] - 0.93 * q[2]);
     const near = ss(0.12, 0.02, lump(Math.abs(p[0]), p[1], p[2]));
-    m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.25, 0.95, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.22 * front) * (1 - lip * 0.6));
+    m.color[i * 4] = 255 * clamp(Math.max(ss(RINGS[0] + 0.004, RINGS[0] - 0.004, s) * mix(0.25, 0.95, front), near * 0.6 * ss(0.3, -0.3, q[1]), 0.34 * front) * (1 - lip * 0.6));
     m.color[i * 4 + 3] = 255 * mix(0.3, 1, ss(-1, 0.4, q[1] - 0.25 * q[2])); // its own shade below
     m.color[i * 4 + 2] = 255 * clamp(Math.max(lip * 0.9, 0.25 * front, 0.5 * ss(0.8, 0.95, s)));
   }

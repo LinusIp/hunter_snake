@@ -147,7 +147,7 @@ export const iceCrest = () => geo('ice-crest', () => {
   };
   const lit = [0.9, 0.7, 0.6, 1];
   const P = [
-    at([0.43, -0.43], [0.14, 0.53, -0.26], [0.4, 0.06]),
+    at([0.345, -0.51], [0.14, 0.53, -0.27], [0.4, 0.06]),
     at([0.6, -0.31], [0.157, 0.57, -0.21], [0.5, 0.1]),
     at([0.755, -0.16], [0.168, 0.69, -0.09], [0.63, 0.17]),
     at([0.885, 0.02], [0.177, 0.8, 0.03], [0.76, 0.24]),
@@ -217,7 +217,7 @@ export const icePlate = () => geo('ice-plate', () => {
 /** The gem on the nape: the same slab, set into the back of the skull. */
 export const iceNape = () => geo('ice-nape', () => {
   const c = new Cut();
-  house(c, (x, y, z) => new THREE.Vector3(x * 0.85, -0.13 + z * 0.8, 0.475 + y * 0.36));
+  house(c, (x, y, z) => new THREE.Vector3(x * 0.8, -0.1 + z * 0.78, 0.47 + y * 0.36));
   return c.build();
 });
 /** The tail's arrowhead: a short collar, then a four-sided point with clipped corners. */

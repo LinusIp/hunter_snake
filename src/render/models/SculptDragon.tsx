@@ -93,7 +93,7 @@ interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number;
 export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, roughness: 0.48 });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
@@ -115,7 +115,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       gem: new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, specularIntensity: 0.5, emissive: '#ff8a1a', emissiveIntensity: 0.05 }),
     };
     if (spec.ice) {
-      for (const m of [mats.clay, mats.chain]) snowClay(m);
+      snowClay(mats.clay, undefined, 0.2);
+      snowClay(mats.chain);
       snowClay(mats.bone, spec.clay.under);
       mats.lid.color.set('#ccd5ec');
     }
@@ -362,7 +363,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
             {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
-        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.1, 0.455]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow receiveShadow />}
+        {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.455]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
             <mesh geometry={make()} material={iceMat()} castShadow />

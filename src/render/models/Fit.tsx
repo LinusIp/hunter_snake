@@ -42,7 +42,7 @@ export function FitCam({ view }: { view: string }) {
 export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
-  const mat = useMemo(() => sculptClay(CRIMSON.clay), []);
+  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48 }), []);
   const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, metalness: 0.12, sheen: 0.05 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
@@ -100,7 +100,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   const spine = /^(board|chase)/.test(view) ? undefined
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
-        : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
+        : view === 'sheet-front' ? (spec.ice ? { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] } : FRONT) : view === 'sheet-side' ? STANCE : STANCE_TURNED;
   return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
 }
 
