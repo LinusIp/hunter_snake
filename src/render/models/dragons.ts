@@ -59,7 +59,7 @@ export const GLACIER: DragonSpec = {
 export const PHOENIX: DragonSpec = {
   ...CRIMSON,
   head: 'phoenix-head',
-  block: 'phoenix-body',
+  block: 'phoenix-pillows',
   clay: { top: '#ec7419', under: '#e9ac4a', cavity: '#8a3a10', accent: '#ffb974' },
   body: { top: '#c83c15', under: '#f5b845', cavity: '#ff9c22' },
   ink: { top: '#2b0d06', under: '#6e2410', cavity: '#b3480f', accent: '#c04214' },
@@ -73,6 +73,7 @@ export const PHOENIX: DragonSpec = {
 };
 export const SHADOW: DragonSpec = {
   ...PHOENIX,
+  block: 'phoenix-body',
   clay: { top: '#35323d', under: '#35323d', cavity: '#121016' },
   ink: { top: '#121016', under: '#121016', cavity: '#121016', accent: '#121016' },
   crest: undefined,
@@ -87,6 +88,7 @@ export const SHADOW: DragonSpec = {
 };
 export const SAKURA: DragonSpec = {
   ...PHOENIX,
+  block: 'phoenix-body',
   clay: { top: '#f3a3bd', under: '#fbe9e6', cavity: '#7a2c44' },
   ink: { top: '#3a1020', under: '#7a2c44', cavity: '#b04a66', accent: '#a82848' },
   crest: undefined,
@@ -100,6 +102,7 @@ export const SAKURA: DragonSpec = {
 };
 export const JADE: DragonSpec = {
   ...PHOENIX,
+  block: 'phoenix-body',
   clay: { top: '#2aa070', under: '#c3bd5a', cavity: '#123c26' },
   ink: { top: '#0e2a1a', under: '#123c26', cavity: '#3c6a34', accent: '#d9a63e' },
   crest: undefined,
