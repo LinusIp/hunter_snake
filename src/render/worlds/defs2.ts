@@ -280,8 +280,8 @@ const JUNGLE: WorldStyle = {
 const CRYSTAL: WorldStyle = {
   tiles: [stoneTile('#5d5890', '#514c80', { n: 4 }), stoneTile('#555088', '#4a4578', { n: 3 }), (k, v) => {
     stoneTile('#4f4a7a', '#433e6b', { n: 2 })(k, v);
-    k.box('#8fb8d8', 0, 0.002, 0, 0.7, 0.004, 0.04, { ry: v * 3, b: 0.1 });
-    k.box('#8fb8d8', 0.15, 0.002, 0.1, 0.35, 0.004, 0.03, { ry: v * 3 + 1.1, b: 0.1 });
+    k.box('#b7a6dc', 0, 0.002, 0, 0.7, 0.004, 0.04, { ry: v * 3, b: 0.1 });
+    k.box('#b7a6dc', 0.15, 0.002, 0.1, 0.35, 0.004, 0.03, { ry: v * 3 + 1.1, b: 0.1 });
   }, stoneTile('#6b5aa8', '#5d4d98', { n: 2, mat: 'gloss' })],
   pick: (x, z) => {
     const n = patch(x, z, 7);
@@ -412,7 +412,7 @@ const CITY: WorldStyle = {
 
 // ================================================================ 6. CANDY KINGDOM
 const CANDY: WorldStyle = {
-  tiles: [capTile('#e8b27a', '#fbc6de', { drip: true, speck: '#ffffff' }), capTile('#e8b27a', '#b9f0dc', { drip: true, speck: '#ffffff' }), (k, v) => {
+  tiles: [capTile('#e8b27a', '#fbc6de', { drip: true, speck: '#ffffff' }), capTile('#e8b27a', '#dcefb4', { drip: true, speck: '#ffffff' }), (k, v) => {
     k.box('#f6dcae', 0, -0.25, 0, 0.94, 0.5, 0.94, { b: 0.08 });
     for (let i = 0; i < 3; i++) k.box('#ebc48c', -0.3 + i * 0.3, 0.001, 0, 0.03, 0.004, 0.85, { b: 0.1 });
     for (let i = 0; i < 3; i++) k.box('#ebc48c', 0, 0.001, -0.3 + i * 0.3, 0.85, 0.004, 0.03, { b: 0.1 });
@@ -575,7 +575,7 @@ const SKY: WorldStyle = {
 
 // ================================================================ 9. NEON GRID
 const NEON: WorldStyle = {
-  tiles: [panelTile('#221f52', '#22d3ee', 0.55), panelTile('#1f1c4c', '#c084fc', 0.45), panelTile('#2c287a', '#22d3ee', 1.0)],
+  tiles: [panelTile('#33205c', '#c084fc', 0.5), panelTile('#2d1c54', '#a78bfa', 0.45), panelTile('#452a74', '#f0abfc', 0.8)],
   pick: (x, z) => ((((x + 64) % 4) === 0 && ((z + 64) % 4) === 0) ? 2 : (x + z) % 2 === 0 ? 0 : 1),
   land: panelTile('#15133a', '#a855f7', 0.9),
   land2: panelTile('#15133a', '#22d3ee', 0.7),
@@ -651,7 +651,7 @@ const MOON: WorldStyle = {
     stoneTile('#a3a7b0', '#8e929c', { n: 1 })(k, v);
     k.cyl('#868a94', 0.1, 0.001, -0.05, 0.26, 0.26, 0.004, { seg: 14 });
     k.torus('#b7bbc4', 0.1, 0.01, -0.05, 0.26, 0.03, { rx: Math.PI / 2, seg: 14 });
-  }, plateTile('#c8ccd4', '#60a5fa')],
+  }, plateTile('#c8ccd4', '#e0a860')],
   pick: (x, z) => {
     if (patch(x, z, 4) > 0.8) return 3;
     if (hash(x, z, 6) < 0.1) return 2;

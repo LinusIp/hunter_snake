@@ -89,7 +89,7 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
 
   const mats = useMemo(() => ({
     pit: LIQUID[theme.id] ? withClock(waterMaterial(LIQUID[theme.id]!.deep, LIQUID[theme.id]!.shallow, 1, LIQUID[theme.id]!.glow)) : new THREE.MeshBasicMaterial({ color: theme.id === 'SKY' ? '#38bdf8' : '#05030a' }),
-    ice: new THREE.MeshPhysicalMaterial({ color: '#bfe9ff', emissive: '#38bdf8', emissiveIntensity: 0.15, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.45, map: patternTexture('ice', '#bae6fd', '#ffffff'), depthWrite: false }),
+    ice: new THREE.MeshPhysicalMaterial({ color: '#f6f2ff', emissive: '#b9a8e8', emissiveIntensity: 0.15, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.45, map: patternTexture('ice', '#ece6fb', '#ffffff'), depthWrite: false }),
   }), [theme]);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 

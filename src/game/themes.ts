@@ -199,7 +199,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   NEON: {
     id: 'NEON', name: 'Neon Grid',
-    art: { skyTop: '#0b0730', skyHorizon: '#5f2f9a', boardA: '#1e1b4b', boardB: '#191640', trim: '#0a0820', key: '#e6d8ff', keyIntensity: 1.15, fillSky: '#6a58c8', fillGround: '#2a1c5a', fillIntensity: 0.9, rim: '#22d3ee', rimIntensity: 2.0, exposure: 1.1 },
+    art: { skyTop: '#0b0730', skyHorizon: '#5f2f9a', boardA: '#1e1b4b', boardB: '#191640', trim: '#0a0820', key: '#e6d8ff', keyIntensity: 1.15, fillSky: '#6a58c8', fillGround: '#2a1c5a', fillIntensity: 0.9, rim: '#e879f9', rimIntensity: 1.5, exposure: 1.1 },
     sky: '#020617', ground: '#0c0a1c', grid: '#1e1b4b',
     ambientIntensity: 0.45, lightColor: '#f0abfc', sunColor: '#f472b6', sunPosition: [0, 12, -45],
     fogColor: '#1e0a3c', fogNear: 14, fogFar: 60, treeColor: '#22d3ee', hillColor: '#1e1b4b', prop: 'neon',

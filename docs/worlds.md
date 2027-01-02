@@ -299,3 +299,7 @@ What the mood changes:
 - `menuNNN.webp`: the menu's low showcase camera in that world.
 - `-damaged` and `-restored`: the story states.
 - `compare-*.webp`: each concept next to the game.
+
+## Floors next to pools and lava
+
+Falling into a pool or a lava crack ends the run, so no tile you can walk on may be taken for one. Keep blue, teal and orange glow off the floor in every world; accents are terracotta, ochre, cream, moss, lavender or snow. Ice is frosty white, never blue.
