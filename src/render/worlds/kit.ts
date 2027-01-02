@@ -90,6 +90,42 @@ const tmpE = new THREE.Euler();
 const tmpS = new THREE.Vector3();
 const tmpP = new THREE.Vector3();
 
+/** Every place a camera can be: behind the snake, the overhead view, the menu. Corners of convex boxes. */
+const EYES: [number, number, number][][] = [
+  [-10, 10, 1, 5, -10, 10],
+  [-17, 17, 9, 26, -17, 17],
+  [-5, 1, 2, 7, 10, 18],
+].map(([x0, x1, y0, y1, z0, z1]) => [x0!, x1!].flatMap((x) => [y0!, y1!].flatMap((y) => [z0!, z1!].map((z) => [x, y, z] as [number, number, number]))));
+
+type Tri = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => boolean;
+
+/** Remove the triangles of a non-indexed geometry for which `hit` is true. */
+function dropWhere(g: THREE.BufferGeometry, hit: Tri): void {
+  const p = g.attributes.position!.array as Float32Array;
+  const keep: number[] = [];
+  for (let t = 0; t * 9 < p.length; t++) {
+    const o = t * 9;
+    if (!hit(p[o]!, p[o + 1]!, p[o + 2]!, p[o + 3]!, p[o + 4]!, p[o + 5]!, p[o + 6]!, p[o + 7]!, p[o + 8]!)) keep.push(t);
+  }
+  if (keep.length * 9 === p.length) return;
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name] as THREE.BufferAttribute;
+    const w = a.itemSize * 3;
+    const out = new Float32Array(keep.length * w);
+    keep.forEach((t, i) => out.set((a.array as Float32Array).subarray(t * w, t * w + w), i * w));
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+}
+
+/** Remove triangles that face away from every possible camera. */
+function dropHidden(g: THREE.BufferGeometry): void {
+  dropWhere(g, (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    return EYES.every((box) => box.every(([x, y, z]) => nx * (x - ax) + ny * (y - ay) + nz * (z - az) <= 0));
+  });
+}
+
 export interface Built { mat: Mat; geometry: THREE.BufferGeometry }
 
 export class Kit {
@@ -102,12 +138,14 @@ export class Kit {
   aoStrength = 1;
   /** for `far` parts: blend towards this colour with distance (aerial perspective) */
   haze: THREE.Color | null = null;
-  hazeNear = 20;
-  hazeFar = 90;
+  hazeNear = 38;
+  hazeFar = 135;
   /** sway strength for `sway` parts */
   swayAmt = 1;
   /** material for parts that don't name one */
   defMat: Mat = 'clay';
+  /** drop triangles whose middle is below this world height (the buried part of tiles) */
+  clipY: number | null = null;
   /** low detail: tile makers skip drips and specks */
   lite = false;
   /** tile makers skip drips (hidden inner land) */
@@ -140,6 +178,13 @@ export class Kit {
     this.ground = top.ground;
   }
 
+  /** Where a point of the current frame is in the world, with the frame's turn and scale: for animated parts. */
+  where(x = 0, y = 0, z = 0): { pos: THREE.Vector3; ry: number; s: number } {
+    const pos = new THREE.Vector3(x, y, z).applyMatrix4(this.m);
+    const e = this.m.elements as unknown as number[];
+    return { pos, ry: Math.atan2(e[8]!, e[10]!), s: Math.hypot(e[0]!, e[1]!, e[2]!) };
+  }
+
   /** Add a unit geometry, placed at (x,y,z) (its centre), scaled to (sx,sy,sz), coloured. */
   add(g: THREE.BufferGeometry, color: THREE.ColorRepresentation, x: number, y: number, z: number, sx: number, sy: number, sz: number, o: PartOpts = {}): void {
     const mat = this.forceMat && o.mat !== 'glow' ? this.forceMat : o.mat === 'clay' || !o.mat ? this.defMat : o.mat;
@@ -148,6 +193,7 @@ export class Kit {
     const world = this.m.clone().multiply(tmpM);
     const geo = g.clone();
     geo.applyMatrix4(world);
+    if (this.clipY !== null) dropWhere(geo, (_ax, ay, _az, _bx, by, _bz, _cx, cy) => (ay + by + cy) / 3 < (this.clipY as number));
     if (o.flat) {
       geo.deleteAttribute('normal');
       geo.computeVertexNormals();
@@ -237,14 +283,23 @@ export class Kit {
     this.add(unit.fan(o.seg ?? 14), c, x, y, z, r, r, r, o);
   }
 
-  /** Merge every bucket into one geometry. The kit can't be used afterwards. */
-  build(): Built[] {
+  /**
+   * Merge every bucket into one geometry. The kit can't be used afterwards.
+   * `cull` names the buckets whose triangles no camera can ever face, which are dropped. Only for buckets that don't
+   * cast shadows: a shadow map draws the back faces.
+   */
+  build(cull?: (mat: Mat) => boolean): Built[] {
     const out: Built[] = [];
     for (const [mat, list] of this.buckets) {
       if (!list.length) continue;
       const g = mergeGeometries(list, false);
       for (const x of list) x.dispose();
       if (!g) continue;
+      if (cull?.(mat)) dropHidden(g);
+      if (!g.attributes.position!.count) {
+        g.dispose();
+        continue;
+      }
       g.computeBoundingSphere();
       g.computeBoundingBox();
       out.push({ mat, geometry: g });

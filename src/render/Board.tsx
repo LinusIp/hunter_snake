@@ -6,12 +6,12 @@ import { GRID, SIZE, type Tile, type Vec } from '../game/types.ts';
 import type { Theme } from '../game/themes.ts';
 import { laserOn, type GameState } from '../game/engine.ts';
 import { arrowTexture, patternTexture } from './textures.ts';
-import { Kit, hash, type Built } from './worlds/kit.ts';
+import { Kit, hash, noise2, type Built } from './worlds/kit.ts';
 import { kitMaterials } from './worlds/materials.ts';
 import { styleFor } from './worlds/index.ts';
 import { useWorldMood } from './worlds/mood.ts';
 import { iceTile, setTileWidth } from './worlds/tiles.ts';
-import type { WorldStyle } from './worlds/island.ts';
+import type { WallPiece, WorldStyle } from './worlds/island.ts';
 
 const PORTAL_COLORS = ['#22d3ee', '#f0abfc', '#fde047', '#86efac'];
 
@@ -65,6 +65,7 @@ export function Board({ state, theme, quality = 'high' }: { state: () => GameSta
   return (
     <group>
       <Floor tiles={tiles} theme={theme} low={quality === 'low'} />
+      <Litter tiles={tiles} theme={theme} low={quality === 'low'} />
       <Walls tiles={tiles} theme={theme} />
       <Instanced cells={pits} geometry={planeGeo} material={mats.pit} y={-1.0} cast={false} />
       <Instanced cells={ice} geometry={planeGeo} material={mats.ice} y={-0.495} cast={false} />
@@ -108,8 +109,10 @@ function Floor({ tiles, theme, low }: { tiles: Tile[]; theme: Theme; low: boolea
       k.ground = -0.5;
       k.lite = low;
       setTileWidth(style.tileW);
+      // what's buried is never seen, unless a pit opens beside it
+      if (!tiles.includes('pit')) k.clipY = -0.2;
       (v < 0 ? ICE_TILE : (style.tiles[v] ?? style.tiles[0]!))(k, hash(v + 1, 17) * 0.999);
-      return { v, cells, built: k.build() };
+      return { v, cells, built: k.build((m) => m !== 'sway') };
     });
   }, [tiles, style, low]);
   useEffect(() => () => groups.forEach((g) => g.built.forEach((b) => b.geometry.dispose())), [groups]);
@@ -142,8 +145,10 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
         q.setFromAxisAngle(up, Math.floor(hash(c.x, c.z, 3) * 4) * (Math.PI / 2));
         m.compose(p.set(c.x, -0.5, c.z), q, one);
         mesh.setMatrixAt(i, m);
-        const j = 1 + (hash(c.x, c.z, 9) - 0.5) * 0.08;
-        col.setRGB(j, j, j);
+        // light and warmth drift across the floor in big soft areas, so it never reads as one flat sheet
+        const big = noise2(c.x * 0.21 + 30, c.z * 0.21, 6) - 0.5;
+        const j = 1 + (hash(c.x, c.z, 9) - 0.5) * 0.08 + big * 0.26;
+        col.setRGB(j * (1 + big * 0.1), j, j * (1 - big * 0.14));
         // burnt grass creeps in from the board's edges only, and stays sparse
         const edge = Math.max(Math.abs(c.x), Math.abs(c.z)) / GRID;
         // a light singe: drier and a little darker, never below ~75% of the tile, so it can't be mistaken for a pit
@@ -164,6 +169,57 @@ function TileGroup({ cells, built, scorch }: { cells: Vec[]; built: Built[]; sco
   );
 }
 
+/** Ground detail on the floor: tufts, pebbles, leaves. All of it low and quiet, and none where something else lies. */
+function Litter({ tiles, theme, low }: { tiles: Tile[]; theme: Theme; low: boolean }) {
+  const style = styleFor(theme);
+  const built = useMemo(() => {
+    const k = new Kit();
+    if (style.litter)
+      tiles.forEach((t, i) => {
+        if (t !== 'floor') return;
+        const c = fromIdx(i);
+        const v = hash(c.x, c.z, 51);
+        if (low && v > 0.6) return;
+        k.at(c.x, -0.5, c.z, 0, 1, () => style.litter?.(k, style.pick(c.x, c.z), v));
+      });
+    return k.build();
+  }, [tiles, style, low]);
+  useEffect(() => () => built.forEach((b) => b.geometry.dispose()), [built]);
+  const mats = kitMaterials();
+  return <>{built.map((b) => <mesh key={b.mat} geometry={b.geometry} material={mats[b.mat]} receiveShadow />)}</>;
+}
+
+/**
+ * Which piece each wall cell gets. Cells that touch share a piece, so a run reads as one wall; lone cells and about one
+ * in five along a run get an accent with another silhouette.
+ */
+function wallPieces(tiles: Tile[], style: WorldStyle): Map<number, WallPiece> {
+  const out = new Map<number, WallPiece>();
+  const set = style.walls;
+  if (!set) return out;
+  let group = 0;
+  tiles.forEach((t, start) => {
+    if (t !== 'wall' || out.has(start)) return;
+    const cells = [start];
+    const seen = new Set(cells);
+    for (let q = 0; q < cells.length; q++) {
+      const i = cells[q] as number;
+      const x = i % SIZE;
+      for (const j of [x > 0 ? i - 1 : -1, x < SIZE - 1 ? i + 1 : -1, i - SIZE, i + SIZE])
+        if (j >= 0 && j < tiles.length && tiles[j] === 'wall' && !seen.has(j)) {
+          seen.add(j);
+          cells.push(j);
+        }
+    }
+    const main = set.run[group++ % set.run.length] as WallPiece;
+    cells.forEach((i, n) => {
+      const accent = cells.length === 1 || hash(i, 13) < 0.2;
+      out.set(i, accent ? (set.solo[Math.floor(hash(i, n, 29) * set.solo.length)] as WallPiece) : main);
+    });
+  });
+  return out;
+}
+
 /** Walls, built from the world's wall set, joined into runs with their neighbours, merged into a few meshes. */
 function Walls({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
   const style: WorldStyle = styleFor(theme);
@@ -173,17 +229,18 @@ function Walls({ tiles, theme }: { tiles: Tile[]; theme: Theme }) {
     const isWall = (x: number, z: number) => Math.abs(x) <= GRID && Math.abs(z) <= GRID && tiles[(z + GRID) * SIZE + (x + GRID)] === 'wall';
     const k = new Kit();
     let n = 0;
+    const pieces = wallPieces(tiles, style);
     tiles.forEach((t, i) => {
       if (t !== 'wall') return;
       const c = fromIdx(i);
       n++;
       k.at(c.x, -0.5, c.z, 0, 1, () => {
-        style.wall(k, { n: isWall(c.x, c.z - 1), s: isWall(c.x, c.z + 1), e: isWall(c.x + 1, c.z), w: isWall(c.x - 1, c.z) }, hash(c.x, c.z, 5));
+        (pieces.get(i) ?? style.wall)(k, { n: isWall(c.x, c.z - 1), s: isWall(c.x, c.z + 1), e: isWall(c.x + 1, c.z), w: isWall(c.x - 1, c.z) }, hash(c.x, c.z, 5));
         // the story's damage: soot, a crack and rubble, all inside the wall's own cell
         if (broken > 0 && hash(c.x, c.z, 41) < broken * 0.55) {
-          k.disc('#1f1a17', (hash(c.x, c.z, 42) - 0.5) * 0.3, 0.98, (hash(c.x, c.z, 43) - 0.5) * 0.3, 0.2, { seg: 9, noAo: true });
-          k.box('#1f1a17', 0, 0.45, 0.415, 0.04, 0.5, 0.01, { rz: 0.5, b: 0.2 });
-          k.box('#1f1a17', 0.08, 0.3, 0.415, 0.03, 0.3, 0.01, { rz: -0.6, b: 0.2 });
+          if (!style.walls) k.disc('#1f1a17', (hash(c.x, c.z, 42) - 0.5) * 0.3, 0.98, (hash(c.x, c.z, 43) - 0.5) * 0.3, 0.2, { seg: 9, noAo: true });
+          if (!style.walls) k.box('#1f1a17', 0, 0.45, 0.415, 0.04, 0.5, 0.01, { rz: 0.5, b: 0.2 });
+          if (!style.walls) k.box('#1f1a17', 0.08, 0.3, 0.415, 0.03, 0.3, 0.01, { rz: -0.6, b: 0.2 });
           for (let i = 0; i < 3; i++) k.rock('#8a8078', (hash(i, c.x, 44) - 0.5) * 0.7, 0.05, 0.38 + hash(i, c.z) * 0.06, 0.08, 0.06, 0.07);
         }
       });

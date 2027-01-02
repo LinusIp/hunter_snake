@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { spriteTexture } from './textures.ts';
@@ -22,12 +22,11 @@ export function Scenery({ theme, quality, weather = true, damage, restored }: { 
   }, [damage, restored]);
   return (
     <group>
-      <color attach="background" args={[theme.art.skyHorizon]} />
-      <fog attach="fog" args={[theme.art.skyHorizon, theme.fogNear + 10, theme.fogFar + 20]} />
-      <SkyDome top={theme.art.skyTop} horizon={theme.art.skyHorizon} />
+      <Air color={theme.art.skyHorizon} near={theme.fogNear + 14} far={theme.fogFar + 45} />
+      <SkyDome top={theme.art.skyTop} horizon={theme.art.skyHorizon} sun={theme.sunPosition} glow={theme.sunColor} />
       <group position={theme.sunPosition}>
         <mesh renderOrder={-1}>
-          <sphereGeometry args={[theme.id === 'MOON' ? 7 : 9, 24, 24]} />
+          <sphereGeometry args={[theme.id === 'MOON' ? 7 : 4.5, 24, 24]} />
           <meshBasicMaterial color={theme.sunColor} fog={false} />
         </mesh>
       </group>
@@ -44,18 +43,32 @@ export function Scenery({ theme, quality, weather = true, damage, restored }: { 
   );
 }
 
-function SkyDome({ top, horizon }: { top: string; horizon: string }) {
+/** Distance haze. Set on the scene itself: `attach` inside the group would put it on the group, where it does nothing. */
+function Air({ color, near, far }: { color: string; near: number; far: number }) {
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    scene.background = new THREE.Color(color);
+    scene.fog = new THREE.Fog(color, near, far);
+    return () => {
+      scene.fog = null;
+      scene.background = null;
+    };
+  }, [scene, color, near, far]);
+  return null;
+}
+
+function SkyDome({ top, horizon, sun, glow }: { top: string; horizon: string; sun: [number, number, number]; glow: string }) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        uniforms: { uTop: { value: new THREE.Color(top) }, uHorizon: { value: new THREE.Color(horizon) } },
+        uniforms: { uTop: { value: new THREE.Color(top) }, uHorizon: { value: new THREE.Color(horizon) }, uSun: { value: new THREE.Vector3(...sun).normalize() }, uGlow: { value: new THREE.Color(glow) } },
         vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: 'uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6 + 0.05, 0.0, 1.0); gl_FragColor = vec4(mix(uHorizon, uTop, pow(h, 0.8)), 1.0); }',
+        fragmentShader: 'uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uGlow; varying vec3 vP; void main(){ float h = clamp(vP.y * 2.1, 0.0, 1.0); vec3 c = mix(uHorizon, uTop, pow(h, 0.75)); float s = max(0.0, dot(normalize(vP), uSun)); c = mix(c, uGlow, pow(s, 24.0) * 0.45 + pow(s, 5.0) * 0.12); gl_FragColor = vec4(c, 1.0); }',
       }),
-    [top, horizon],
+    [top, horizon, sun, glow],
   );
   useEffect(() => () => mat.dispose(), [mat]);
   return (

@@ -130,6 +130,30 @@ export function ring(c: WorldCtx, n: number, r0: number, r1: number, draw: (i: n
   }
 }
 
+/**
+ * A range of hills or peaks all the way round, so every direction has a horizon. Overlapping shapes of varied height;
+ * the kit's haze fades the further rows.
+ */
+export function range(c: WorldCtx, o: { n: number; r: number; h: [number, number]; w: number; base: number; color: C; cap?: C; round?: boolean; seed: number; seg?: number }): void {
+  const f = c.far;
+  for (let i = 0; i < o.n; i++) {
+    const a = ((i + hash(i, o.seed) * 0.7) / o.n) * Math.PI * 2;
+    const r = o.r * (0.92 + hash(i, o.seed, 1) * 0.22);
+    const h = o.h[0] + Math.pow(hash(i, o.seed, 2), 1.5) * (o.h[1] - o.h[0]);
+    const w = o.w * (0.75 + hash(i, o.seed, 3) * 0.6);
+    const col = tone(o.color, (hash(i, o.seed, 4) - 0.5) * 0.06);
+    f.ground = o.base;
+    f.at(Math.cos(a) * r, o.base, Math.sin(a) * r, hash(i, o.seed, 5) * 6, 1, () => {
+      if (o.round) f.ball(col, 0, 0, 0, w, h, w * 0.8, { seg: o.seg ?? 10 });
+      else {
+        f.cone(col, 0, h / 2, 0, w, h, { seg: o.seg ?? 6, flat: true });
+        f.cone(tone(col, -0.03), w * 0.6, h * 0.3, w * 0.2, w * 0.65, h * 0.6, { seg: 5, flat: true });
+        if (o.cap) f.cone(o.cap, 0, h * 0.84, 0, w * 0.34, h * 0.34, { seg: o.seg ?? 6, flat: true });
+      }
+    });
+  }
+}
+
 /** A sea of soft clouds far below the island (what you see past the edge when looking down). */
 export function cloudSea(c: WorldCtx, color: C, y: number, n = 40) {
   ring(c, n, 16, 60, (i, x, z) => c.far.at(x, y - hash(i, 7) * 3, z, hash(i, 8) * 6, 1, () => cloud(c.far, color, 2.2 + hash(i, 9) * 2, i)));

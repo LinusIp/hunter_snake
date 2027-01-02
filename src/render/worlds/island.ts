@@ -12,6 +12,8 @@ export type TileFn = (k: Kit, v: number) => void;
 /** Neighbours of a wall cell that are walls too. */
 export interface Nb { n: boolean; s: boolean; e: boolean; w: boolean }
 
+export type WallPiece = (k: Kit, nb: Nb, v: number) => void;
+
 export interface LandCell {
   x: number; z: number;
   /** top of the tile */
@@ -31,6 +33,8 @@ export interface AnimSpec {
   rot?: [number, number, number];
   axis?: 'x' | 'y' | 'z';
   speed?: number;
+  /** size of the whole piece */
+  scale?: number;
   /** up-down float amplitude */
   bob?: number;
   draw: (k: Kit) => void;
@@ -47,9 +51,33 @@ export interface LifeSpec {
   speed?: number;
 }
 
+/** A ribbon of falling water: the middle of its lip, its turn, width and drop. */
+export interface FallSpec { pos: THREE.Vector3; ry: number; w: number; h: number }
+
+/**
+ * A landmark on one side of the island, drawn facing +z (towards the board) on its own raised headland, about 7 wide.
+ * Players steer by these, so each world's four must have different silhouettes.
+ */
+export interface Side {
+  draw: (k: Kit, c: WorldCtx, burnt: boolean) => void;
+  /** sideways shift along its edge (+ is right when facing it from the board) */
+  off?: number;
+  /** cells from the board to its middle (default 6) */
+  d?: number;
+  /** height of its platform above the land (default 0.5) */
+  h?: number;
+}
+export type SideName = 'n' | 'e' | 's' | 'w';
+
 export interface WorldCtx {
   k: Kit;
+  /** landmarks and other big pieces: near, lit, but casting no shadows */
+  big: Kit;
   far: Kit;
+  falls: FallSpec[];
+  /** still water: middle and radii */
+  pools: { pos: THREE.Vector3; rx: number; rz: number }[];
+  critters: { x: number; y: number; z: number; ry: number; s: number }[];
   r: () => number;
   mood: WorldMood;
   /** 0..1, 0 when restored */
@@ -96,6 +124,13 @@ export interface WorldStyle {
   lake?: { deep: string; shallow: string; fall: string; bed: string; glow?: number; opacity?: number; dry?: string; river?: boolean; pool?: boolean };
   /** a wall in a cell, ground at 0, nothing above ~1.05 */
   wall: (k: Kit, nb: Nb, v: number) => void;
+  /** wall pieces with different silhouettes, all under 1 cell tall; `run` for lengths, `solo` for lone cells and accents */
+  walls?: { run: WallPiece[]; solo: WallPiece[] };
+  /** low ground detail on a board cell (never above 0.14), by tile variant */
+  litter?: (k: Kit, variant: number, v: number) => void;
+  sides?: Record<SideName, Side>;
+  /** small animals hopping about on the land, drawn facing +z */
+  critter?: { n: number; draw: (k: Kit) => void };
   dress: (c: WorldCtx) => void;
   backdrop: (c: WorldCtx) => void;
   life: LifeSpec[];
@@ -118,12 +153,26 @@ const SUPER = 6;
  * The band of land in front of the board, between it and the menu and play cameras: only flat things go there
  * (tiles, flowers, tufts), so nothing hides the snake, its companion or the bottom row.
  */
-export const inFront = (x: number, z: number): boolean => z > GRID && Math.abs(x) <= 7;
+export const inFront = (x: number, z: number): boolean => z > GRID && ((x >= -6 && x <= 2) || (z <= GRID + 3 && Math.abs(x) <= 7));
 /** top of the land around the board (the board's tiles top out at -0.5) */
 export const LAND = -0.2;
 
+/** A side's frame: a cell's position along the edge (t) and away from the board (d). */
+const SIDE_OF: Record<SideName, (x: number, z: number) => [number, number]> = {
+  n: (x, z) => [x, -z - GRID],
+  s: (x, z) => [-x, z - GRID],
+  e: (x, z) => [z, x - GRID],
+  w: (x, z) => [-z, -x - GRID],
+};
+/** The world position and turn of a point in a side's frame. */
+export function sidePos(side: SideName, t: number, d: number): { x: number; z: number; ry: number } {
+  const o = GRID + d;
+  return { n: { x: t, z: -o, ry: 0 }, s: { x: -t, z: o, ry: Math.PI }, e: { x: o, z: t, ry: -Math.PI / 2 }, w: { x: -o, z: -t, ry: Math.PI / 2 } }[side];
+}
+
 export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[]; lake: LakeInfo | null } {
-  const R = GRID + st.reach + 3;
+  const R = GRID + Math.max(st.reach + 3, st.sides ? 10 : 0);
+  const sides = Object.entries(st.sides ?? {}) as [SideName, Side][];
   const cells: LandCell[] = [];
   const map = new Map<string, LandCell>();
   const key = (x: number, z: number) => `${x},${z}`;
@@ -135,12 +184,26 @@ export function layoutIsland(st: WorldStyle, seed: number): { cells: LandCell[];
       const sd = Math.pow(Math.pow(Math.abs(x), SUPER) + Math.pow(Math.abs(z), SUPER), 1 / SUPER) - GRID;
       const th = Math.atan2(z, x);
       const lim = st.reach + (noise2(Math.cos(th) * 2.2 + 5, Math.sin(th) * 2.2 + 5, seed) - 0.5) * 2 * st.wobble;
-      if (d > 1 && sd > lim) continue;
+      // a headland under each side's landmark
+      let plat: number | null = null;
+      let head = false;
+      for (const [name, s] of sides) {
+        const [t, sdist] = SIDE_OF[name](x, z);
+        const dt = Math.abs(t - (s.off ?? 0));
+        const dm = (s.d ?? 6) - sdist;
+        if (sdist < 1 || dt > 4.6 || dm < -2.6 - (hash(x, z, seed + 1) > 0.5 ? 1 : 0)) continue;
+        head = true;
+        if (dt <= 3.6 && dm <= 2.2) plat = LAND + (s.h ?? 0.5);
+      }
+      if (d > 1 && sd > lim && !head) continue;
       // the land stands a step above the board, so the play area reads as a sunken field with a kerb
       let top = LAND;
       if (d >= 3 && noise2(x * 0.22, z * 0.22, seed + 7) > 0.64) top = LAND + 0.5;
       else if (d >= 2 && noise2(x * 0.3 + 9, z * 0.3, seed + 3) < 0.26) top = LAND - 0.25;
-      const raised = !(d === 1 && st.rimWall) && !inFront(x, z) && hash(x, z, seed + 11) < st.raised * (d === 1 ? 1 : 0.6);
+      // the corners climb away from the board in terraces
+      if (sides.length && !head && d >= 4 && !inFront(x, z)) top = LAND + 0.5 * Math.round(noise2(x * 0.3 + 2, z * 0.3, seed + 19) * (d - 2.2));
+      if (plat !== null) top = plat;
+      const raised = plat === null && !(d === 1 && st.rimWall) && !inFront(x, z) && hash(x, z, seed + 11) < st.raised * (d === 1 ? 1 : 0.6);
       const c: LandCell = { x, z, top, d, edge: false, water: false, used: false, raised };
       cells.push(c);
       map.set(key(x, z), c);
@@ -202,18 +265,27 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
   setTileWidth(st.tileW);
   k.defMat = 'ground';
   k.lite = low;
+  const at = new Map(cells.map((c) => [`${c.x},${c.z}`, c.top]));
   // land tiles
   for (const c of cells) {
     const v = hash(c.x, c.z, seed);
+    // the lowest neighbour decides how much of this cell's side shows
+    let low4 = c.top;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const inBoard = Math.max(Math.abs(c.x + dx), Math.abs(c.z + dz)) <= GRID;
+      low4 = Math.min(low4, inBoard ? -0.9 : (at.get(`${c.x + dx},${c.z + dz}`) ?? -9));
+    }
+    k.clipY = low4 >= c.top - 0.01 ? c.top - 0.16 : null;
     k.at(c.x, c.top, c.z, 0, 1, () => {
       if (c.water) {
         k.block(st.lake?.bed ?? '#c2a77a', 0, -0.5, 0, 0.96, 0.5, 0.96, { b: 0.1 });
         return;
       }
       k.ground = c.top - 0.5;
-      k.noDrip = !c.edge && c.d > 1 && c.top === LAND;
+      k.noDrip = low4 >= c.top - 0.01;
       const alt = st.land2 && c.d >= 2 && noise2(c.x * 0.4 + 3, c.z * 0.4, seed + 5) < 0.3;
       (alt ? (st.land2 as TileFn) : st.land)(k, v);
+      k.clipY = null;
       if (c.d === 1 && st.rimWall) {
         const corner = Math.abs(c.x) === GRID + 1 && Math.abs(c.z) === GRID + 1;
         const along: 'x' | 'z' = Math.abs(c.z) === GRID + 1 ? 'x' : 'z';
@@ -223,20 +295,22 @@ export function buildIsland(k: Kit, st: WorldStyle, cells: LandCell[], lake: Lak
         k.defMat = 'ground';
       } else if (c.raised) {
         k.defMat = 'clay';
-        k.at(0, 0, 0, 0, 1, () => st.boulder(k, v));
+        k.at(0, 0, 0, 0, 1, () => st.boulder(k, c.d >= 3 ? v : v * 0.35));
         k.defMat = 'ground';
       }
     });
-    // the column under the tile: short inside, deep at the edge
+    k.clipY = null;
+    // the column under the tile: down to the lowest neighbour, or deep at the island's edge
     const bottomTop = c.top - 0.5;
     if (c.edge) {
-      const depth = 1.0 + (c.d <= 2 ? 1.2 : 0.6) + hash(c.x, c.z, seed + 2) * 0.9;
+      const depth = 1.0 + (c.d <= 2 ? 1.2 : 0.6) + hash(c.x, c.z, seed + 2) * 0.9 + Math.max(0, c.top - LAND);
       k.ground = bottomTop - depth;
       k.box(cliffA, c.x, bottomTop - 0.35, c.z, 0.98, 0.7, 0.98, { b: 0.08, noAo: true });
       k.box(cliffB, c.x, bottomTop - 0.7 - (depth - 0.7) / 2, c.z, 0.92 - hash(c.x, c.z, 4) * 0.1, depth - 0.7, 0.92 - hash(c.z, c.x, 4) * 0.1, { b: 0.1 });
-    } else {
-      k.ground = bottomTop - 1;
-      k.box(cliffA, c.x, bottomTop - 0.3, c.z, 0.98, 0.6, 0.98, { b: 0.06, noAo: true });
+    } else if (low4 < bottomTop + 0.05) {
+      const h = Math.max(0.3, bottomTop - low4 + 0.1);
+      k.ground = bottomTop - h;
+      k.box(cliffA, c.x, bottomTop - h / 2, c.z, 0.98, h, 0.98, { b: 0.06, noAo: true });
     }
   }
   k.lite = false;

@@ -8,15 +8,21 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GRID, SIZE } from '../../game/types.ts';
 import type { Theme } from '../../game/themes.ts';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, rng, type Built } from './kit.ts';
-import { buildIsland, inFront, lakeGeometry, layoutIsland, type AnimSpec, type LandCell, type WorldCtx, type WorldStyle } from './island.ts';
+import { buildIsland, inFront, LAND, sidePos, type FallSpec, type Side, type SideName, lakeGeometry, layoutIsland, type AnimSpec, type LandCell, type WorldCtx, type WorldStyle } from './island.ts';
 import { fallMaterial, kitMaterials, rayMaterial, waterMaterial, withClock, worldTime } from './materials.ts';
 import { moodKey, useWorldMood } from './mood.ts';
 import { styleFor } from './index.ts';
-import { Life, Smoke } from './Life.tsx';
+import { Critters, Life, Smoke } from './Life.tsx';
 
 interface BuiltWorld {
   near: Built[];
+  big: Built[];
+  falls: THREE.BufferGeometry | null;
+  pools: THREE.BufferGeometry | null;
+  critters: WorldCtx['critters'];
+  critter: Built[];
   far: Built[];
   anims: { spec: AnimSpec; built: Built[] }[];
   fires: THREE.Vector3[];
@@ -39,6 +45,7 @@ export function buildWorld(theme: Theme, style: WorldStyle, low: boolean, damage
   const map = new Map<string, LandCell>();
   for (const c of cells) map.set(`${c.x},${c.z}`, c);
   const k = new Kit();
+  const big = new Kit();
   const far = new Kit();
   far.forceMat = 'far';
   far.haze = new THREE.Color(theme.art.skyHorizon);
@@ -54,9 +61,11 @@ export function buildWorld(theme: Theme, style: WorldStyle, low: boolean, damage
     return true;
   };
   const ctx: WorldCtx = {
-    k, far, r, mood: { damage, restored }, ruin, restored, low, cells,
+    k, big, far, falls: [], pools: [], critters: [], r, mood: { damage, restored }, ruin, restored, low, cells,
     take: (minD, maxD, o = {}) => {
       const size = o.size ?? 1;
+      // the chase camera can stand just off the board: anything with some height keeps three cells back
+      if (style.sides && minD === 2) return ctx.take(3, Math.max(maxD, 4), o);
       const cand = cells.filter((c) => !c.used && !!o.water === c.water && !c.raised && !inFront(c.x, c.z) && c.d >= minD && c.d <= maxD && (!o.back || c.z < -GRID + 1) && fits(c, size, minD));
       if (!cand.length) return o.back ? ctx.take(minD, maxD, { ...o, back: false }) : null;
       const c = cand[Math.floor(r() * cand.length)] as LandCell;
@@ -67,7 +76,22 @@ export function buildWorld(theme: Theme, style: WorldStyle, low: boolean, damage
     anims: [], fires: [], smokes: [], lights: [],
     lake,
   };
-  // decorations first (they reserve cells), then the island under them
+  // the four landmarks first, then the dressing (both reserve cells), then the island under them
+  const burntSide = { n: 900, e: 901, s: 902, w: 903 };
+  for (const [name, s] of Object.entries(style.sides ?? {}) as [SideName, Side][]) {
+    const p = sidePos(name, s.off ?? 0, s.d ?? 6);
+    for (const c of cells) if (Math.abs(c.x - p.x) <= 3.6 && Math.abs(c.z - p.z) <= 3.6 && (name === 'n' || name === 's' ? Math.abs(c.z - p.z) <= 2.3 || c.d > (s.d ?? 6) : Math.abs(c.x - p.x) <= 2.3 || c.d > (s.d ?? 6))) {
+      c.used = true;
+      c.raised = false;
+    }
+    big.at(p.x, LAND + (s.h ?? 0.5), p.z, p.ry, 1, () => s.draw(big, ctx, ctx.hurt(burntSide[name])));
+  }
+  if (style.critter) {
+    for (let i = 0; i < (low ? Math.ceil(style.critter.n * 0.6) : style.critter.n); i++) {
+      const c = ctx.take(1, 4);
+      if (c) ctx.critters.push({ x: c.x, y: c.top, z: c.z, ry: r() * Math.PI * 2, s: 0.85 + r() * 0.35 });
+    }
+  }
   style.dress(ctx);
   style.backdrop(ctx);
   buildIsland(k, style, cells, lake, seed, low);
@@ -94,12 +118,43 @@ export function buildWorld(theme: Theme, style: WorldStyle, low: boolean, damage
     g.computeVertexNormals();
     fall = g;
   }
-  return { near: k.build(), far: far.build(), anims, fires: ctx.fires, smokes: ctx.smokes, lights: ctx.lights, lake: lake && lake.cells.length ? lakeGeometry(lake) : null, pool: lake?.pool ? new THREE.CircleGeometry(lake.pool.r, 24).rotateX(-Math.PI / 2).translate(lake.pool.x, lake.pool.y + 0.05, lake.pool.z) : null, fall };
+  const noCast = (m: string) => m === 'ground' || m === 'glow';
+  const ck = new Kit();
+  ck.ground = 0;
+  style.critter?.draw(ck);
+  return {
+    near: k.build(noCast), big: big.build(() => true), far: far.build(() => true),
+    falls: ctx.falls.length ? fallsGeometry(ctx.falls) : null,
+    pools: ctx.pools.length ? poolsGeometry(ctx.pools) : null,
+    critters: ctx.critters, critter: ck.build(),
+    anims, fires: ctx.fires, smokes: ctx.smokes, lights: ctx.lights, lake: lake && lake.cells.length ? lakeGeometry(lake) : null, pool: lake?.pool ? new THREE.CircleGeometry(lake.pool.r, 24).rotateX(-Math.PI / 2).translate(lake.pool.x, lake.pool.y + 0.05, lake.pool.z) : null, fall };
+}
+
+/** Ribbons of falling water, bowed a little outwards. */
+function fallsGeometry(falls: FallSpec[]): THREE.BufferGeometry {
+  const parts = falls.map((f) => {
+    const g = new THREE.PlaneGeometry(f.w, f.h, 1, 8);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.35 * Math.sqrt(0.5 - pos.getY(i) / f.h));
+    return g.translate(0, -f.h / 2, 0).rotateY(f.ry).translate(f.pos.x, f.pos.y, f.pos.z);
+  });
+  const g = mergeGeometries(parts) as THREE.BufferGeometry;
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+function poolsGeometry(pools: WorldCtx['pools']): THREE.BufferGeometry {
+  const parts = pools.map((p) => new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2).scale(p.rx, 1, p.rz).translate(p.pos.x, p.pos.y, p.pos.z));
+  const g = mergeGeometries(parts) as THREE.BufferGeometry;
+  parts.forEach((p) => p.dispose());
+  return g;
 }
 
 function disposeWorld(w: BuiltWorld) {
-  for (const b of [...w.near, ...w.far]) b.geometry.dispose();
+  for (const b of [...w.near, ...w.big, ...w.far, ...w.critter]) b.geometry.dispose();
   for (const a of w.anims) for (const b of a.built) b.geometry.dispose();
+  w.falls?.dispose();
+  w.pools?.dispose();
   w.lake?.dispose();
   w.pool?.dispose();
   w.fall?.dispose();
@@ -126,7 +181,7 @@ function Anim({ spec, built, still }: { spec: AnimSpec; built: Built[]; still: b
     if (spec.bob) g.position.y = Math.sin(st.clock.elapsedTime * 0.8 + spec.pos[0]) * spec.bob;
   });
   return (
-    <group position={spec.pos} rotation={spec.rot ?? [0, 0, 0]}>
+    <group position={spec.pos} rotation={spec.rot ?? [0, 0, 0]} scale={spec.scale ?? 1}>
       <group ref={ref}>
         <KitMeshes built={built} shadows={!!spec.shadow} />
       </group>
@@ -245,6 +300,10 @@ export function WorldScene({ theme, quality, still = false, damage, restored }: 
   return (
     <group>
       <KitMeshes built={world.near} shadows />
+      <KitMeshes built={world.big} shadows={false} />
+      <Critters spots={world.critters} built={world.critter} still={still} />
+      {world.falls && fall && <mesh geometry={world.falls} material={fall} renderOrder={1} />}
+      {world.pools && water && <mesh geometry={world.pools} material={water} renderOrder={1} />}
       <KitMeshes built={world.far} shadows={false} />
       {world.anims.map((a, i) => (
         <Anim key={`${mk}-${i}`} spec={a.spec} built={a.built} still={still} />

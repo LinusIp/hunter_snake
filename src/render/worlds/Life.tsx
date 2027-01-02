@@ -7,7 +7,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LifeSpec } from './island.ts';
-import { hash } from './kit.ts';
+import { hash, type Built } from './kit.ts';
+import { kitMaterials } from './materials.ts';
 
 function wingGeo(span: number, chord: number, body: number): THREE.BufferGeometry {
   const l = new THREE.BoxGeometry(chord, 0.015, span).translate(0, 0, span / 2).rotateX(0.35);
@@ -116,6 +117,38 @@ export function Life({ specs, low, still, extra = 1 }: { specs: LifeSpec[]; low:
         <Flock key={i} seed={i + 1} still={still} spec={{ ...s, count: Math.max(1, Math.round(s.count * (low ? 0.5 : 1) * extra)) }} />
       ))}
     </group>
+  );
+}
+
+/** Small animals on the land: they stand, look about, and now and then hop round to face another way. */
+export function Critters({ spots, built, still }: { spots: { x: number; y: number; z: number; ry: number; s: number }[]; built: Built[]; still: boolean }) {
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const mats = kitMaterials();
+  const o = useMemo(() => new THREE.Object3D(), []);
+  useFrame((st) => {
+    const t = still ? 0 : st.clock.elapsedTime;
+    spots.forEach((p, i) => {
+      // one hop every few seconds, each at its own time
+      const beat = t * 0.35 + hash(i, 3) * 7;
+      const n = Math.floor(beat);
+      const k = Math.min(1, (beat - n) * 4);
+      const hop = Math.sin(k * Math.PI);
+      const turn = (m: number) => p.ry + (hash(i, m, 5) - 0.5) * 2.4;
+      o.position.set(p.x, p.y + hop * 0.22, p.z);
+      o.rotation.set(0, turn(n - 1) + (turn(n) - turn(n - 1)) * k, 0);
+      o.scale.set(p.s, p.s * (1 - 0.12 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 2)), p.s);
+      o.updateMatrix();
+      for (const m of refs.current) m?.setMatrixAt(i, o.matrix);
+    });
+    for (const m of refs.current) if (m) m.instanceMatrix.needsUpdate = true;
+  });
+  if (!spots.length) return null;
+  return (
+    <>
+      {built.map((b, i) => (
+        <instancedMesh key={b.mat} ref={(r) => { refs.current[i] = r; }} args={[b.geometry, mats[b.mat], spots.length]} castShadow={b.mat !== 'glow'} frustumCulled={false} />
+      ))}
+    </>
   );
 }
 

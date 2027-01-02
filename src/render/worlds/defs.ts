@@ -8,7 +8,7 @@ import type { WorldCtx, WorldStyle } from './island.ts';
 import * as P from './props.ts';
 import { bloom, cloud, cloudSea, islet, nestState, ransack, ring, scatter, sprinkle } from './common.ts';
 import { capTile, flagTile, glassTile, plateTile, stoneTile, wallSet } from './tiles.ts';
-import { LAND as LAND_TOP } from './island.ts';
+import { inFront, LAND as LAND_TOP } from './island.ts';
 import { MORE_STYLES } from './defs2.ts';
 
 
@@ -57,40 +57,22 @@ const VALLEY: WorldStyle = {
   ],
   dress: (c) => {
     const { k } = c;
-    const ruinCastle = c.hurt(900);
-    // the big castle close behind the board on the right, and a dense row of tall pines behind it (the menu view)
-    const back = c.cells.filter((x) => !x.used && !x.water && !x.raised && x.d >= 2 && x.d <= 3 && x.z < -GRID && x.x >= 2 && x.x <= 7);
-    const cs = back.find((x) => {
-      const o = [[1, 0], [0, 1], [1, 1]].map(([dx, dz]) => c.cells.find((y) => y.x === x.x + dx! && y.z === x.z + dz!));
-      return o.every((y) => y && !y.used && !y.water && !y.raised && y.top === x.top);
-    });
-    if (cs) {
-      for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const y = c.cells.find((q) => q.x === cs.x + dx! && q.z === cs.z + dz!);
-        if (y) y.used = true;
-      }
-      k.at(cs.x + 0.5, cs.top, cs.z + 0.5, 0, 1.5, () => P.castle(k, { wall: '#e7dfd2', roof: '#f0793a', banner: '#c0392b', burnt: ruinCastle }));
-    }
+    // woods: dense in the north behind the castle, in groves on the other terraces
     for (const cell of c.cells) {
-      if (cell.used || cell.water || cell.raised || cell.z >= -GRID || cell.d < 2 || cell.d > 5) continue;
-      if (hash(cell.x, cell.z, 71) > (c.low ? 0.4 : 0.62)) continue;
+      if (cell.used || cell.water || cell.raised || cell.d < 3 || inFront(cell.x, cell.z)) continue;
+      const north = cell.z < -GRID;
+      if (hash(cell.x, cell.z, 71) > (north ? (c.low ? 0.3 : 0.42) : noise2(cell.x * 0.35, cell.z * 0.35, 5) > 0.55 ? (c.low ? 0.3 : 0.45) : 0.03)) continue;
       cell.used = true;
       const i = cell.x * 7 + cell.z;
       const burnt = c.hurt(500 + i);
       k.at(cell.x + (hash(i, 1) - 0.5) * 0.3, cell.top, cell.z + (hash(i, 2) - 0.5) * 0.3, hash(i, 3) * 6, 1.2 + hash(i, 4) * 0.5, () =>
         P.pine(k, { leaf: tone('#3f8f3a', (hash(i, 5) - 0.5) * 0.08), burnt, tiers: 4, nest: burnt ? null : nestState(c, i) }));
     }
-    const wm = c.take(3, 5, { back: true });
-    if (wm) {
-      k.at(wm.x, wm.top, wm.z, Math.atan2(wm.x, wm.z) + Math.PI, 1, () => P.windmillBody(k, '#f1e4cc', '#d2553a'));
-      const a = Math.atan2(wm.x, wm.z) + Math.PI;
-      if (!c.hurt(901)) c.anims.push({ pos: [wm.x + Math.sin(a) * 0.55, wm.top + 1.45, wm.z + Math.cos(a) * 0.55], rot: [0, a, 0], axis: 'z', speed: -1.2, draw: (kk) => P.windmillRotor(kk) });
-    }
     for (let i = 0; i < 2; i++) {
       const h = c.take(3, 6);
       if (h) k.at(h.x, h.top, h.z, c.r() * 6.28, 0.9, () => P.cottage(k, '#f3e6cf', '#e0683a', c.hurt(910 + i)));
     }
-    scatter(c, 16, 2, 7, (i) => {
+    scatter(c, 5, 3, 7, (i) => {
       const burnt = c.hurt(i);
       if (burnt && i % 3 === 0) P.stump(k);
       else P.pine(k, { leaf: tone('#4f9a3c', (hash(i, 2) - 0.5) * 0.06), burnt, nest: burnt ? null : nestState(c, i) });

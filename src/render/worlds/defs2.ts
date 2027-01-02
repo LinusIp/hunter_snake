@@ -39,8 +39,6 @@ const NIGHT: WorldStyle = {
   life: [{ kind: 'wisp', count: 18, colors: ['#fde68a', '#c4b5fd', '#a5f3fc'], r: [9.5, 15], y: [0, 2.5] }],
   dress: (c) => {
     const { k } = c;
-    const cs = c.take(2, 4, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#5b5a7e', roof: '#6d28d9', banner: '#a855f7', door: '#c4b5fd', burnt: c.hurt(900) }));
     scatter(c, 14, 2, 7, (i) => (c.hurt(i) ? P.pine(k, { leaf: '#000', burnt: true }) : P.pine(k, { leaf: tone('#3b3f8a', (i % 3) * 0.03), nest: nestState(c, i) })), { scale: [0.8, 1.3] });
     scatter(c, 10, 1, 5, (i) => P.mushroom(k, ['#a78bfa', '#67e8f9', '#f0abfc'][i % 3] as string, 1.3 + (i % 2) * 0.6, true));
     scatter(c, 5, 2, 5, () => P.lanternPost(k, '#2a2440', '#fde68a', 1.3));
@@ -106,19 +104,6 @@ const DESERT: WorldStyle = {
         if (cell && c.ruin < 0.6) k.at(cell.x, c.lake.level - 0.005, cell.z, i, 1, () => P.lilypad(k, 1, '#f9a8d4'));
       }
     }
-    const cs = c.take(2, 4, { size: 2, back: true });
-    if (cs)
-      k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1, () => {
-        k.block('#e8b878', 0, 0, 0, 1.6, 1.0, 1.1, { b: 0.08 });
-        k.dome('#f5f0e6', 0, 1.0, 0, 0.55, 0.65, 0.55, { seg: 14 });
-        k.ball('#fbbf24', 0, 1.72, 0, 0.08, 0.1, 0.08, { mat: 'gloss', seg: 8 });
-        for (const sx of [-0.85, 0.85]) {
-          k.cyl('#e8b878', sx, 0.9, -0.2, 0.2, 0.24, 1.8, { seg: 10 });
-          k.dome(c.hurt(901) ? '#5a4a3a' : '#dc2626', sx, 1.8, -0.2, 0.26, 0.35, 0.26, { seg: 10 });
-        }
-        k.block('#7c2d12', 0, 0, 0.56, 0.36, 0.6, 0.02, { b: 0.3 });
-        k.torus('#c98a4d', 0, 0.6, 0.56, 0.18, 0.04, { arc: Math.PI, seg: 10 });
-      });
     scatter(c, 6, 2, 7, (i) => P.palm(k, { leaf: '#5aa33f', burnt: c.hurt(20 + i), lean: 0.1 + (i % 3) * 0.08 }), { scale: [0.8, 1.15] });
     scatter(c, 8, 1, 6, (i) => (i % 2 ? P.cactus(k, '#5f9a45', 0.9 + (i % 3) * 0.2) : P.barrelCactus(k, '#6aa84f')));
     scatter(c, 5, 2, 5, (i) => {
@@ -170,8 +155,6 @@ const FROZEN: WorldStyle = {
   life: [{ kind: 'bird', count: 5, colors: ['#1e293b'], r: [11, 18], y: [4, 8] }],
   dress: (c) => {
     const { k } = c;
-    const cs = c.take(2, 4, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#cfe4f5', roof: '#38bdf8', banner: '#0c4a6e', door: '#bae6fd', burnt: c.hurt(900) }));
     scatter(c, 16, 2, 7, (i) => (c.hurt(i) && i % 3 === 0 ? P.stump(k, '#6b4a2b', '#f4f9ff') : P.pine(k, { leaf: tone('#2f6a63', (i % 3) * 0.03), snow: true, burnt: c.hurt(i), nest: nestState(c, i) })), { scale: [0.8, 1.3] });
     scatter(c, 2, 2, 5, () => P.igloo(k));
     scatter(c, 6, 1, 6, () => P.rock(k, '#a9bfd3'));
@@ -221,8 +204,6 @@ const VOLCANO: WorldStyle = {
   life: [{ kind: 'spark', count: 24, colors: ['#ffb020', '#ff6a1a'], r: [8.5, 14], y: [-0.5, 2.5], speed: 1.2 }],
   dress: (c) => {
     const { k } = c;
-    const cs = c.take(2, 4, { size: 2, back: true });
-    if (cs) k.at(cs.x + 0.5, cs.top, cs.z + 0.5, Math.atan2(cs.x, cs.z) + Math.PI, 1.05, () => P.castle(k, { wall: '#2a1d1a', roof: '#dc2626', banner: '#ff6a1a', door: '#ff8a1a', burnt: c.hurt(900) }));
     scatter(c, 12, 1, 6, (i) => {
       k.cone('#1c1412', 0, 0.5 + (i % 3) * 0.25, 0, 0.28, 1 + (i % 3) * 0.5, { seg: 5, flat: true, mat: 'gloss' });
       k.cone('#241614', 0.25, 0.3, 0.1, 0.18, 0.6, { seg: 5, flat: true, mat: 'gloss', rz: -0.3 });
@@ -235,13 +216,6 @@ const VOLCANO: WorldStyle = {
   },
   backdrop: (c) => {
     const f = c.far;
-    // the volcano behind, with a glowing crater and a smoke plume
-    f.at(0, -14, -48, 0, 1, () => {
-      f.cone('#2a1612', 0, 14, 0, 26, 30, { seg: 10, flat: true });
-      f.cyl('#ff5a10', 0, 28.2, 0, 5, 5, 0.5, { seg: 12, mat: 'glow', glow: 1.6 });
-      for (let i = 0; i < 5; i++) f.box('#ff5a10', Math.cos(i * 1.3) * 8, 18 - i * 2, 10 + i, 0.6, 9, 0.4, { mat: 'glow', glow: 1.5, rz: Math.cos(i) * 0.4, b: 0.1 });
-      for (let i = 0; i < 7; i++) f.ball('#4a3a36', Math.sin(i * 0.7) * 3, 33 + i * 4, -i * 1.5, 4 + i * 0.8, 3 + i * 0.5, 4 + i * 0.8, { seg: 10, noAo: true });
-    });
     peaks(c, 10, 30, 55, -12, (ff, i) => ff.cone('#241614', 0, 6, 0, 5 + hash(i, 4) * 4, 12 + hash(i, 5) * 8, { seg: 6, flat: true }), 0.9);
     // a lava sea far below
     f.cyl('#ff4a0a', 0, -18, 0, 100, 100, 0.4, { seg: 24, mat: 'glow', glow: 0.9 });
@@ -285,8 +259,6 @@ const JUNGLE: WorldStyle = {
   ],
   dress: (c) => {
     const { k } = c;
-    const id = c.take(2, 4, { size: 2, back: true });
-    if (id) k.at(id.x + 0.5, id.top, id.z + 0.5, Math.atan2(id.x, id.z) + Math.PI, 1.2, () => P.idol(k, '#9aa68a', '#5d9e3e'));
     scatter(c, 12, 2, 7, (i) => (c.hurt(i) ? (i % 2 ? P.stump(k) : P.logs(k)) : P.palm(k, { leaf: tone('#3f8f3a', (i % 3) * 0.04), lean: 0.15 + (i % 3) * 0.1, coco: i % 2 === 0 })), { scale: [0.9, 1.35] });
     scatter(c, 6, 3, 7, (i) => (c.hurt(40 + i) ? P.stump(k) : P.roundTree(k, { leaf: '#2f7f3a', trunk: '#5a4030', nest: nestState(c, i) })), { scale: [1.1, 1.5] });
     scatter(c, 12, 1, 5, (i) => P.fern(k, tone('#4f9a3c', (i % 3) * 0.04), 1.1 + (i % 2) * 0.4));
@@ -299,12 +271,6 @@ const JUNGLE: WorldStyle = {
   },
   backdrop: (c) => {
     const f = c.far;
-    // a stepped pyramid in the haze
-    f.at(0, -16, -42, 0, 1, () => {
-      for (let i = 0; i < 6; i++) f.box(tone('#6f7c62', i * 0.02), 0, 2 + i * 3.5, 0, 28 - i * 4.4, 3.5, 28 - i * 4.4, { b: 0.05 });
-      f.box('#4f5a44', 0, 23, 0, 3, 3, 3, { b: 0.1 });
-      f.box('#2f3a28', 0, 11, 14.1, 3, 14, 0.2, { b: 0.1 });
-    });
     ring(c, 18, 24, 48, (i, x, z) => c.far.at(x, -12 + hash(i, 2) * 4, z, hash(i, 3) * 6, 2.2 + hash(i, 4) * 1.5, () => (i % 3 ? P.roundTree(f, { leaf: '#1f6f3a', trunk: '#4a3020' }) : P.palm(f, { leaf: '#2f7f3a' }))));
     f.cyl('#1f5a35', 0, -13, 0, 90, 90, 0.5, { seg: 24 });
   },

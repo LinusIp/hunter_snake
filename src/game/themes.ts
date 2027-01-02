@@ -115,7 +115,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   // ---- new biomes
   JUNGLE: {
     id: 'JUNGLE', name: 'Emerald Jungle',
-    art: { skyTop: '#2f6b45', skyHorizon: '#9fd3a0', boardA: '#5aa65a', boardB: '#4f9950', trim: '#4a3420', key: '#fff4cf', keyIntensity: 1.76, fillSky: '#bfe8c0', fillGround: '#3f7d3a', fillIntensity: 0.64, rim: '#c8ff9a', rimIntensity: 1.2, exposure: 1.0 },
+    art: { skyTop: '#3fa7bd', skyHorizon: '#f2efc6', boardA: '#5aa65a', boardB: '#4f9950', trim: '#4a3420', key: '#ffefc0', keyIntensity: 2.05, fillSky: '#dcf1e4', fillGround: '#8a9455', fillIntensity: 0.75, rim: '#c8ff9a', rimIntensity: 1.2, exposure: 1.0 },
     sky: '#14532d', ground: '#3f7d3a', grid: '#22c55e',
     ambientIntensity: 0.75, lightColor: '#dcfce7', sunColor: '#fef9c3', sunPosition: [-30, 25, -40],
     fogColor: '#1a4d2e', fogNear: 14, fogFar: 55, treeColor: '#15803d', hillColor: '#166534', prop: 'palm',
