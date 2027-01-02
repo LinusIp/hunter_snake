@@ -69,7 +69,7 @@ export interface SculptColors {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; roughness?: number; metalness?: number; sheen?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; roughness?: number; metalness?: number; sheen?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
@@ -89,9 +89,10 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
         // light bouncing inside a crease keeps the clay's own colour: darken towards a saturated shade
         clayC *= mix(clayC * 0.75 + 0.12, vec3(1.0), smoothstep(0.05, 0.78, occ));
         diffuseColor.rgb *= clayC;`)
+      .replace('#include <emissivemap_fragment>', o.glow ? `#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayC * vec3(1.0, 0.62, 0.36) * ${o.glow.toFixed(3)} * (0.75 - 0.5 * normal.y) * (1.0 - vRegion.g) * (0.3 + 0.7 * occ);` : '#include <emissivemap_fragment>')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;');
   };
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}`;
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}`;
   return m;
 }
 
@@ -106,10 +107,13 @@ export interface EyePaint {
   slit?: boolean;
   /** iris radius and pupil size, as fractions of the painted disc */
   size?: number;
+  /** round pupils: where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
+  look?: [number, number];
 }
 const eyeTex = new Map<string, THREE.CanvasTexture>();
 /** The eye as painted in the concept: a luminous ball, a ringed iris with a soft lower glow, pupil, catch lights. */
-export function eyeTexture(p: EyePaint): THREE.Texture {
+export function eyeTexture(p: EyePaint, side = 1): THREE.Texture {
+  if (!p.slit) return roundEye(p, side);
   const key = JSON.stringify(p);
   const hit = eyeTex.get(key);
   if (hit) return hit;
@@ -156,6 +160,80 @@ export function eyeTexture(p: EyePaint): THREE.Texture {
   g.beginPath();
   g.arc(C + R * 0.34, C - R * 0.5, R * 0.09, 0, Math.PI * 2);
   g.fill();
+  g.filter = 'none';
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  eyeTex.set(key, t);
+  return t;
+}
+
+/**
+ * The feathered dragons' eye (docs/concepts/03-phoenix.webp): an off-white ball in the lid's shade, a tall iris
+ * dark above and glowing below, a big oval pupil and two catch lights. The lights fall the same way in both
+ * eyes, so the mirrored one (`side` -1) gets its own painting.
+ */
+function roundEye(p: EyePaint, side: number): THREE.Texture {
+  const key = `${JSON.stringify(p)}${side}`;
+  const hit = eyeTex.get(key);
+  if (hit) return hit;
+  const S = 1024;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const [lx, ly] = p.look ?? [0, 0];
+  const R = S * (p.size ?? 0.19);
+  // +x on the canvas is towards the nose
+  const X = S / 2 + lx * S;
+  const Y = S / 2 + ly * S;
+  const oval = (x: number, y: number, rx: number, ry: number, fill: string | CanvasGradient, blur = 2, tilt = 0) => {
+    g.filter = blur ? `blur(${blur}px)` : 'none';
+    g.fillStyle = fill;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+    g.fill();
+  };
+  const ball = g.createLinearGradient(0, S * 0.24, 0, S * 0.78);
+  ball.addColorStop(0, p.ball[1]);
+  ball.addColorStop(0.35, p.ball[0]);
+  ball.addColorStop(1, p.ball[0]);
+  g.fillStyle = ball;
+  g.fillRect(0, 0, S, S);
+  const H = R * 1.2;
+  oval(X, Y, R * 1.03, H * 1.025, p.rim, 2);
+  const ir = g.createLinearGradient(0, Y - H, 0, Y + H);
+  ir.addColorStop(0, p.rim);
+  ir.addColorStop(0.3, p.iris[1]);
+  ir.addColorStop(0.62, p.iris[1]);
+  ir.addColorStop(1, p.iris[0]);
+  oval(X, Y, R * 0.97, H * 0.975, ir, 2);
+  // light pooling in the lower half of the iris
+  g.save();
+  g.beginPath();
+  g.ellipse(X, Y, R * 0.96, H * 0.965, 0, 0, Math.PI * 2);
+  g.clip();
+  const pool = g.createRadialGradient(X - R * 0.15, Y + H * 0.8, 0, X - R * 0.15, Y + H * 0.8, R * 1.15);
+  pool.addColorStop(0, p.iris[0]);
+  pool.addColorStop(0.3, p.iris[0]);
+  pool.addColorStop(1, `${p.iris[0]}00`);
+  oval(X, Y, R, H, pool, 0);
+  g.restore();
+  oval(X + R * 0.05, Y - H * 0.02, R * 0.64, H * 0.67, p.pupil, 3);
+  // the brow's shade over the top of the eye
+  const shade = g.createLinearGradient(0, S * 0.24, 0, S * 0.5);
+  shade.addColorStop(0, p.rim);
+  shade.addColorStop(1, `${p.rim}00`);
+  g.globalAlpha = 0.75;
+  g.fillStyle = shade;
+  g.filter = 'none';
+  g.fillRect(0, 0, S, S * 0.5);
+  g.globalAlpha = 1;
+  oval(X + R * (side > 0 ? 0.4 : -0.02), Y - H * 0.3, R * 0.17, H * 0.18, '#fff6ea', 1.5, side * 0.15);
+  if (side > 0) {
+    g.globalAlpha = 0.75;
+    oval(X - R * 0.46, Y - H * 0.48, R * 0.19, H * 0.15, '#e39452', 2);
+    g.globalAlpha = 1;
+  }
   g.filter = 'none';
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

@@ -12,6 +12,8 @@ export interface DragonSpec {
   plate: SculptColors;
   bone: SculptColors;
   web: SculptColors;
+  /** lines drawn on the softer head: lash (top), lips (under), nostrils (cavity), brow dashes (accent) */
+  ink?: SculptColors;
   eye: EyePaint;
   eyeAt: { p: V3; r: V3; yaw: number };
   breath: string[];
@@ -19,6 +21,8 @@ export interface DragonSpec {
   ice?: boolean;
   /** feather wings, crest, ear fans and tail plume instead of the bat's: quill, middle and tip colours */
   feathers?: [string, string, string];
+  /** the head's own leaves, when they differ from the wings' */
+  crest?: [string, string, string];
   horned?: boolean;
   blossom?: boolean;
   /** wing arm colours, root and tip */
@@ -51,18 +55,22 @@ export const GLACIER: DragonSpec = {
 export const PHOENIX: DragonSpec = {
   ...CRIMSON,
   head: 'phoenix-head',
-  clay: { top: '#ee7a35', under: '#f6bd4e', cavity: '#5a2410', accent: '#a83a18' },
+  clay: { top: '#ec7419', under: '#f4b452', cavity: '#8a3a10', accent: '#ffb974' },
   body: { top: '#e2501f', under: '#f5bb45', cavity: '#7a2a0c' },
-  eye: { ball: ['#fff3da', '#d9b98a'], iris: ['#e8862a', '#7a3208'], rim: '#3a1505', pupil: '#1a0803', size: 0.36 },
-  eyeAt: { p: [0.385, 0.1, -0.335], r: [0.175, 0.225, 0.17], yaw: -0.22 },
+  ink: { top: '#2b0d06', under: '#6e2410', cavity: '#b3480f', accent: '#c04214' },
+  eye: { ball: ['#e0d2bc', '#a8825f'], iris: ['#ea8812', '#c2480a'], rim: '#3a1005', pupil: '#1a0703', size: 0.19, look: [0.072, 0.015] },
+  eyeAt: { p: [0.29, 0.1, -0.225], r: [0.195, 0.235, 0.1], yaw: -0.55 },
   feathers: ['#d8341a', '#f2701f', '#ffc340'],
+  crest: ['#c43010', '#ee6a10', '#ffdc46'],
   arm: ['#e8622a', '#c42e1c'],
   breath: ['#fff7c2', '#ffd04a', '#ff8a1a', '#ff4d1a', '#a82c10'],
   particles: 'embers',
 };
 export const SHADOW: DragonSpec = {
   ...PHOENIX,
-  clay: { top: '#35323d', under: '#35323d', cavity: '#121016', accent: '#121016' },
+  clay: { top: '#35323d', under: '#35323d', cavity: '#121016' },
+  ink: { top: '#121016', under: '#121016', cavity: '#121016', accent: '#121016' },
+  crest: undefined,
   body: { top: '#34313c', under: '#8a35c8', cavity: '#15121a' },
   horn: { top: '#3a3641', under: '#2c2933', cavity: '#121016', accent: '#4a4553' },
   eye: { ball: ['#f3e2ff', '#b98ad0'], iris: ['#ff5fe0', '#8a1fae'], rim: '#3a0850', pupil: '#16041f', size: 0.36 },
@@ -74,7 +82,9 @@ export const SHADOW: DragonSpec = {
 };
 export const SAKURA: DragonSpec = {
   ...PHOENIX,
-  clay: { top: '#f3a3bd', under: '#fbe9e6', cavity: '#7a2c44', accent: '#a82848' },
+  clay: { top: '#f3a3bd', under: '#fbe9e6', cavity: '#7a2c44' },
+  ink: { top: '#3a1020', under: '#7a2c44', cavity: '#b04a66', accent: '#a82848' },
+  crest: undefined,
   body: { top: '#e27aa0', under: '#f6e6e4', cavity: '#9a4464' },
   horn: { top: '#eda4b4', under: '#e58fa6', cavity: '#b8607a', accent: '#d9788f' },
   feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
@@ -86,7 +96,9 @@ export const SAKURA: DragonSpec = {
 };
 export const JADE: DragonSpec = {
   ...PHOENIX,
-  clay: { top: '#2aa070', under: '#c3bd5a', cavity: '#123c26', accent: '#d9a63e' },
+  clay: { top: '#2aa070', under: '#c3bd5a', cavity: '#123c26' },
+  ink: { top: '#0e2a1a', under: '#123c26', cavity: '#3c6a34', accent: '#d9a63e' },
+  crest: undefined,
   body: { top: '#1f8a5c', under: '#6cc98a', cavity: '#b98a30' },
   horn: { top: '#d09a3e', under: '#c08a32', cavity: '#7a5218', accent: '#e6b85a' },
   feathers: ['#1d8a5c', '#3fb878', '#b8dc7a'],
