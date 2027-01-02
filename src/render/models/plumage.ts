@@ -15,7 +15,7 @@ function along(pts: Pt[], n: number): THREE.Vector2[] {
 const COLS = [-1, -0.965, -0.86, -0.5, -0.09, 0, 0.09, 0.5, 0.86, 0.965, 1];
 const ROWS = 16;
 /** Builds thick, rounded blades from their traced outlines; `at` places a blade's point (x, y, height) in the mesh. */
-function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0): THREE.BufferGeometry {
+export function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0): THREE.BufferGeometry {
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -101,7 +101,7 @@ function blades(list: Blade[], thick: number, at: (x: number, y: number, h: numb
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** A soft light round the blades that end bright: flat skirts that fade out from their edges. */
-function halo(list: Blade[], reach: number, at: (x: number, y: number, h: number) => V): THREE.BufferGeometry {
+export function halo(list: Blade[], reach: number, at: (x: number, y: number, h: number) => V): THREE.BufferGeometry {
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];

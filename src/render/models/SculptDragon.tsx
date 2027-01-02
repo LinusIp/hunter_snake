@@ -333,8 +333,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       <instancedMesh ref={contact} args={[CONTACT, spec.particles === 'embers' ? emberContact() : contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
       {spec.particles === 'embers' && !low && <instancedMesh ref={fire} args={[CONTACT, fireMat(), MAX]} frustumCulled={false} />}
       {trail && <SnakeTrail trail={trail} source={tail} always={calm} />}
-      <mesh ref={spike} geometry={spec.feathers ? tailPlume() : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow>
-        {spec.feathers && !low && <mesh geometry={plumeHalo()} material={M.halo} renderOrder={2} />}
+      <mesh ref={spike} geometry={spec.feathers ? kin?.plume?.feathers() ?? tailPlume() : spec.ice ? iceSpike() : parts.body.spike} material={spec.feathers ? M.feather : spec.ice ? iceMat() : M.plate} castShadow receiveShadow>
+        {spec.feathers && !low && <mesh geometry={kin?.plume?.halo() ?? plumeHalo()} material={M.halo} renderOrder={2} />}
         {spec.ice && !low && <mesh geometry={iceHalo('spike', iceSpike, 0.08)} material={iceHaloMat()} />}
       </mesh>
       <group ref={headRef}>
@@ -372,13 +372,14 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         {children}
       </group>
       {spec.particles && !low && <FloatCloud pose={cloud} kind={spec.particles} />}
+      {spine && kin?.Air && <kin.Air low={!!low} />}
       <group ref={wings}>
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
             <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={spec.feathers ? 0.94 : spine ? 1 : 0.85}>
-              <mesh geometry={spec.feathers ? wingArm(i > 0) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} castShadow receiveShadow />
-              <mesh geometry={spec.feathers ? featherWing(i > 0) : parts.wing.membrane} material={spec.feathers ? M.feather : M.web} castShadow receiveShadow />
-              {spec.feathers && !low && <mesh geometry={wingHalo(i > 0)} material={M.halo} renderOrder={2} />}
+              <mesh geometry={spec.feathers ? kin?.wing?.arm(i > 0) ?? wingArm(i > 0) : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} castShadow receiveShadow />
+              <mesh geometry={spec.feathers ? kin?.wing?.feathers(i > 0) ?? featherWing(i > 0) : parts.wing.membrane} material={spec.feathers ? M.feather : M.web} castShadow receiveShadow />
+              {spec.feathers && !low && <mesh geometry={kin?.wing?.halo(i > 0) ?? wingHalo(i > 0)} material={M.halo} renderOrder={2} />}
             </group>
           </group>
         ))}

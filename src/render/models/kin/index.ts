@@ -15,12 +15,19 @@ export interface Kin {
   /** the crest and the ear fans, when they are not the shared ones; drawn in the spec's `crest` colours (leafClay) */
   crest?(): THREE.BufferGeometry;
   ears?(): THREE.BufferGeometry;
+  /** the feathered wing, its arm and its halo, and the tail's plume, when they are not the shared ones (same frames as in plumage.ts) */
+  wing?: { feathers(far: boolean): THREE.BufferGeometry; arm(far: boolean): THREE.BufferGeometry; halo(far: boolean): THREE.BufferGeometry };
+  plume?: { feathers(): THREE.BufferGeometry; halo(): THREE.BufferGeometry };
   /** whatever else the head wears: brows, blossoms, gold. Drawn inside the head's group. */
   Head?: React.FC<{ low: boolean }>;
   /** an ornament on body blocks, in the block's own unit space (x across, +y its back, -y its belly, +z the tail) */
   trim?: { geometry(): THREE.BufferGeometry; material(low: boolean): THREE.Material; /** which blocks wear it, from the neck */ on(i: number, count: number): boolean };
   /** how it stands on its card */
   pose: Spine;
+  /** what hangs in the air round that pose, drawn in the pose's own space */
+  Air?: React.FC<{ low: boolean }>;
+  /** the card's camera: yaw, pitch, the point it looks at, and the height of the frame (FitCam's &cam=) */
+  card?: [number, number, number, number, number, number];
 }
 export const KIN = { shadow, sakura, jade } satisfies Record<string, Kin>;
 export type KinName = keyof typeof KIN;

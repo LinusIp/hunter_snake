@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
+import { KIN, type Kin } from './kin/index.ts';
 import { SculptDragon, useDragonParts, type Spine } from './SculptDragon.tsx';
 import { POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './poses.ts';
 import { standing } from './ShopPose.tsx';
@@ -27,7 +28,9 @@ export function FitCam({ view }: { view: string }) {
   const { camera } = useThree();
   useEffect(() => {
     // &cam=yaw,pitch,x,y,z,height looks from anywhere else: the top, the back, a close-up
-    const free = new URLSearchParams(location.search).get('cam')?.split(',').map(Number);
+    const q = new URLSearchParams(location.search);
+    const kin = DRAGONS[q.get('skin') ?? '']?.kin;
+    const free = q.get('cam')?.split(',').map(Number) ?? (view === 'sheet-card' && kin ? (KIN[kin] as Kin).card : undefined);
     const [yaw, pitch, at, h, fov = 20]: (typeof FRAMES)[string] = free ? [free[0]!, free[1]!, [free[2]!, free[3]!, free[4]!], free[5]!] : (FRAMES[view] ?? FRAMES.front!);
     const c = camera as THREE.PerspectiveCamera;
     c.fov = fov;
