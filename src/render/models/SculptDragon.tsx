@@ -313,7 +313,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       for (let i = 0; i < count; i++) {
         const k = links[i]!;
         const near = Math.max(0, 1 - (k.p.y + 0.5 - k.w * 0.5) * 2.2);
-        const wide = k.w * (cushions ? 2.1 : 1.5) * near;
+        const wide = k.w * (cushions ? 2.1 * (i < 12 ? 1 : 0) : 1.5) * near;
         contact.current.setMatrixAt(i, tmp.m.makeScale(wide, 1, wide).setPosition(k.p.x, -0.485, k.p.z));
       }
       contact.current.count = count;
