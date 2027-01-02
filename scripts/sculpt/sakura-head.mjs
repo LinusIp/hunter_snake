@@ -28,6 +28,8 @@ function lump(x, y, z) {
   let d = roundBox(x / wide, y - 0.085 - 0.01 * ss(-0.05, -0.4, z) * ss(-0.05, -0.25, y) + 0.07 * ss(-0.05, -0.45, z) * ss(0.2, 0.45, y), z + 0.03 + (0.12 * ss(0, 0.6, y) + 0.07 * ss(0, -0.3, y)) * back, 0.49, 0.385, 0.44, 0.22);
   // full cheeks under the eyes
   d = smin(d, ellipsoid(x - 0.29, y + 0.135, z + 0.2, 0.2, 0.19, 0.24), 0.2);
+  // ...that run on round into a deep soft jaw
+  d = smin(d, ellipsoid(x - 0.3, y + 0.135, z - 0.02, 0.215, 0.205, 0.3), 0.1);
   // the plane each eye sits in
   const [a, b, c] = eyeSpace(x, y, z);
   d = smax(d, c - 0.3 * Math.max(0, Math.hypot(a, b * 0.9) - 0.16), 0.05);
@@ -68,7 +70,7 @@ export function paint(X, y, z) {
   // the pink runs down the bridge to just above the nostrils; beside it the cream climbs round the eyes and
   // cheeks; the nape is pink down to the neck
   const beside = ss(0.13, 0.17, x);
-  const line = mix(mix(-0.035, 0.05, ss(-0.2, 0.1, z)), mix(0.15, -0.02, ss(-0.25, 0.12, z)), beside) - 0.4 * ss(0.22, 0.42, z) * ss(0.46, 0.3, x);
+  const line = mix(mix(0.0, 0.05, ss(-0.2, 0.1, z)), mix(0.15, 0.09, ss(-0.25, 0.12, z)), beside) - 0.4 * ss(0.22, 0.42, z) * ss(0.46, 0.3, x);
   const soft = mix(0.018, 0.12, Math.max(beside, ss(-0.2, 0.1, z)));
   const low = ss(line + soft, line - soft, y);
   // a deeper rose over the eyes, beside the bridge and at the temples, as if the light came from the brow
@@ -76,7 +78,7 @@ export function paint(X, y, z) {
   const beside2 = 0.55 * ss(0.15, 0.19, x) * ss(0.27, 0.21, x) * ss(0.0, 0.1, y) * ss(0.3, 0.2, y) * ss(-0.1, -0.25, z);
   const temple = ss(0.33, 0.44, x) * ss(-0.2, -0.05, z) * ss(0.5, 0.25, y);
   const dusk = Math.max(0.5 * over, 0.4 * beside2, 0.45 * temple, 0.4 * ss(0.05, 0.35, z));
-  const shine = Math.max(0.85 * ss(0.4, 0.12, Math.hypot(x * 0.8, y - 0.37, (z + 0.36) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
+  const shine = Math.max(ss(0.46, 0.16, Math.hypot(x * 0.8, (y - 0.4) * 1.1, (z + 0.3) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
   return [low, Math.max(deep, dusk), z < -0.2 ? shine : 0];
 }
 
@@ -90,10 +92,10 @@ export function inkAt(X, y, z) {
   const e = ring(a, b);
   const up = b / Math.hypot(a, b, 1e-6);
   // the heavy upper lash; `lines` draws the hairline under the eye
-  const heavy = ss(a > 0 ? -0.15 : -0.35, 0.6, up);
+  const heavy = ss(a > 0 ? 0 : -0.35, 0.6, up);
   const lid = smax(Math.max(-0.002 - 0.027 * heavy - e, e - 0.005 * heavy, -c - 0.07), l - 0.007, 0.006) + (heavy < 0.04 ? 1 : 0);
   const fl = (p, q, r0) => limb(a, b, 0, [...p, 0], [...q, 0], r0, 0.002);
-  const flick = smax(fl([0.1, 0.104], [0.146, 0.142], 0.021), on, 0.006) + (z > 0 ? 1 : 0);
+  const flick = smax(fl([0.1, 0.104], [0.16, 0.15], 0.021), on, 0.006) + (z > 0 ? 1 : 0);
   // two short dabs of the brush, the lower one fuller
   const dash = smax(smin(ellipsoid(...turn(x - 0.226, y - 0.27, 0.45), 0, 0.022, 0.034, 1), ellipsoid(...turn(x - 0.252, y - 0.308, 0.9), 0, 0.017, 0.028, 1), 0.012), on, 0.006) + (z > 0 ? 1 : 0);
   const nose = smax(nostril(x, y, z + 0.0) - 0.002, Math.abs(l + 0.012) - 0.006, 0.004);
@@ -104,7 +106,7 @@ export const ink = (x, y, z) => inkAt(x, y, z)[0];
 export const inkPaint = (x, y, z) => { const k = inkAt(x, y, z)[1]; return [k === 3 ? 1 : 0, 0, k === 1 ? 1 : 0]; };
 
 /** sweeps a fine round line of radius r along points on the clay, tapering at the ends; region r */
-function sweep(line, r0, taper, paint = [255, 0, 0, 255]) {
+function sweep(line, r0, taper, paint = [255, 0, 0, 255], thin = () => 1) {
   const N = line.length - 1;
   const M = 6;
   const position = [];
@@ -120,7 +122,7 @@ function sweep(line, r0, taper, paint = [255, 0, 0, 255]) {
     const t = b.map((c, k) => c - a[k]);
     const n = unit([f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)]);
     const s = unit([t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]]);
-    const r = r0 * Math.sqrt(Math.min(1, (Math.min(i, N - i) + 0.3) / taper));
+    const r = r0 * thin(i / N) * Math.sqrt(Math.min(1, (Math.min(i, N - i) + 0.3) / taper));
     for (let k = 0; k < M; k++) {
       const w = (k / M) * Math.PI * 2;
       const d = [0, 1, 2].map((c) => s[c] * Math.cos(w) + n[c] * Math.sin(w));
@@ -145,7 +147,7 @@ export function lines() {
   const run = [0];
   for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(...fine[i].map((c, k) => c - fine[i - 1][k])));
   const N = 110;
-  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0057, 16)];
+  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0066, 16, undefined, (t) => mix(0.42, 1, ss(0.2, 0.5, t)))];
   for (const side of [1, -1]) {
     const under = Array.from({ length: 49 }, (_, i) => {
       const w = mix(0.05, -Math.PI - 0.35, i / 48);
@@ -157,7 +159,7 @@ export function lines() {
       const [x, y, z] = p(c - 0.002);
       return [x * side, y, z];
     });
-    out.push(sweep(under, 0.003, 10, [0, 255, 0, 255]));
+    out.push(sweep(under, 0.0042, 10, [0, 255, 0, 255]));
   }
   return out;
 }

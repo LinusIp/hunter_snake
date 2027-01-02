@@ -10,7 +10,7 @@ import { card, TOWARDS, UNIT } from './sakura-pose.ts';
 const HUNG: [number, number, number, number][] = [
   [26.5, 31.5, -0.5, 10.5], [137.5, 122.5, 0.2, 10.5], [17, 92, -0.3, -4.6], [18.5, 137, 0.4, -4], [126, 136, 0.5, -4.4], [128.5, 151.5, 0.3, -5.5], [118.5, 110.5, 0.2, -1.7], [27, 148, -0.6, -2.5],
   // behind the dragon, for whoever walks round it
-  [107, 63, -2.6, 8], [112, 90, -2.9, 9], [95, 130, -3, -5], [140, 40, -2.4, -4.5], [35, 75, -2.7, -5],
+  [107, 68, -2.6, 8], [108, 84, -2.9, 9], [95, 140, -3, -5], [118, 84, -2.4, -4.5], [90, 125, -2.7, -5],
 ];
 /** the same as the poses list them: x, y, z, size (negative for a petal), turn */
 export const DRIFT = HUNG.map(([x, y, d, r], i): [number, number, number, number, number] => [...(card(x, y, d).toArray() as V3), r * UNIT, i * 2.4]);

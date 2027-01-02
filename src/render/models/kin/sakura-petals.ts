@@ -109,7 +109,7 @@ export function blossom(tint = PINK, rows = 9, stamens = true, low = false): THR
     const at = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     // every other petal lies a little higher, so that they overlap without fighting
     const y = [0, 0.035, 0.01, 0.045, 0.02][i]!;
-    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.1, 0.26, 0.345, 0.3, 0.13], face: [0, 1, 0], tint, thick: 0.075, cup: 0.22, notch: 0.05, blunt: 0.84, rows }, low));
+    parts.push(petal({ line: [at(0.03, y), at(0.36, 0.09 + y), at(0.7, 0.15 + y), at(1, 0.13 + y)], half: [0.1, 0.29, 0.385, 0.33, 0.14], face: [0, 1, 0], tint, thick: 0.075, cup: 0.2, notch: 0.05, blunt: 0.84, rows }, low));
   }
   parts.push(bead([0, 0.05, 0], [0.1, 0.07, 0.1], '#b02848', low ? 5 : 8));
   if (stamens && !low) for (let i = 0; i < 5; i++) {

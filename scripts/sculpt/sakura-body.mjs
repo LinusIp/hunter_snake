@@ -4,8 +4,8 @@
 import { clamp, mix, ss } from './sdf.mjs';
 
 const SEAM = -0.165; // where back and belly meet, as the clay paints it
-const ROLL = 0.11; // how far each end rolls over along the block...
-const DROP = 0.07; // ...and how deep
+const ROLL = 0.1; // how far each end rolls over along the block...
+const DROP = 0.055; // ...and how deep
 const bar = (x, y) => {
   const r = y > 0 ? 0.37 : 0.33;
   const a = Math.abs(x) - 0.488 + r, b = Math.abs(y) - 0.495 + r;
@@ -47,7 +47,7 @@ export function blockMesh(low = false) {
     r += 0.014 * (1 - (z / 0.5) ** 2) - DROP * k - 0.026 * crease;
     position.push(c * r, s * r, z);
     const shoulder = Math.max(0.5 * ss(0.32, 0.37, Math.abs(z)) * ss(0.42, 0.39, Math.abs(z)), ss(0.02, 0.05, off) * ss(0.13, 0.06, off) * 0.8);
-    color.push(0, 0, Math.round(255 * shoulder), Math.round(255 * clamp(1 - 0.55 * ss(0.415, 0.475, Math.abs(z)) - 0.3 * crease)));
+    color.push(0, 0, Math.round(255 * shoulder), Math.round(255 * clamp(1 - 0.4 * ss(0.43, 0.48, Math.abs(z)) - 0.3 * crease)));
   }
   for (let n = 0; n < N - 1; n++) for (let i = 0; i < M; i++) {
     const [a, b] = [n * M + i, n * M + ((i + 1) % M)];
