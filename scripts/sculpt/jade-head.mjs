@@ -6,11 +6,11 @@ export const SLOT = 0.042;
 /** the eye opening: its middle on the surface, which way it looks out, and its half width and height */
 export const EYE = [0.338, 0.1, -0.312];
 export const EYE_OUT = 0.55;
-export const EYE_R = [0.157, 0.178];
+export const EYE_R = [0.15, 0.168];
 /** the upper lid: level over the outer half, then falling towards the nose (the eye's own axes) */
-const lidAt = (a) => 0.15 - 0.125 * Math.max(0, (0.05 - a) / 0.21) ** 1.5;
+const lidAt = (a) => 0.138 - 0.11 * Math.max(0, (0.05 - a) / 0.2) ** 1.4;
 /** the smile, seen from the front: almost level under the nose, then steeply up to the corners */
-const SMILE = [[-0.085, -0.243], [0, -0.236], [0.085, -0.243], [0.15, -0.232], [0.22, -0.188], [0.29, -0.118], [0.35, -0.128]];
+const SMILE = [[-0.085, -0.246], [0, -0.24], [0.085, -0.246], [0.15, -0.24], [0.22, -0.216], [0.29, -0.166], [0.345, -0.185]];
 const smile = (x) => {
   const i = Math.max(1, SMILE.findIndex((k) => x < k[0]) - 1);
   const [a, b, c, d] = [SMILE[i - 1], SMILE[i], SMILE[Math.min(i + 1, 6)], SMILE[Math.min(i + 2, 6)]];
@@ -36,7 +36,7 @@ function lump(x, y, z) {
   // the bridge: a flat ridge from the forehead down to the tip of the nose
   d = smin(d, roundBox(x, y - 0.13, z + 0.34 - 0.4 * (y - 0.27), mix(0.15, 0.185, ss(0, 0.35, y)), 0.28, 0.13, 0.055), 0.055);
   // the muzzle: its front falls back to a small chin
-  const hw = mix(0.15, 0.115, ss(-0.06, -0.24, y));
+  const hw = mix(0.178, 0.135, ss(-0.06, -0.24, y));
   d = smin(d, roundBox(x * (0.24 / hw), y + 0.18, z + 0.4 - 0.25 * Math.max(0, -0.12 - y), 0.24, 0.13, 0.215, 0.06), 0.14);
   // and the lips between muzzle and cheek
   return smin(d, ellipsoid(x - 0.19, y + 0.145, z + 0.4, 0.12, 0.11, 0.12), 0.12);
@@ -55,7 +55,7 @@ const socket = (x, y, z) => { const [a, b, c] = eyeSpace(x, y, z); return Math.m
 const gape = (x) => ss(0.285, 0.04, x);
 const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape(x)) - SLOT * 0.5 * gape(x), x - 0.28, z + 0.25, -l - mix(0.03, 0.2, gape(x)));
 /** a nostril's own axes: it leans outward as it rises */
-const nostril = (x, y, z) => ellipsoid((x - 0.1) * 0.74 - (y + 0.108) * 0.67, (y + 0.108) * 0.74 + (x - 0.1) * 0.67, z + 0.61, 0.0105, 0.0225, 0.035);
+const nostril = (x, y, z) => ellipsoid((x - 0.118) * 0.74 - (y + 0.11) * 0.67, (y + 0.11) * 0.74 + (x - 0.118) * 0.67, z + 0.61, 0.0135, 0.027, 0.045);
 export function head(X, y, z) {
   const x = Math.abs(X);
   const l = lump(x, y, z);
@@ -68,8 +68,8 @@ export function paint(X, y, z) {
   const x = Math.abs(X);
   const deep = ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0);
   // the gold's upper edge: crisp over the nostrils, down to the corner of the mouth, soft along the cheek
-  const line = curve([[0.13, -0.035], [0.25, -0.1], [0.34, -0.15], [0.5, -0.11]])(x) + 0.16 * ss(-0.3, 0.1, z);
-  const soft = mix(0.008, 0.07, ss(0.16, 0.3, x));
+  const line = curve([[0.15, -0.035], [0.25, -0.13], [0.34, -0.21], [0.5, -0.18]])(x) + 0.1 * ss(-0.3, 0.1, z);
+  const soft = mix(0.008, 0.06, ss(0.17, 0.3, x));
   const low = ss(line + soft, line - soft, y);
   const rim = ss(0.05, 0.015, Math.abs(z - 0.2 - 0.25 * Math.max(0, y))) * ss(0.24, 0.12, y) * ss(0.3, 0.38, x);
   const back = ss(0.22, 0.3, z) * ss(-0.25, -0.1, y);
@@ -77,7 +77,7 @@ export function paint(X, y, z) {
   const brow = ss(0.32, 0.05, Math.hypot(x * 0.8, y - 0.3, (z + 0.47) * 0.5));
   const nose = ss(0.2, 0.17, x) * ss(-0.035, -0.02, y) * ss(0.06, 0.035, y) * ss(-0.45, -0.5, z);
   const cheek = 0.4 * ss(0.17, 0.02, Math.hypot(x - 0.33, y + 0.1, (z + 0.4) * 0.6));
-  const dusk = 0.3 * ss(-0.1, 0.25, z) * ss(0, 0.2, y);
+  const dusk = 0.42 * ss(-0.35, 0.05, z) * ss(0.25, 0.45, x) * ss(0.5, 0.3, y) + 0.25 * ss(0.12, 0.05, Math.hypot(x - 0.2, (y - 0.03) * 0.8)) * ss(-0.3, -0.4, z);
   return [Math.max(low * (1 - back), rim), Math.max(deep, dusk), Math.max(brow, nose, cheek)];
 }
 
@@ -94,7 +94,7 @@ export function inkAt(X, y, z) {
   const heavy = ss(a > 0 ? 0 : -0.3, 0.7, up);
   const lid = smax(Math.max(-0.002 - 0.036 * heavy - e, e - 0.005 * heavy, -c - 0.07), l - 0.007, 0.006) + (heavy < 0.04 ? 1 : 0);
   const fl = (p, q, r0) => limb(a, b, 0, [...p, 0], [...q, 0], r0, 0.002);
-  const flick = smax(fl([0.115, 0.115], [0.172, 0.158], 0.026), on, 0.006) + (z > 0 ? 1 : 0);
+  const flick = smax(fl([0.11, 0.118], [0.15, 0.148], 0.022), on, 0.006) + (z > 0 ? 1 : 0);
   const nose = smax(nostril(x, y, z + 0.0) - 0.002, Math.abs(l + 0.012) - 0.006, 0.004);
   return [[Math.min(lid, flick), 0], [nose, 3]].reduce((m, d) => (d[0] < m[0] ? d : m));
 }
@@ -124,7 +124,7 @@ function sweep(line, r0, taper) {
       const d = [0, 1, 2].map((c) => s[c] * Math.cos(w) + n[c] * Math.sin(w));
       position.push(...p.map((c, h) => c + d[h] * r + n[h] * 0.001));
       normal.push(...d);
-      color.push(255, 0, 0, 255);
+      color.push(0, 0, 0, 255);
       if (i < N) { const q = i * M + k; const k1 = i * M + ((k + 1) % M); index.push(q, q + M, k1, k1, q + M, k1 + M); }
     }
   }
@@ -161,7 +161,7 @@ export function lines() {
 }
 
 /** the gold brows: a thick pad over each eye, arched outside, bearing down on the bridge; drawn with the ink */
-const BROW = [[0.15, 0.215, 0, 0.042], [0.11, 0.243, 0, 0.056], [0.045, 0.254, 0, 0.066], [-0.045, 0.238, 0, 0.073], [-0.13, 0.186, 0, 0.074], [-0.195, 0.118, 0, 0.066], [-0.218, 0.085, 0, 0.058]];
+const BROW = [[0.155, 0.17, 0, 0.04], [0.118, 0.208, 0, 0.056], [0.045, 0.228, 0, 0.067], [-0.045, 0.216, 0, 0.073], [-0.125, 0.168, 0, 0.073], [-0.185, 0.108, 0, 0.066], [-0.205, 0.078, 0, 0.058]];
 export const brow = (X, y, z) => {
   const x = Math.abs(X);
   const l = lump(x, y, z);
@@ -169,8 +169,12 @@ export const brow = (X, y, z) => {
   const d = chain(a, b, 0, BROW, 0.02);
   return smax(smax(d, l - 0.052 - 0.1 * Math.max(0, -d), 0.06), -0.03 - l, 0.01) + (z > 0 ? 1 : 0);
 };
-/** gold, and dark olive where it turns under towards the eye */
-export const browPaint = (x, y, z, n) => [0, 0.75 * ss(-0.05, -0.75, n[1]), 1];
+/** gold, with a bright bevel above and dark olive where it turns under towards the eye */
+export const browPaint = (X, y, z, n) => {
+  const [a, b] = eyeSpace(Math.abs(X), y, z);
+  const v = b - curve(BROW.map((p) => [p[0], p[1]]).reverse())(a) - 0.25 * Math.max(0, -a - 0.05);
+  return [0.9 * ss(0.0, 0.03, v) * ss(-0.1, 0.3, n[1]), 0.85 * ss(-0.005, -0.045, v), 1];
+};
 /** in a rage the brows come down over the eyes, the inner ends most */
 export const padMove = (X) => [0, mix(-0.05, 0.02, ss(0.12, 0.45, Math.abs(X))), 0];
 

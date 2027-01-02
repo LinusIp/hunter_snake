@@ -21,24 +21,24 @@ export function at(x: number, y: number, n: number): V3 {
 /** a direction as the viewer sees it */
 const dir = (r: number, u: number, n: number): V3 => new THREE.Vector3().addScaledVector(right, r).addScaledVector(up, u).addScaledVector(near, n).normalize().toArray();
 
-/** x, y, nearness; width, height, length; where its back faces */
-type Block = [x: number, y: number, n: number, w: number, h: number, l: number, back: V3];
+/** x, y, nearness; width, height, length; where its back faces; and its tail end, when not along its neighbours */
+type Block = [x: number, y: number, n: number, w: number, h: number, l: number, back: V3, along?: V3];
 const BLOCKS: Block[] = [
-  [86, 101, -2, 23, 23, 20, [-0.72, 0, -0.68]],
-  [87.5, 117, 0, 24, 23, 17, [-0.72, 0, -0.68]],
-  [95, 131, 8, 25, 24, 16, [-0.72, 0.1, -0.68]],
-  [100, 147, 13, 26, 25, 18, [-0.72, 0, -0.66]],
-  [91.5, 162, 12, 26, 26, 23, [-0.45, 0.75, -0.45]],
-  [65, 160.5, 8, 25, 25, 19, [-0.05, 1, 0.15]],
-  [53, 154.5, -8, 24, 24, 19, [0, 1, 0.25]],
-  [54, 143.5, -27, 23, 22, 18, [-0.2, 0.9, 0.45]],
-  [59, 135, -43, 22, 20, 17, [-0.3, 0.9, 0.45]],
-  [63, 128.5, -57, 20, 18, 15, [-0.25, 1, 0.3]],
-  [57, 126, -68, 17, 14.5, 13, [0, 1, 0.1]],
-  [47.5, 127, -72, 15, 13, 12, [0, 1, 0.1]],
-  [38, 126, -73, 13.5, 11.5, 11, [0.1, 1, 0.1]],
-  [29, 122.5, -72, 12, 10, 10, [0.3, 1, 0.1]],
-  [22, 116, -71, 10, 8.5, 9, [0.7, 0.7, 0.1]],
+  [86.5, 103, -2, 27, 29, 18, [-0.6, 0, -0.8]],
+  [87.5, 117.5, 0, 29, 33, 16.5, [-0.6, 0, -0.8]],
+  [94.5, 131.5, 5, 31, 34, 15.5, [-0.6, 0, -0.8]],
+  [99, 147, 10, 31, 35, 18.5, [-0.6, 0, -0.8], [-0.02, -1, 0.05]],
+  [89, 161, 9, 31, 31, 24, [-0.5, 0.6, -0.6], [-0.8, -0.6, -0.1]],
+  [65, 161.5, 5, 28, 29, 17, [-0.05, 1, 0.15], [-1, 0, -0.25]],
+  [54.5, 155.5, -8, 25, 26, 16, [0, 1, 0.25]],
+  [56, 145, -27, 24, 24, 17, [-0.2, 0.9, 0.45]],
+  [61, 137, -43, 24, 22, 16, [-0.3, 0.9, 0.45]],
+  [65, 131.5, -57, 22, 20, 14, [-0.25, 1, 0.3]],
+  [58, 127.5, -68, 19, 16, 13, [0, 1, 0.1]],
+  [47.5, 127, -72, 16, 14, 12, [0, 1, 0.1]],
+  [38, 126, -73, 14.5, 12.5, 11, [0.1, 1, 0.1]],
+  [29, 122.5, -72, 13, 11, 10, [0.3, 1, 0.1]],
+  [22, 116, -71, 11, 9, 9, [0.7, 0.7, 0.1]],
 ];
 const TIP: V3 = [19, 109, -70];
 const spots = BLOCKS.map(([x, y, n]) => at(x, y, n));
@@ -60,7 +60,7 @@ export const HOOK = [72, 106.5] as const;
 
 export const JADE_POSE: Spine = {
   ...HEAD,
-  placed: BLOCKS.map(([, , , w, h, l, back], i) => [spots[i]!, dir(...back), along(i), w * PX, h * PX, l * PX]),
+  placed: BLOCKS.map(([, , , w, h, l, back, run], i) => [spots[i]!, dir(...back), run ? dir(...run) : along(i), w * PX, h * PX, l * PX]),
   hung: [[at(HOOK[0], HOOK[1], -12), [0.1, -1.1, 0], 1], [at(92, 106.5, -22), [0.1, 1.2, 0.1], 1]],
   plume: { at: at(...TIP), q: plume([0, 1, 0], [0.2, 0, 1]), size: 1 },
 };

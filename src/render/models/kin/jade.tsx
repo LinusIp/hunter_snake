@@ -6,14 +6,14 @@ import { sculptClay } from '../sculpt.ts';
 import { jadeCrest, jadeEars, jadePlume, jadeWing } from './jade-leaves.ts';
 import { JADE_POSE } from './jade-pose.ts';
 
-const GOLD = '#d9982c';
+const GOLD = '#cfa444';
 /** the blocks' seam between back and belly, as in scripts/sculpt/jade-body.mjs */
 const SEAM = -0.165;
 
 // ------------------------------------------------------------------ horns
 /** The horn on +x: a fat boss on the skull, a groove, then a smooth sweep out and up whose tip curls back in. */
 function horn(): THREE.BufferGeometry {
-  const line = new THREE.CatmullRomCurve3(([[0.2, 0.36, -0.1], [0.34, 0.5, -0.08], [0.52, 0.64, -0.03], [0.65, 0.82, 0.03], [0.68, 1.0, 0.05], [0.63, 1.17, 0.02]] as const).map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+  const line = new THREE.CatmullRomCurve3(([[0.27, 0.34, -0.2], [0.35, 0.44, -0.12], [0.42, 0.52, -0.01], [0.49, 0.59, 0.11], [0.565, 0.67, 0.28], [0.61, 0.76, 0.48], [0.615, 0.88, 0.64], [0.59, 1.04, 0.7]] as const).map((p) => new THREE.Vector3(...p)), false, 'centripetal');
   const N = 54;
   const M = 18;
   const g = new THREE.TubeGeometry(line, N, 1, M, false);
@@ -21,13 +21,13 @@ function horn(): THREE.BufferGeometry {
   const col = new Float32Array(pos.count * 3);
   const c = new THREE.Vector3();
   const v = new THREE.Vector3();
-  const [gold, pale, deep] = ['#e0a032', '#ffd766', '#a9691c'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [gold, pale, deep] = ['#bd7f28', '#ffd468', '#7c4716'].map((h) => new THREE.Color(h)) as [THREE.Color, THREE.Color, THREE.Color];
   const k = new THREE.Color();
   for (let i = 0; i <= N; i++) {
     const u = i / N;
     line.getPointAt(u, c);
     const boss = ss(0.34, 0.31, u);
-    let r = 0.152 * (1 - u) ** 0.62 * (1 + 0.16 * boss * Math.sin(Math.PI * Math.min(1, u / 0.34)));
+    let r = 0.15 * (1 - u) ** 0.54 * (1 + 0.16 * boss * Math.sin(Math.PI * Math.min(1, u / 0.34)));
     const ring = [0.33, 0.56].reduce((m, s) => Math.max(m, Math.exp(-(((u - s) / 0.012) ** 2))), 0);
     r *= 1 - 0.09 * ring;
     if (i === N) r = 0.004;
@@ -35,7 +35,7 @@ function horn(): THREE.BufferGeometry {
       const q = i * (M + 1) + j;
       v.fromBufferAttribute(pos, q).sub(c);
       pos.setXYZ(q, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
-      k.copy(gold).lerp(pale, 0.75 * ss(0.1, 0.9, v.y * 0.7 - v.x * 0.5)).lerp(deep, Math.max(0.75 * ring, 0.55 * ss(0.1, 0.9, v.x * 0.6 - v.y * 0.6))).lerp(pale, 0.5 * ss(0.8, 1, u));
+      k.copy(gold).lerp(pale, 0.85 * ss(0.25, 0.55, v.y * 0.75 - v.x * 0.5 - v.z * 0.25)).lerp(deep, Math.max(0.75 * ring, 0.6 * ss(0, 0.9, v.x * 0.5 - v.y * 0.7))).lerp(pale, 0.5 * ss(0.8, 1, u));
       col.set([k.r, k.g, k.b], q * 3);
     }
   }
@@ -48,14 +48,21 @@ function horn(): THREE.BufferGeometry {
 /** Colours the sculpted cord gold, cut crisply by height, and the plates mint. */
 function clad(m: THREE.MeshStandardMaterial): void {
   const own = m.onBeforeCompile;
-  if (m instanceof THREE.MeshPhysicalMaterial) m.sheen = 0.1;
+  if (m instanceof THREE.MeshPhysicalMaterial) {
+    m.sheen = 0;
+    m.specularIntensity = 0.45;
+  }
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
+    // the throat is olive, and turns to mint down the chest
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThroat = clamp(1.25 - 0.5 * (float(gl_InstanceID) + position.z), 0.0, 1.0);');
     s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'jBelly').replaceAll('vRegion.g', 'jCord')
       .replace('#include <common>', `#include <common>
-        #define jCord smoothstep(0.072, 0.06, abs(vClayP.y - ${SEAM.toFixed(3)}))
+        varying float vThroat;
+        #define jCord smoothstep(0.085, 0.073, abs(vClayP.y - ${SEAM.toFixed(3)}))
         #define jBelly smoothstep(${(SEAM + 0.01).toFixed(3)}, ${(SEAM - 0.01).toFixed(3)}, vClayP.y)`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - 0.12 * vRegion.b, 0.36, jCord);')
+      .replace('vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, jBelly)', 'vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), mix(cUnder, vec3(0.19, 0.25, 0.05), vThroat), jBelly);\nclayC *= mix(1.0, 0.4, smoothstep(0.43, 0.49, abs(vClayP.z)))')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.42, 0.36, jCord);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.3, jCord);');
   };
   const key = m.customProgramCacheKey();
@@ -78,15 +85,15 @@ function chestGold(low: boolean): THREE.Material {
 
 export const jade: Kin = {
   horn: () => geo('jade-horn', horn),
-  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.25 })),
+  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3 })),
   crest: jadeCrest,
   ears: jadeEars,
   wing: jadeWing,
   plume: jadePlume,
   clad,
   trims: [
-    { part: 'chest', material: chestGold, on: (i, _n, posed) => posed && (i === 1 || i === 2) },
-    { part: 'ruff', material: (low) => shared(`jade-ruff-${low}`, () => sculptClay({ top: '#14875f', accent: '#2fc08a', under: '#14875f', cavity: '#0b4a36' }, { low, bend: true })), on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
+    { part: 'chest', material: chestGold, on: (i, _n, posed) => posed && (i === 2 || i === 3) },
+    { part: 'ruff', material: (low) => shared(`jade-ruff-${low}`, () => sculptClay({ top: '#0f8a62', accent: '#3fd6a4', under: '#14875f', cavity: '#0b4a36' }, { low, bend: true })), on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
   ],
   pose: JADE_POSE,
 };
