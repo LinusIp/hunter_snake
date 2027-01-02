@@ -52,6 +52,8 @@ const LIQUID: Partial<Record<Theme['id'], { deep: string; shallow: string; glow:
   FROZEN: { deep: '#1c6ea6', shallow: '#9ee2fb', glow: 0 },
   JUNGLE: { deep: '#149a8e', shallow: '#6fe3c4', glow: 0.1 },
   REEF: { deep: '#0a3f78', shallow: '#1b78b8', glow: 0 },
+  CRYSTAL: { deep: '#1446b0', shallow: '#4fb4ff', glow: 0.2 },
+  CANDY: { deep: '#5a2a12', shallow: '#9a5a2c', glow: 0 },
   VOLCANO: { deep: '#c4260b', shallow: '#ffb52e', glow: 0.9 },
 };
 

@@ -227,7 +227,8 @@ export function pushDirection(s: GameState, d: Dir): void {
 /** What the hole in the board is, land by land. */
 function fallText(theme: string): string {
   if (theme === 'VOLCANO') return 'You fell into the lava!';
-  return ['VALLEY', 'NIGHT', 'DESERT', 'FROZEN', 'JUNGLE', 'REEF'].includes(theme) ? 'You fell into deep water!' : 'You fell into the void!';
+  if (theme === 'CANDY') return 'You fell into the chocolate!';
+  return ['CRYSTAL', 'VALLEY', 'NIGHT', 'DESERT', 'FROZEN', 'JUNGLE', 'REEF'].includes(theme) ? 'You fell into deep water!' : 'You fell into the void!';
 }
 
 /** Queue a turn relative to the current heading. */
