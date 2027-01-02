@@ -31,16 +31,19 @@ export const block = (low) => merge(
 // ---- plate: a low gold tile with a faint ridge down the spine, clipped corners and a bright bevelled rim,
 // half sunk in the clay (the clay's surface is at y = 0). In the block's own units.
 export function plate(low) {
-  const [HX, HZ, CUT] = [0.345, 0.305, 0.09];
+  const [HX, HZ, CUT] = [0.38, 0.305, 0.09];
   const line = outline([[HX, -HZ + CUT], [HX, HZ - CUT], [HX - CUT, HZ], [-HX + CUT, HZ], [-HX, HZ - CUT], [-HX, -HZ + CUT], [-HX + CUT, -HZ], [HX - CUT, -HZ]], 0.04, low ? 0 : 3);
   const [EDGE, TOP] = [0.062, 0.145];
   // [how far in towards the ridge, height]
-  const rings = [[0, -0.2], [0, EDGE - 0.035], [0.007, EDGE - 0.013], [0.026, EDGE + 0.003], [0.055, EDGE + 0.016], [9, TOP]];
-  return loft(rings.filter((_, i) => !low || i % 2 || i === 4).map(([inset, y]) => line.map(([x, z]) => {
+  const rings = [[0, -0.2], [0, EDGE - 0.035], [0.007, EDGE - 0.013], [0.022, EDGE], [0.042, EDGE + 0.011], [0.066, EDGE + 0.019], [9, TOP]];
+  const kept = rings.filter((_, i) => !low || i % 2 || i === 6);
+  // the bevel catches the light, the foot is in shade
+  const lit = kept.map(([, y]) => (y > EDGE - 0.005 && y < EDGE + 0.015 ? 255 : 0));
+  return loft(kept.map(([inset, y]) => line.map(([x, z]) => {
     const r = [0, clamp(z, -0.265, 0.265)]; // the ridge runs from end to end
     const t = Math.min(1, inset / Math.hypot(x, z - r[1]));
     return [mix(x, r[0], t), y + (y > 0 && inset < 9 ? 0.06 * (1 - Math.abs(x) / HX) : 0), mix(z, r[1], t)];
-  })));
+  })), (ring) => lit[ring]);
 }
 /** A closed outline with every corner rounded over `soft`, n + 1 points to a corner. */
 function outline(corners, soft, n) {
@@ -53,14 +56,16 @@ function outline(corners, soft, n) {
   return out;
 }
 /** Skins a stack of rings, each a list of as many [x, y, z]. */
-function loft(rings) {
+function loft(rings, accent) {
   const n = rings[0].length;
   const index = [];
   for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) {
     const [a, b] = [r * n + i, r * n + ((i + 1) % n)];
     index.push(a, a + n, b, b, a + n, b + n);
   }
-  return shaded(rings.flat(2), index, () => 255);
+  const m = shaded(rings.flat(2), index, () => 255);
+  if (accent) for (let i = 0; i < rings.length * n; i++) m.color[i * 4 + 2] = accent(Math.floor(i / n));
+  return m;
 }
 /** Smooth normals, worked out from the triangles; alpha(i) is the baked occlusion. */
 function shaded(position, index, alpha) {
@@ -110,7 +115,7 @@ const ball = (x, y, z) => Math.hypot(x - K[0], y - K[1], z - K[2]) - 0.084;
 const shoulder = (x, y, z) => {
   const a = edge(edge(Math.abs(x + 0.1) - 0.088, Math.abs(y + 0.05) - 0.102, 0.083), Math.abs(z) - 0.09, 0.08);
   const b = edge(edge(Math.abs(x + 0.13) - 0.072, Math.abs(y + 0.145) - 0.065, 0.062), Math.abs(z) - 0.07, 0.06);
-  return smin(a, b, 0.03);
+  return smin(a, b, 0.07);
 };
 const LEN = 0.11; // the claws
 const claws = [F2, F3].map((c) => c[c.length - 1]);
@@ -123,6 +128,14 @@ export const bones = (x, y, z) => {
   for (const s of S) d = smin(d, chain(x, y, z, s, 0.004), 0.018);
   return Math.min(smin(d + groove, ball(x, y, z), 0.014), shoulder(x, y, z));
 };
+/** how far towards the outer edge of the leading finger a point lies: -1 at the web, 1 at the edge */
+const outer = (x, y, z) => {
+  const F = S[1];
+  let [k, d] = [1, 9];
+  for (let i = 1; i < F.length; i++) { const e = Math.hypot(x - F[i][0], y - F[i][1], z - F[i][2]); if (e < d) [k, d] = [i, e]; }
+  const [dx, dy] = [F[k][0] - F[k - 1][0], F[k][1] - F[k - 1][1]];
+  return clamp(((y - F[k][1]) * dx - (x - F[k][0]) * dy) / Math.hypot(dx, dy) / F[k][3], -1, 1);
+};
 /** r = red clay, g = dark seams, b = the knuckle */
 export const bonePaint = (x, y, z) => {
   if (shoulder(x, y, z) < 0.004) return [1, 0, 0];
@@ -130,7 +143,8 @@ export const bonePaint = (x, y, z) => {
   const near = S.map((s) => chain(x, y, z, s));
   const i = near.indexOf(Math.min(...near));
   const c = clawAt(x, y, z);
-  const r = [0, ss(0.3, 0.72, at), ss(0.6, 0.9, at)][i] * ss(LEN - 0.006, LEN + 0.006, c);
+  // the leading finger is red along its outer edge first, and all round towards the tip
+  const r = [0, i === 1 ? ss(0.3, 0.8, at + 0.42 * outer(x, y, z)) : 0, ss(0.6, 0.9, at)][i] * ss(LEN - 0.006, LEN + 0.006, c);
   const b = ball(x, y, z);
   return [r * ss(0, 0.01, b), Math.max(0.5 * ss(0.012, 0, Math.abs(c - LEN)), b > 0.001 && b < 0.014 ? 0.4 : 0), b < 0.004 ? 1 : 0];
 };

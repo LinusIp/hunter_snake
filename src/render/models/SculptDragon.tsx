@@ -105,6 +105,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const parts = useMemo(() => low ? light(all) : all, [all, low]);
   const M = useMemo(() => {
     const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, ...SATIN });
+    const lash = spec.feathers ? clay : sculptClay(spec.clay, { low, ...SATIN, line: true });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     if (spec.particles === 'embers') embered(clay);
     const chain = sculptClay(spec.body ?? spec.clay, spec.feathers ? { low, bend: true } : { low, bend: true, ...SATIN });
@@ -125,7 +126,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     });
     const mats = {
       feather: plume(),
-      clay, chain, lid,
+      clay, chain, lid, lash,
       halo: shine(),
       horn: sculptClay(spec.horn, { low, roughness: 0.42, metalness: 0.1, sheen: 0, gloss: 0.6, rim: 0.5 }),
       plate: sculptClay(spec.plate, { low, roughness: 0.4, metalness: 0.6, sheen: 0, rim: 0.25 }),
@@ -138,6 +139,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     };
     if (spec.ice) {
       snowClay(mats.clay, undefined, 0.26);
+      snowClay(mats.lash, undefined, 0.26);
       snowClay(mats.chain);
       mats.lid.color.set('#ccd5ec');
     }
@@ -435,7 +437,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       </mesh>
       <group ref={headRef}>
         <mesh ref={(m) => { skull.current = m; m?.updateMorphTargets(); }} geometry={parts.head.head} material={M.clay} castShadow receiveShadow />
-        {parts.head.lids && <mesh geometry={parts.head.lids} material={M.clay} />}
+        {parts.head.lids && <mesh geometry={parts.head.lids} material={M.lash} />}
         {parts.head.ink && <mesh ref={(m) => { inked.current = m; m?.updateMorphTargets(); }} geometry={parts.head.ink} material={M.ink} />}
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>

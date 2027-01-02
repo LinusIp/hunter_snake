@@ -45,6 +45,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
   const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.3 }), []);
+  const lash = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.3, line: true }), []);
   const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, metalness: 0.1, sheen: 0, gloss: 0.6, rim: 0.5 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
@@ -55,7 +56,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
   const E = CRIMSON.eyeAt;
   return (
     <group>
-      {Object.entries(geo).filter(([k]) => !/^horn|-low$/.test(k)).map(([k, g]) => <mesh key={k} geometry={g} material={mat} castShadow receiveShadow ref={(m) => { m?.updateMorphTargets(); if (m?.morphTargetInfluences) m.morphTargetInfluences[0] = open; }} />)}
+      {Object.entries(geo).filter(([k]) => !/^horn|-low$/.test(k)).map(([k, g]) => <mesh key={k} geometry={g} material={k === 'lids' ? lash : mat} castShadow receiveShadow ref={(m) => { m?.updateMorphTargets(); if (m?.morphTargetInfluences) m.morphTargetInfluences[0] = open; }} />)}
       {[1, -1].map((s) => (
         <group key={s} scale={[s, 1, 1]}>
           {geo.horn && <mesh geometry={geo.horn} material={horn} castShadow receiveShadow />}

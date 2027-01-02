@@ -118,7 +118,7 @@ function nostril(x, y, z) {
   const u = Math.cos(NOS.yaw) * a + Math.sin(NOS.yaw) * c;
   const h = Math.sin(NOS.yaw) * a - Math.cos(NOS.yaw) * c; // out of the nose
   const [p, q] = [u * 0.8 - b * 0.6, u * 0.6 + b * 0.8]; // leaning outward at the top
-  return ellipsoid(p, q, h + 0.01, 0.047, 0.072, 0.09);
+  return ellipsoid(p, q, h + 0.01, 0.05, 0.077, 0.09);
 }
 /** how the jaw moves: 0 above the mouth and behind its corner, 1 on the chin */
 export const jaw = (y, z) => (y < mouthY(z) - SLOT / 2 ? ss(CORNER + 0.03, -0.56, z) : 0);
@@ -154,7 +154,7 @@ function full(x, y, z) {
   return [l, d];
 }
 /** the soft groove of the closed lips, and the dimple it curls up into */
-const crease = (x, y, z) => (0.0055 * Math.exp(-((smile(y, z) / 0.026) ** 2)) * ss(-0.25, -0.29, z) + 0.014 * Math.exp(-(((y + 0.19) / 0.04) ** 2) - ((z + 0.258) / 0.022) ** 2)) * ss(0.25, 0.4, x + (z < -0.5 ? 1 : 0));
+const crease = (x, y, z) => (0.0035 * Math.exp(-((smile(y, z) / 0.026) ** 2)) * ss(-0.25, -0.29, z) + 0.014 * Math.exp(-(((y + 0.19) / 0.04) ** 2) - ((z + 0.258) / 0.022) ** 2)) * ss(0.25, 0.4, x + (z < -0.5 ? 1 : 0));
 export function head(X, y, z) {
   const x = Math.abs(X);
   const [l, e] = full(x, y, z);
@@ -264,7 +264,7 @@ function smileLine() {
       for (let q = 1; q <= 5; q++) { const e = (0.28 * q) / 5; occ += Math.max(0, e - f(P[0] + n[0] * e, P[1] + n[1] * e, P[2] + n[2] * e)) / e / 2 ** (q * 0.35); }
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0.3 * ss(-0.25, -0.95, n[1]), (Math.abs(k) > 1 ? 0.3 : 1) * mix(0.6, 0.22, ss(3, 14, i)) * ss(-1, 4, i) * (a ? ss(0.42, 0, a) : 1), 0, 1 - occ * 0.42 * 0.7]);
+      color[j].push([0.3 * ss(-0.25, -0.95, n[1]), (Math.abs(k) > 1 ? 0.3 : 1) * mix(0.65, 0.5, ss(3, 14, i)) * ss(-1, 4, i) * (a ? ss(0.42, 0, a) : 1), 0, 1 - occ * 0.42 * 0.7]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);

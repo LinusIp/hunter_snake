@@ -102,7 +102,7 @@ export function plainClay(color: string): THREE.MeshStandardMaterial {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
@@ -117,7 +117,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r);
-        clayC = mix(clayC, cCavity, vRegion.g);
+        clayC = mix(clayC, cCavity, vRegion.g${o.line ? ' * max(step(0.01, vRegion.b), smoothstep(0.45, 0.85, dot(normalize(vNormal), normalize(vViewPosition))))' : ''});
         ${o.map ? 'clayC *= texture2D(tPaint, vClayP.xy * 0.62 + 0.3).rgb;' : ''}
         float occ = vRegion.a;
         // light bouncing inside a crease keeps the clay's own colour: darken towards a saturated shade
@@ -134,7 +134,7 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - ${o.rim!.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>`);
     };
   }
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
   return m;
 }
 
