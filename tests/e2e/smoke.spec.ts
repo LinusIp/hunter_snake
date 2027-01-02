@@ -114,3 +114,15 @@ test('the nest: a clutch that is home can be warmed, and hatches', async ({ page
   await expect(page.getByRole('button', { name: 'Pip is with you' })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
+
+test('this week: the event card opens its world in level select', async ({ page }) => {
+  await page.addInitScript(() => {
+    const levels = Object.fromEntries(Array.from({ length: 110 }, (_, i) => [String(i + 1), { stars: 1, best: 1000, bestTimeMs: 60_000, clears: 1 }]));
+    localStorage.setItem('hs_progress_v2', JSON.stringify({ levels, story: { seen: ['intro', 'ending'] } }));
+  });
+  await page.goto('/?menu');
+  await page.getByRole('button', { name: 'Daily' }).last().click();
+  await page.getByRole('button', { name: /Double coins/ }).click();
+  await expect(page.getByText('Select level')).toBeVisible();
+  await expect(page.getByText('Double coins').first()).toBeVisible();
+});

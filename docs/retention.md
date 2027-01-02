@@ -17,10 +17,10 @@ feels like a punishment.
 
 | Stage | What | State |
 |---|---|---|
-| 1 | Daily quests, forgiving streak with shields, daily challenge with its own leaderboard | Rules, server and tests done; screens with the UI agent |
-| 2 | "Next up" card; egg incubator and baby dragon companion (uses egg shards) | Rules, server, tests and a plain nest screen done; the card and the 3D companion to come |
-| 3 | Mastery: hidden challenge per level, badge per world | Rules, server and tests done; screens with the UI agent |
-| 4 | Weekly event with its reward row and an earned skin; events rotate and return | Rules, server and tests done; screens with the UI agent |
+| 1 | Daily quests, forgiving streak with shields, daily challenge with its own leaderboard | Done |
+| 2 | "Next up" card; egg incubator and baby dragon companion (uses egg shards) | Done |
+| 3 | Mastery: hidden challenge per level, badge per world | Done |
+| 4 | Weekly event with its reward row and an earned skin; events rotate and return | Done |
 | 5 | Opt-in daily reminder (Web Push), at most one a day | Planned |
 
 ## Stage 1: the rules

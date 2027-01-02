@@ -41,8 +41,7 @@
 
 ## Reasons to come back every day (in progress)
 Plan and rules: `docs/retention.md`.
-- Playable: three daily quests, a streak that steps back instead of resetting, a daily challenge with its own leaderboard, the egg incubator, egg shards, the Next up card.
-- Rules, server and tests done, screens to come: a hidden challenge per level, world badges, weekly events.
+- Done: three daily quests, a streak that steps back instead of resetting, a daily challenge with its own leaderboard, the egg incubator, egg shards, a hatchling that follows the snake, the Next up card, hidden challenges, world badges and weekly events.
 - Not started: opt-in reminders (needs a small scheduled Worker).
 
 ## New art and fixes (done)
