@@ -44,8 +44,8 @@ export function FitCam({ view }: { view: string }) {
 export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
-  const mat = useMemo(() => sculptClay(CRIMSON.clay), []);
-  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, sheen: 0.05 }), []);
+  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 }), []);
+  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.65 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
   useFrame(() => {
@@ -110,7 +110,8 @@ function walk(f: SnakeFrame, s: number, n: number): SnakeFrame {
   f.eatAge = s % 4;
   return f;
 }
-const FRONT: Spine = { ...STANCE, look: [0, 0, 0], wings: WINGS_LOW };
+const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW };
+const FRONT_ICE: Spine = { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] }; // its sheet has the head a little lower
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';
   const spec = DRAGONS[skin] ?? CRIMSON;
@@ -133,7 +134,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   const spine = /^(board|chase)/.test(view) ? undefined
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
-        : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
+        : view === 'sheet-front' ? (spec.ice ? FRONT_ICE : FRONT) : view === 'sheet-side' ? STANCE : STANCE_TURNED;
   return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} low={q.get('low') === '1'} spine={spine} />;
 }
 

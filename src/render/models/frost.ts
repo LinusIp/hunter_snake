@@ -6,7 +6,7 @@ import type { DragonSpec } from './dragons.ts';
  * Snow is white where it is lit and blue where it is not. Keeps how bright the clay came out, and a little of the
  * light's own colour, and takes the rest from the sheet: cool white, blue-violet half shade, deep slate blue.
  */
-export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the wing's shoulder joint is blue: its colour, round the part's own origin */ joint?: string): T {
+export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the wing's shoulder joint is blue: its colour, round the part's own origin */ joint?: string, /** deepens the shade, for the rounder forms of the head */ deep = 0): T {
   const before = m.onBeforeCompile.bind(m);
   const key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
@@ -17,6 +17,7 @@ export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the win
         vec3 own = mix(mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r), cCavity, vRegion.g);
         float L = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
         float A = dot(own, vec3(0.2126, 0.7152, 0.0722));
+        ${deep ? `L *= 1.0 - ${deep.toFixed(2)} * smoothstep(0.92, 0.55, L / A);` : ''}
         ${joint ? 'own = mix(cJoint, own, smoothstep(0.125, 0.145, length(vClayP.xy)));' : ''}
         vec3 shade = mix(vec3(0.62, 1.03, 1.66), vec3(0.89, 1.01, 1.16), smoothstep(0.0, 0.42, L / A));
         shade = mix(shade, vec3(1.0), smoothstep(0.38, 0.95, L / A));
@@ -26,7 +27,7 @@ export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the win
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `${key()}-snow${joint ? '-joint' : ''}`;
+  m.customProgramCacheKey = () => `${key()}-snow${joint ? '-joint' : ''}${deep}`;
   return m;
 }
 

@@ -34,22 +34,23 @@ export interface DragonSpec {
 }
 export const CRIMSON: DragonSpec = {
   head: 'crimson-head',
-  clay: { top: '#bb4d43', under: '#63272a', cavity: '#3a0b0c' },
-  horn: { top: '#7a4f2e', under: '#ad4530', cavity: '#3d1d12', accent: '#80542e' },
+  /** `accent` is the lash */
+  clay: { top: '#be584c', under: '#63272a', cavity: '#2e0d0c', accent: '#4c312e' },
+  horn: { top: '#7d5339', under: '#a04735', cavity: '#3d1d12', accent: '#b57a4c' },
   plate: { top: '#a87a45', under: '#a87a45', cavity: '#5a3d1e' },
   bone: { top: '#c9a07e', under: '#c05545', cavity: '#7c5a44' },
   web: { top: '#7c2420', under: '#7c2420', cavity: '#4a1212' },
-  eye: { ball: ['#ffd47c', '#bd6a28'], iris: ['#dc7a1c', '#8f4010'], rim: '#4a1a08', pupil: '#1d0703', iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
+  eye: { ball: ['#ffcd70', '#c47228'], iris: ['#cf6f22', '#9c4614'], rim: '#471a0a', pupil: '#220b06', iris2: { at: [0.36, 0.0], r: [0.37, 0.62] } },
   eyeAt: { p: [0.3355, 0.088, -0.288], r: [0.24, 0.205, 0.12], yaw: -0.715 },
   breath: ['#fff6b8', '#ffc233', '#ff7a1a', '#d8361a', '#6b2a1a'],
 };
 /** docs/concepts/12-skin-glacier-sheet.webp: the same sculpt in white clay and ice. */
 export const GLACIER: DragonSpec = {
   ...CRIMSON,
-  clay: { top: '#e9ecf6', under: '#a6c2e6', cavity: '#3c4a66' },
+  clay: { top: '#e9ecf6', under: '#a6c2e6', cavity: '#1d2740', accent: '#3c4056' },
   bone: { top: '#e3e7f3', under: '#e3e7f3', cavity: '#a9bddd', accent: '#b4d4f6' },
   web: { top: '#ffffff', under: '#ffffff', cavity: '#8fb0e0' },
-  eye: { ball: ['#e6f3ff', '#9cc4ee'], iris: ['#45b8ff', '#0f55c4'], rim: '#0b2c6b', pupil: '#061433', glow: 0.62, iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
+  eye: { ball: ['#e6f3ff', '#9cc4ee'], iris: ['#52caff', '#1472dc'], rim: '#0b2c6b', pupil: '#03102e', shine: '255,255,255', glow: 0.62, iris2: { at: [0.36, 0.0], r: [0.37, 0.62] } },
   breath: ['#ffffff', '#dff2ff', '#9fd4ff', '#5f9fe6'],
   ice: true,
   particles: 'snow',

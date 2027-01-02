@@ -101,7 +101,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const kin: Kin | undefined = spec.kin && KIN[spec.kin];
   const parts = useMemo(() => low ? light(all) : all, [all, low]);
   const M = useMemo(() => {
-    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low });
+    const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
     if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
@@ -123,7 +123,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       feather: plume(),
       clay, chain, lid,
       halo: shine(),
-      horn: sculptClay(spec.horn, { low, roughness: 0.42, sheen: 0.05 }),
+      horn: sculptClay(spec.horn, { low, roughness: 0.38, metalness: 0.1, sheen: 0, gloss: 0.9, rim: 0.65 }),
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
@@ -132,7 +132,8 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       gem: new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, specularIntensity: 0.5, emissive: '#ff8a1a', emissiveIntensity: 0.05 }),
     };
     if (spec.ice) {
-      for (const m of [mats.clay, mats.chain]) snowClay(m);
+      snowClay(mats.clay, undefined, 0.26);
+      snowClay(mats.chain);
       mats.lid.color.set('#ccd5ec');
     }
     turning(chain);
@@ -314,7 +315,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         h.position.set(path.headX + Math.sin(t * 70) * 0.08 * hit, 0.22 - st.up * 0.02 - (f.alive ? 0 : 0.15), path.headZ);
         h.rotation.set(0.14 - r.open * 0.12, st.yaw + hit * Math.sin(t * 50) * 0.12, st.lean, 'YXZ');
       }
-      const big = spine ? (spec.feathers ? spine.big ?? 1.22 : 1) : headSize;
+      const big = spine ? spine.big ?? (spec.feathers ? 1.22 : 1) : headSize;
       h.scale.set(big * (1 + bite * 0.1), big * (1 - bite * 0.1), big * (1 + bite * 0.06));
       h.visible = visible;
       const inf = skull.current?.morphTargetInfluences;
@@ -451,7 +452,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
             {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
-        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow={!low} receiveShadow />}
+        {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.465]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow={!low} receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
             <mesh geometry={make()} material={iceMat()} castShadow={!low} />
