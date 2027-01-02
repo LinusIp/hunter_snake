@@ -49,23 +49,34 @@ export const modelReady = (skin: string): boolean => !DRAGONS[skin] || ready.has
 
 const MAX = 260;
 const FULL = 0.95;
+const HEAD = 1.16;
 /** Block sizes down the sheet's side view, as fractions of the largest. */
 const SHEET = [0.76, 1, 0.97, 0.93, 0.88, 0.79, 0.64, 0.54, 0.43, 0.38, 0.3, 0.22, 0.16];
+/** The same taper on the board: distance from the tail's end -> size, measured along the sheet's long row. */
+const TAPER: [number, number][] = [[0, 0.16], [0.09, 0.228], [0.29, 0.305], [0.55, 0.38], [0.87, 0.438], [1.23, 0.495], [1.65, 0.557], [2.15, 0.633], [2.75, 0.743], [3.46, 0.843], [4.24, 0.93], [5.1, 1]];
 const DIR_ANGLE: Record<Dir, number> = { UP: 0, RIGHT: -Math.PI / 2, DOWN: Math.PI, LEFT: Math.PI / 2 };
 
+/** One block of a traced pose: its middle, length, height and width, and how far the belly climbs its flank. */
+export interface SpineBlock { p: [number, number, number]; l: number; h: number; w: number; chest: number; /** how far the block's tail end points below level, and the wedge's half angle; worked out from the neighbours when missing */ tilt?: number; wedge?: number }
+export interface WingPose { at: [number, number, number]; turn: [number, number, number] }
 /** A posed spine: where the head stands and looks, and the curve the body follows from under it. */
 export interface Spine {
   head: [number, number, number];
   /** yaw, pitch, roll of the head */
   look: [number, number, number];
-  curve: THREE.Curve<THREE.Vector3>;
+  curve?: THREE.Curve<THREE.Vector3>;
   /** which way the first block's back faces */
-  back: [number, number, number];
+  back?: [number, number, number];
+  /** instead of a curve: every block where the sheet shows it, the last one the spike's collar, and the spike's tip */
+  blocks?: SpineBlock[];
+  end?: [number, number, number];
+  /** where the wings' shoulders sit and how they are turned (pitch, yaw, roll), as for the right one: both, or right and left */
+  wings?: WingPose[];
   /** block lengths and widths from the head (in any one unit), when they differ from the sheet's flat row */
   sizes?: [number, number][];
 }
 
-interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** width and height */ w: number; /** length */ l: number; bx: number; by: number }
+interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** the bare collar in front of the spike */ collar: boolean }
 
 export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, children }: { spec: DragonSpec; parts: DragonParts; frame: () => SnakeFrame; calm?: boolean; low?: boolean; spine?: Spine; trail?: TrailItem | null; children?: React.ReactNode }) {
   const M = useMemo(() => {
@@ -80,7 +91,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       arm: featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low),
       clay, chain, lid, web,
       horn: sculptClay(spec.horn, { low, roughness: 0.42 }),
-      plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
+      plate: sculptClay(spec.plate, { low, roughness: 0.32, metalness: 0.6, sheen: 0 }),
       bone: sculptClay(spec.bone, { low }),
       eye: new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.18 }),
     };
@@ -92,7 +103,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     const g = new THREE.BufferGeometry();
     g.setIndex(parts.body.block!.index);
     for (const [k, a] of Object.entries(parts.body.block!.attributes)) g.setAttribute(k, a);
-    g.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2));
+    g.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3));
     return g;
   }, [parts]);
   const blocks = useRef<THREE.InstancedMesh>(null);
@@ -108,7 +119,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
   const cloud = useRef<CloudPose>({ x: new Float32Array(MAX), y: new Float32Array(MAX), z: new Float32Array(MAX), n: 0, t: 0, f: null });
   const R = useRef(newReaction());
   const S = useRef({ yaw: 0, lean: 0, flap: 0, amp: 0.2, f: null as SnakeFrame | null, first: true });
-  const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, l: 1, bx: 0, by: 0 })), []);
+  const links = useMemo<Link[]>(() => Array.from({ length: MAX }, () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), w: 1, wide: 1, l: 1, bx: 0, by: 0, chest: 0, collar: false })), []);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), m2: new THREE.Matrix4(), v: new THREE.Vector3(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), c: new THREE.Color(), px: new Float32Array(MAX), pz: new Float32Array(MAX) }), []);
 
   useFrame((state, dt) => {
@@ -125,7 +136,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     const gulp = (i: number) => (still || f.eatAge > 1.2 ? 0 : Math.exp(-((i - f.eatAge * 16) ** 2) / 2) * 0.22);
 
     if (spine) count = layOnSpine(spine, links, tmp, anim ? t : 0);
-    else count = layOnPath(f, links, tmp, anim ? t : 0, st, dt, hit, gulp);
+    else count = layOnPath(f, links, tmp, anim ? t : 0, st, dt, hit, gulp, !spec.feathers);
 
     const C = cloud.current;
     C.n = count;
@@ -141,19 +152,23 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     const B = blocks.current;
     const A = plates.current;
     if (!B || !A) return;
-    bendBlocks(links, count, tmp);
+    bendBlocks(links, count, tmp, spine?.blocks);
     const bend = blockGeo.attributes.bend as THREE.InstancedBufferAttribute;
     for (let i = 0; i < count; i++) {
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
-      tmp.m.compose(k.p, k.q, tmp.s.set(w, w, k.l * 1.05)); // neighbours press into each other
-      bend.setXY(i, k.bx, k.by);
+      tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * 1.03)); // neighbours press together
+      bend.setXYZ(i, k.bx, k.by, k.chest);
       B.setMatrixAt(i, tmp.m);
       const shade = i % 2 ? 0.93 : 1;
       tmp.c.setRGB(shade + hit * 0.5 * (Math.floor(t * 14) % 2), shade, shade);
       B.setColorAt(i, tmp.c);
-      tmp.v.set(0, 0.46 * w, 0).applyQuaternion(k.q).add(k.p);
-      A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s.set(k.w, k.w, Math.min(k.w, k.l))));
+      // the plate lies in the clay of the back, and shrinks or stretches with it round a bend
+      tmp.v.set(0, (spec.ice ? 0.46 : 0.5) * w, 0).applyQuaternion(k.q).add(k.p);
+      if (k.collar) tmp.s.setScalar(0);
+      else if (spec.ice) tmp.s.set(k.w, k.w, Math.min(k.w, k.l));
+      else tmp.s.set(k.w * Math.min(1, k.wide), k.w * (1 + 0.5 * Math.max(0, 0.75 - k.w)), k.l * (1 + k.by * 0.15));
+      A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s));
     }
     for (const m of [B, A]) {
       m.count = m === A && spec.feathers ? 0 : count;
@@ -176,10 +191,10 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       const k = links[count - 1];
       spike.current.visible = visible && !!k;
       if (k) {
-        tmp.v.set(0, 0, 0.5 * k.l).applyQuaternion(k.q);
+        tmp.v.set(0, 0, (spec.feathers ? 0.5 : 0.42) * k.l).applyQuaternion(k.q);
         spike.current.position.copy(k.p).add(tmp.v);
         spike.current.quaternion.copy(k.q);
-        spike.current.scale.setScalar(spec.feathers ? 0.85 : Math.max(0.27, k.w * 1.5));
+        spike.current.scale.setScalar(spec.feathers ? 0.85 : k.w * (k.collar ? 2.1 : 1.5) * (spec.ice ? 0.9 : 1));
       }
     }
 
@@ -192,10 +207,10 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         h.position.set(spine.head[0], spine.head[1] + Math.sin(t * 1.7) * 0.018 * sway, spine.head[2]);
         h.rotation.set(spine.look[1] + Math.sin(t * 1.1) * 0.03 * sway, spine.look[0] + Math.sin(t * 0.7) * 0.08 * sway, spine.look[2] + Math.sin(t * 0.9) * 0.03 * sway, 'YXZ');
       } else {
-        h.position.set((tmp.px[0] as number) + Math.sin(t * 70) * 0.08 * hit, 0.27 + (anim ? Math.sin(t * 7) * 0.02 : 0) - (f.alive ? 0 : 0.15), tmp.pz[0] as number);
-        h.rotation.set(-r.open * 0.12, st.yaw + hit * Math.sin(t * 50) * 0.12, st.lean, 'YXZ');
+        h.position.set((tmp.px[0] as number) + Math.sin(t * 70) * 0.08 * hit, 0.22 + (anim ? Math.sin(t * 7) * 0.02 : 0) - (f.alive ? 0 : 0.15), tmp.pz[0] as number);
+        h.rotation.set(0.14 - r.open * 0.12, st.yaw + hit * Math.sin(t * 50) * 0.12, st.lean, 'YXZ');
       }
-      const big = (spine && spec.feathers ? 1.22 : 1);
+      const big = spine ? (spec.feathers ? 1.22 : 1) : HEAD; // on the board, seen from high up, the face needs the size
       h.scale.set(big * (1 + bite * 0.1), big * (1 - bite * 0.1), big * (1 + bite * 0.06));
       h.visible = visible;
       const inf = skull.current?.morphTargetInfluences;
@@ -215,16 +230,36 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       const busy = !calm && f.alive;
       st.flap += dt * (still ? 0 : calm ? 2.2 : f.fast ? 19 : 9);
       st.amp = damp(st.amp, still ? 0 : calm ? 0.07 : f.fast ? 0.5 : 0.3, 4, dt);
-      // the shoulders sit on the neck block's back; the wings themselves stay upright
-      tmp.v.set(0, (spine ? 0.46 : 0.3) * k0.w, spine ? 0.12 : 0).applyQuaternion(k0.q);
-      W.position.copy(k0.p).add(tmp.v);
-      if (spine) W.rotation.set(0, spine.look[0] * 0.5, 0);
-      else W.rotation.set(0, st.yaw, 0);
-      W.visible = visible;
       const beat = Math.sin(st.flap) * st.amp;
-      sides.current.forEach((g) => {
+      W.visible = visible;
+      if (spec.feathers) {
+        // the shoulders sit on the neck block's back; the wings themselves stay upright
+        tmp.v.set(0, (spine ? 0.46 : 0.3) * k0.w, spine ? 0.12 : 0).applyQuaternion(k0.q);
+        W.position.copy(k0.p).add(tmp.v);
+        W.rotation.set(0, spine ? spine.look[0] * 0.5 : st.yaw, 0);
+      } else if (spine?.wings) {
+        W.position.set(0, 0, 0);
+        W.rotation.set(0, 0, 0);
+      } else {
+        tmp.v.set(0, 0.2 * k0.w, 0.12).applyQuaternion(k0.q);
+        W.position.copy(k0.p).add(tmp.v);
+        W.rotation.set(0, st.yaw, 0);
+      }
+      sides.current.forEach((g, i) => {
         if (!g) return;
-        g.rotation.set(busy ? 0.35 : 0, busy ? -0.55 - Math.cos(st.flap) * st.amp * 0.4 : spec.feathers ? -0.5 : spine ? -0.86 : -1.02, (busy ? -0.2 : spine ? -0.24 : 0.36) + beat - hit * 0.4, 'YXZ');
+        if (spec.feathers) g.rotation.set(busy ? 0.35 : 0, busy ? -0.55 - Math.cos(st.flap) * st.amp * 0.4 : -0.5, (busy ? -0.2 : spine ? -0.24 : 0.36) + beat - hit * 0.4, 'YXZ');
+        else {
+          const pose = spine?.wings && (spine.wings[i] ?? spine.wings[0]);
+          if (pose) {
+            g.position.set(...pose.at);
+            g.rotation.set(pose.turn[0], pose.turn[1], pose.turn[2] + beat, 'YXZ');
+          } else {
+            g.position.set(0.4, 0, 0.02);
+            // in flight the wing lies out flat and beats up and down, so its web shows from above
+            if (busy) g.rotation.set(-1.15 + Math.cos(st.flap) * st.amp * 0.5, -0.12, 0.3 + beat - hit * 0.5, 'ZXY');
+            else g.rotation.set(0.3, -0.86, 0.5 + beat - hit * 0.4, 'YXZ');
+          }
+        }
       });
     }
   });
@@ -256,6 +291,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
             <mesh geometry={earFans()} material={M.feather} castShadow />
           </>
         )}
+        {!spec.feathers && <mesh geometry={spec.ice ? icePlate() : parts.body.plate} material={spec.ice ? iceMat() : M.plate} position={[0, -0.03, 0.47]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.6, 0.72]} castShadow receiveShadow />}
         {spec.ice && <mesh geometry={iceCrest()} material={iceMat()} castShadow />}
         {!low && <Burst frame={() => S.current.f} at={spec.feathers ? [0, -0.26, -0.8] : [0, -0.36, -1.0]} dir={[0, 0.05, -1]} colors={spec.breath} />}
         {children}
@@ -264,7 +300,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
       <group ref={wings}>
         {[1, -1].map((s, i) => (
           <group key={s} scale={[s, 1, 1]}>
-            <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={0.94}>
+            <group position={[spec.feathers ? 0.26 : 0.42, spec.feathers ? -0.12 : 0, 0.02]} ref={(g) => { if (g) sides.current[i] = g; }} scale={spec.feathers ? 0.94 : spine ? 1 : 0.85}>
               <mesh geometry={spec.feathers ? wingArm() : parts.wing.bones} material={spec.feathers ? M.arm : M.bone} castShadow receiveShadow />
               <mesh geometry={spec.feathers ? featherWing() : parts.wing.membrane} material={spec.feathers ? M.feather : M.web} castShadow receiveShadow />
             </group>
@@ -279,7 +315,7 @@ const contactMat = () => shared('dragon-contact', () => new THREE.MeshBasicMater
 const UP = new THREE.Vector3(0, 1, 0);
 const INV = new THREE.Quaternion();
 /** How much each block leans into its neighbours, so a turning body closes up into wedges instead of gapping. */
-function bendBlocks(links: Link[], n: number, T: Tmp): void {
+function bendBlocks(links: Link[], n: number, T: Tmp, traced?: SpineBlock[]): void {
   for (let i = 0; i < n; i++) {
     const k = links[i]!;
     INV.copy(k.q).invert();
@@ -289,6 +325,8 @@ function bendBlocks(links: Link[], n: number, T: Tmp): void {
     const c = (k.w / k.l) * (i === 0 || i === n - 1 ? 0.5 : 0.25);
     k.bx = Math.max(-0.7, Math.min(0.7, (a.x - b.x) * c * 2));
     k.by = Math.max(-0.7, Math.min(0.7, (a.y - b.y) * c * 2));
+    const w = traced?.[i]?.wedge;
+    if (w !== undefined) k.by = (-2 * k.w * Math.tan(w)) / k.l;
   }
 }
 const LID = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -297,17 +335,19 @@ interface Tmp { v: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3; z: THREE.V
 
 /** Lays the sheet's 13 blocks along a curve, carrying the back's direction down the spine. */
 function layOnSpine(S: Spine, links: Link[], T: Tmp, t: number): number {
-  const L = S.curve.getLength();
+  if (S.blocks) return layTraced(S.blocks, S.end!, links, T, t);
+  const curve = S.curve!;
+  const L = curve.getLength();
   const sizes = S.sizes ?? SHEET.map((w) => [w, w] as [number, number]);
   const total = sizes.reduce((a, b) => a + b[0], 0);
   const unit = L / total;
-  const back = T.y.set(...S.back);
+  const back = T.y.set(...S.back!);
   let s = 0;
   sizes.forEach(([w, wide], i) => {
     const k = links[i]!;
     const u = (s + w / 2) / total;
-    S.curve.getPointAt(u, k.p);
-    S.curve.getTangentAt(u, T.z).normalize(); // away from the head = the block's +z
+    curve.getPointAt(u, k.p);
+    curve.getTangentAt(u, T.z).normalize(); // away from the head = the block's +z
     // where the body lies down, it settles onto its belly
     back.lerp(UP, 0.75 * Math.max(0, 1 - Math.abs(T.z.y) * 1.4));
     T.x.crossVectors(back, T.z).normalize();
@@ -315,6 +355,9 @@ function layOnSpine(S: Spine, links: Link[], T: Tmp, t: number): number {
     k.q.setFromRotationMatrix(T.m.makeBasis(T.x, back, T.z));
     k.l = w * unit;
     k.w = wide * unit;
+    k.wide = 1;
+    k.chest = 0;
+    k.collar = false;
     if (t) {
       const sway = Math.sin(t * 1.5 - i * 0.45) * 0.006 * i;
       k.p.addScaledVector(T.x, sway);
@@ -325,8 +368,33 @@ function layOnSpine(S: Spine, links: Link[], T: Tmp, t: number): number {
   return sizes.length;
 }
 
+/** Sets the blocks of a traced pose, each facing along the line through its neighbours. */
+function layTraced(B: SpineBlock[], end: [number, number, number], links: Link[], T: Tmp, t: number): number {
+  const at = (i: number) => (i >= B.length ? end : B[Math.max(0, i)]!.p);
+  B.forEach((b, i) => {
+    const k = links[i]!;
+    const last = i === B.length - 1;
+    T.z.set(...at(i + 1)).sub(T.v.set(...at(last ? i : i - 1))).normalize();
+    if (b.tilt !== undefined) T.z.set(0, -Math.sin(b.tilt), Math.cos(b.tilt));
+    T.x.set(1, 0, 0).addScaledVector(T.z, -T.z.x).normalize();
+    T.y.crossVectors(T.z, T.x);
+    k.q.setFromRotationMatrix(T.m.makeBasis(T.x, T.y, T.z));
+    k.p.set(...b.p);
+    k.l = b.l;
+    k.w = b.h;
+    k.wide = b.w / b.h;
+    k.chest = b.chest;
+    k.collar = last;
+    if (t) {
+      k.p.addScaledVector(T.x, Math.sin(t * 1.5 - i * 0.45) * 0.006 * i);
+      k.p.y += Math.sin(t * 1.7 - i * 0.3) * 0.008 * Math.max(0, 1 - i / 5);
+    }
+  });
+  return B.length;
+}
+
 /** Packs blocks nose to tail along the snake's path, shrinking to the tail over its last cells. */
-function layOnPath(f: SnakeFrame, links: Link[], T: Tmp, t: number, st: { yaw: number; lean: number; first: boolean }, dt: number, hit: number, gulp: (i: number) => number): number {
+function layOnPath(f: SnakeFrame, links: Link[], T: Tmp, t: number, st: { yaw: number; lean: number; first: boolean }, dt: number, hit: number, gulp: (i: number) => number, collar: boolean): number {
   const X = T.px;
   const Z = T.pz;
   const n = Math.min(f.segments.length, MAX);
@@ -360,7 +428,13 @@ function layOnPath(f: SnakeFrame, links: Link[], T: Tmp, t: number, st: { yaw: n
   const end = n - 1 + 0.3;
   // the sheet's taper: full width until about four blocks from the end, sooner on a short snake
   const short = Math.max(1, 3.4 / (n - 1));
-  const width = (s: number) => FULL * Math.min(1, 0.455 * Math.pow(Math.max(0, end - s) * short, 0.585));
+  const width = (s: number) => {
+    const d = Math.max(0, end - s) * short;
+    let i = 1;
+    while (i < TAPER.length - 1 && d > TAPER[i]![0]) i++;
+    const [a, b] = [TAPER[i - 1]!, TAPER[i]!];
+    return FULL * Math.min(1, a[1] + ((b[1] - a[1]) * (d - a[0])) / (b[0] - a[0]));
+  };
   let s = 0.42;
   let yaw = st.yaw;
   let c = 0;
@@ -380,8 +454,24 @@ function layOnPath(f: SnakeFrame, links: Link[], T: Tmp, t: number, st: { yaw: n
     k.p.set(at(mid, X) + Math.cos(yaw) * side, -0.5 + w * (1 + gulp(c)) * 0.5 + lift + (f.alive ? 0 : -0.06), at(mid, Z) - Math.sin(yaw) * side);
     k.q.setFromEuler(T.e.set(c === 0 ? 0.16 : 0, yaw, 0, 'YXZ'));
     k.w = w;
-    k.l = w * (c ? 1 : 0.9);
+    k.l = w * 0.9;
+    k.wide = 1.02;
+    k.chest = 0;
+    k.collar = false;
     s += k.l * 0.99;
+    c++;
+  }
+  if (collar && c && c < MAX) {
+    // the bare little collar that carries the spike
+    const a = links[c - 1]!;
+    const k = links[c]!;
+    k.w = a.w * 0.62;
+    k.l = a.w * 0.34;
+    k.wide = 1;
+    k.chest = 0;
+    k.collar = true;
+    k.q.copy(a.q);
+    k.p.set(0, 0, 0.5 * a.l + 0.38 * k.l).applyQuaternion(a.q).add(a.p);
     c++;
   }
   return c;

@@ -11,18 +11,61 @@ import type { Vec } from '../../game/types.ts';
 import { SnakeBody, type SnakeFrame } from '../Snake.tsx';
 import { GlbShowcase } from './Glb.tsx';
 import { DRAGONS } from './dragons.ts';
-import type { Spine } from './SculptDragon.tsx';
+import type { Spine, SpineBlock, WingPose } from './SculptDragon.tsx';
 
 // ------------------------------------------------------------------ the dragons' stance
 const PX = 0.00836; // world units per sheet pixel
-/** The reared stance of the sheet's top row, traced from its side view. */
-const px = (x: number, y: number) => new THREE.Vector3(0, (455 - y) * PX - 0.5, (x - 418) * PX);
+/** A block traced off a side view: its middle (pixels), its length, height and width (pixels), how far the belly
+ *  climbs its flank, how far it has swung sideways (world units), and its tilt and wedge (degrees). */
+type Traced = [x: number, y: number, length: number, height: number, width: number, chest?: number, side?: number, tilt?: number, wedge?: number];
+const traced = (B: Traced[], k: number, at: (x: number, y: number) => [number, number]): SpineBlock[] =>
+  B.map(([x, y, l, h, w, chest = 0, side = 0, tilt, wedge]) => {
+    const [z, up] = at(x, y);
+    return { p: [side, up, z], l: l * k, h: h * k, w: w * k, chest, ...(tilt === undefined ? {} : { tilt: (tilt * Math.PI) / 180, wedge: ((wedge ?? 0) * Math.PI) / 180 }) };
+  });
+const sheetAt = (x: number, y: number): [number, number] => [(x - 418) * PX, (455 - y) * PX - 0.5];
+const CHEST: Traced[] = [
+  [402, 198, 68, 88, 99, 0.62, 0, 100, 5], [384, 267, 73, 100, 105, 0.62, 0, 88, 8], [403, 336, 76, 108, 112, 0.62, 0, 66, 11], [457, 393.5, 80, 105, 128, 0.5, 0, 43, 14],
+];
+/**
+ * The reared stance of the sheet's top row: lengths and heights traced from its side view, widths from its front
+ * view. The tail lies flat behind, hidden from the front.
+ */
 export const STANCE: Spine = {
   head: [0, (455 - 137) * PX - 0.5, (400.5 - 418) * PX],
   look: [0, 0, 0],
-  curve: new THREE.CatmullRomCurve3([px(412, 172), px(392, 222), px(386, 276), px(408, 336), px(462, 388), px(526, 412), px(582, 422), px(632, 430), px(694, 438)], false, 'centripetal'),
-  back: [0, 0.2, 1],
-  sizes: [[58, 96], [80, 108], [80, 112], [82, 112], [68, 98], [55, 76], [43, 57], [36, 44], [28, 34], [22, 25], [15, 17], [11, 12]],
+  blocks: traced([
+    ...CHEST, [526, 412, 62, 78, 134, -0.3, 0, 18, 11], [578, 422, 48, 61, 86, -0.5, 0, 10, 4], [617.5, 430.5, 36, 48, 60, -0.6, 0, 7, 2], [648, 436.5, 25, 36, 42, -0.7], [668, 439, 18, 27, 31, -0.7], [683.5, 440.5, 14, 20, 23, -0.7], [693.5, 440.5, 8, 14, 15],
+  ], PX, sheetAt),
+  end: [0, ...sheetAt(726, 440).reverse()] as [number, number, number],
+  wings: [{ at: [0.41, 1.55, 0.26], turn: [0.17, -1.07, 0.13] }],
+};
+/**
+ * The same stance as the sheet draws it three-quarter, and as the shop shows it: the head turned a little further,
+ * the far wing swung forward into view, and the tail swung round and curled up with its spike in the air.
+ */
+/** The sheet's front view has the same wings let down a little, their knuckles clear of the jaw. */
+export const WINGS_LOW: WingPose[] = [{ at: [0.4, 1.2, 0.15], turn: [-0.02, -0.98, -0.18] }];
+export const STANCE_TURNED: Spine = {
+  ...STANCE,
+  look: [0.16, 0, 0],
+  blocks: traced([
+    ...CHEST, [518, 413, 65, 78, 124, 0, 0.25], [563, 418.5, 49, 61, 86, -0.3, 0.44], [601, 416.5, 37, 48, 64, 0, 0.53], [630, 408.6, 27, 37, 48, 0, 0.56], [648, 400.6, 19, 28, 33, 0, 0.58], [660, 390.3, 15, 21, 25, 0, 0.57], [667, 382.5, 9, 14, 15, 0, 0.56],
+  ], PX, sheetAt),
+  end: [0.58, ...sheetAt(686, 358).reverse()] as [number, number, number],
+  wings: [{ at: [0.46, 1.53, 0.12], turn: [0.06, -1.1, 0.0] }, { at: [0.43, 1.35, 0.06], turn: [0, -0.28, -0.32] }],
+};
+/** The sheet's long row, straight and low: the head lifted a little, the tail rising gently (for comparing). */
+const rowAt = (x: number, y: number): [number, number] => [3.13 + (x / 2 - 514.5) * 0.0085, (144.5 - y / 2) * 0.0085];
+export const ROW: Spine = {
+  head: [0, 0.17, 0.05],
+  look: [0, 0.14, 0],
+  blocks: traced([
+    [449, 292, 116, 176, 190, 0, 0, 11, -2], [604, 304, 182, 196, 210, 0, 0, 3, 0], [789, 304, 182, 198, 212], [969.5, 309, 176, 184, 200], [1142, 307, 165, 167, 184], [1300, 307.5, 146, 147, 164], [1433, 305, 117, 125, 142],
+    [1543, 305, 99, 110, 124], [1636, 303, 83, 98, 110], [1716, 302, 73, 86, 98], [1787, 300.5, 62, 75, 84], [1844, 296.5, 48, 60, 68], [1889, 292, 38, 45, 52], [1914, 289, 14, 28, 32],
+  ], 0.00425, rowAt),
+  end: [0, ...rowAt(1997, 272).reverse()] as [number, number, number],
+  wings: [{ at: [0.35, 0.17, 0.6], turn: [0.38, -0.9, 0.62] }],
 };
 
 /** The feathered dragons' pose on the shop cards: chest out, sitting on a coil, the plumed tail lifting behind. */
@@ -43,10 +86,10 @@ export function ShopSnake({ skin, hat, trail, n = 13, still }: { skin: SkinItem;
     const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: false, shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still };
     return () => f;
   }, [n, still]);
-  const body = <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail spine={DRAGONS[skin.id]?.feathers ? COIL : STANCE} />;
-  // turned so the face looks at a camera in front (+z), three-quarter
+  const body = <SnakeBody frame={frame} skin={skin} hat={hat} trail={trail} alwaysTrail spine={DRAGONS[skin.id]?.feathers ? COIL : STANCE_TURNED} />;
+  // turned so the face looks at a camera in front (+z), three-quarter; the dragons to the right, as on their cards
   return (
-    <group rotation={[0, Math.PI - 0.5, 0]}>
+    <group rotation={[0, Math.PI + (DRAGONS[skin.id] ? 0.5 : -0.5), 0]}>
       <GlbShowcase skin={skin.id} still={still} fallback={body} />
     </group>
   );

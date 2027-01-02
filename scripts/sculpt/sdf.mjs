@@ -113,3 +113,71 @@ export function mesh(f, { min, max, cell, paint = () => [0, 0, 0], ao = 0.16, ao
   }
   return { position: new Float32Array(pos), normal, color, index: new Uint32Array(index) };
 }
+
+/**
+ * Meshes a box-like field with an even quad grid: cheaper and smoother than mesh() for a soft block, its rows
+ * gathered on the rounded edges. box = { c, h, r }: centre, half sizes and edge radius of the rounded box that f
+ * nearly is; near = the whole solid, for the occlusion; skip = faces to leave out, e.g. ['+y'].
+ */
+export function boxMesh(f, { c, h, r, flat = 3, bend = 3, near = f, paint = [0, 0, 0], skip = [], ao = 0.16 }) {
+  const rows = h.map((H) => {
+    const q = H - r;
+    const a = [];
+    for (let i = 0; i < bend; i++) a.push(-q - r * Math.tan((Math.PI / 4) * (1 - i / bend)));
+    for (let i = 0; i <= flat; i++) a.push(mix(-q, q, i / flat));
+    for (let i = 1; i <= bend; i++) a.push(q + r * Math.tan((Math.PI / 4) * (i / bend)));
+    return a;
+  });
+  const position = [];
+  const normal = [];
+  const color = [];
+  const index = [];
+  const seen = new Map();
+  const grad = (p) => { const e = 0.004; return [0, 1, 2].map((k) => { const a = [...p]; const b = [...p]; a[k] += e; b[k] -= e; return (f(...a) - f(...b)) / (2 * e); }); };
+  for (let k = 0; k < 3; k++) for (const s of [1, -1]) {
+    if (skip.includes((s > 0 ? '+' : '-') + 'xyz'[k])) continue;
+    const [u, v] = [(k + 1) % 3, (k + 2) % 3];
+    const ids = [];
+    const nu = rows[u].length;
+    for (const b of rows[v]) for (const a of rows[u]) {
+      const p = [0, 0, 0];
+      p[k] = s * h[k]; p[u] = a; p[v] = b;
+      const key = p.map((t) => Math.round(t * 1e5)).join();
+      ids.push(seen.get(key) ?? position.length / 3); // edges are shared, so nothing can crack
+      if (seen.has(key)) continue;
+      seen.set(key, position.length / 3);
+      const q = p.map((t, i) => clamp(t, r - h[i], h[i] - r));
+      const d = p.map((t, i) => t - q[i]);
+      const l = Math.hypot(...d);
+      let x = q.map((t, i) => c[i] + t + (d[i] / l) * r);
+      let g = grad(x);
+      for (let it = 0; it < 5; it++) {
+        const w = f(...x) / (g[0] ** 2 + g[1] ** 2 + g[2] ** 2);
+        x = x.map((t, i) => t - g[i] * w);
+        g = grad(x);
+      }
+      const gl = Math.hypot(...g);
+      const N = g.map((t) => t / gl);
+      let occ = 0;
+      for (let i = 1; i <= 5; i++) { const e = (ao * i) / 5; occ += Math.max(0, e - near(...x.map((t, j) => t + N[j] * e))) / e / 2 ** (i * 0.35); }
+      position.push(...x); normal.push(...N);
+      color.push(...paint.map((t) => Math.round(t * 255)), Math.round(clamp(1 - occ * 0.42) * 255));
+    }
+    for (let j = 0; j < rows[v].length - 1; j++) for (let i = 0; i < nu - 1; i++) {
+      const q = j * nu + i;
+      const [A, B, C, D] = [ids[q], ids[q + 1], ids[q + nu + 1], ids[q + nu]];
+      if (s > 0) index.push(A, B, C, A, C, D);
+      else index.push(A, C, B, A, D, C);
+    }
+  }
+  return { position: new Float32Array(position), normal: new Float32Array(normal), color: new Uint8Array(color), index: new Uint32Array(index) };
+}
+/** Several meshes as one. */
+export function merge(...ms) {
+  const cat = (T, k) => { const o = new T(ms.reduce((n, m) => n + m[k].length, 0)); let i = 0; for (const m of ms) { o.set(m[k], i); i += m[k].length; } return o; };
+  const index = cat(Uint32Array, 'index');
+  let at = 0;
+  let base = 0;
+  for (const m of ms) { for (let i = 0; i < m.index.length; i++) index[at++] += base; base += m.position.length / 3; }
+  return { position: cat(Float32Array, 'position'), normal: cat(Float32Array, 'normal'), color: cat(Uint8Array, 'color'), index };
+}

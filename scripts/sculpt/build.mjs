@@ -30,13 +30,13 @@ const PARTS = {
   'crimson-head': () => writeGlb(`${OUT}/crimson-head.glb`, { head: { ...jawed(mesh(C.head, { ...C.BOX, cell: CELL, paint: C.paint }), C), keep: 0.28, error: 0.0012 }, horn: mesh(C.horn, { ...C.HORN_BOX, cell: CELL, paint: C.hornPaint }) }),
 };
 PARTS.body = () => writeGlb(`${OUT}/body.glb`, {
-  block: { ...mesh(B.block, { ...B.BLOCK_BOX, cell: 0.03, paint: B.blockPaint }), keep: 0.12, error: 0.004 },
-  plate: mesh(B.plate, { ...B.PLATE_BOX, cell: 0.02 }),
-  spike: mesh(B.spike, { ...B.SPIKE_BOX, cell: 0.02 }),
+  block: { ...B.block(), keep: 1 },
+  plate: B.plate(),
+  spike: B.spike(),
 });
 PARTS['bat-wing'] = () => writeGlb(`${OUT}/bat-wing.glb`, {
-  bones: { ...mesh(B.bones, { ...B.WING_BOX, cell: 0.016, paint: B.bonePaint }), keep: 0.25, error: 0.002 },
-  membrane: mesh(B.membrane, { ...B.WING_BOX, cell: 0.016 }),
+  bones: { ...mesh(B.bones, { ...B.WING_BOX, cell: 0.012, paint: B.bonePaint }), keep: 0.25, error: 0.0012 },
+  membrane: B.membrane(),
 });
 PARTS['phoenix-head'] = () => writeGlb(`${OUT}/phoenix-head.glb`, {
   head: { ...jawed(mesh(F.head, { ...F.BOX, cell: CELL, paint: F.paint }), F), keep: 0.28, error: 0.0012 },
