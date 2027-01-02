@@ -13,6 +13,7 @@ import {
   type Achievement, type Progress, type RunResult,
 } from '../shared/progress.ts';
 import type { ItemKind } from '../shared/catalog.ts';
+import { CAMERA_MODES, type CameraMode } from '../render/cameras.ts';
 import { api, saving, type ApiProgressResponse } from './api.ts';
 import { setAudio } from '../audio/sfx.ts';
 
@@ -21,9 +22,8 @@ export interface Settings {
   music: boolean;
   quality: 'high' | 'low';
   reducedMotion: boolean;
-  view: number;
-  /** 'chase' rides behind the snake, 'board' shows the whole board from above. */
-  camera: 'chase' | 'board';
+  /** One of the four cameras (render/cameras.ts). */
+  camera: CameraMode;
   dpad: boolean;
 }
 
@@ -57,7 +57,7 @@ const SETTINGS_KEY = 'hs_settings';
 function defaultSettings(): Settings {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return { sfx: true, music: false, quality: coarse ? 'low' : 'high', reducedMotion: reduce, view: 0, camera: 'chase', dpad: coarse };
+  return { sfx: true, music: false, quality: coarse ? 'low' : 'high', reducedMotion: reduce, camera: 'chase', dpad: coarse };
 }
 
 function load<T>(key: string): T | null {
@@ -119,6 +119,8 @@ function initialProgress(): Progress {
 }
 
 const storedSettings = load<Partial<Settings>>(SETTINGS_KEY);
+// an older version called its second camera 'board'
+if (storedSettings?.camera && !CAMERA_MODES.includes(storedSettings.camera)) storedSettings.camera = 'turn';
 let state: AppState = {
   settings: { ...defaultSettings(), ...(storedSettings ?? {}) },
   progress: typeof localStorage !== 'undefined' ? initialProgress() : newProgress(),

@@ -176,8 +176,7 @@ export function App() {
     setScreen('menu');
   };
 
-  const chase = settings.camera === 'chase';
-  useGameInput(screen === 'play' && !paused && !result ? session : null, settings.view, chase, pause);
+  useGameInput(screen === 'play' && !paused && !result ? session : null, settings.camera, pause);
   useEffect(() => {
     if (session) session.reducedMotion = settings.reducedMotion;
   }, [session, settings.reducedMotion]);
@@ -199,8 +198,7 @@ export function App() {
           look={progress.equipped}
           quality={settings.quality}
           reducedMotion={settings.reducedMotion}
-          view={screen === 'play' ? settings.view : 0}
-          chase={screen === 'play' && chase}
+          camera={settings.camera}
           popupLayer={popupLayer}
           showcase={active === demo}
           resting={resting}
@@ -216,9 +214,9 @@ export function App() {
       <div className="pointer-events-none absolute inset-0 z-20">
         {screen === 'play' && session && (
           <>
-            {!paused && !result && <PlayControls session={session} view={settings.view} chase={chase} dpad={settings.dpad} />}
+            {!paused && !result && <PlayControls session={session} camera={settings.camera} dpad={settings.dpad} />}
             <Hud session={session} skin={skin} onPause={pause} />
-            {!paused && !result && <AbilityButton session={session} dpad={settings.dpad} pads={chase && settings.dpad} />}
+            {!paused && !result && <AbilityButton session={session} dpad={settings.dpad} pads={settings.dpad && (settings.camera === 'chase' || settings.camera === 'turn')} />}
             {lineToast && !paused && (
               <div className={`pointer-events-none absolute inset-x-0 z-30 flex justify-center px-3 ${result ? 'top-3' : 'bottom-24'}`} style={{ marginBottom: result ? undefined : settings.dpad ? '12rem' : undefined }}>
                 <LineToast key={lineToast.key} lines={lineToast.lines} stage={stage} onDone={() => setLineToast(null)} />

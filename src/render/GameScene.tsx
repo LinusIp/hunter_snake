@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Companion } from './Companion.tsx';
-import { HEADING, chaseShape, chaseView, evenPace, turnBy, type View } from './chase.ts';
-import { PLAY_FOV, PLAY_PITCH, fitBoard } from './fit.ts';
+import { evenPace } from './chase.ts';
+import { boardPose, chasePose, freePose, headingOf, mixPose, newPose, orbit, topPose, turnBy, type CameraMode } from './cameras.ts';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { THEMES } from '../game/themes.ts';
@@ -23,9 +23,8 @@ export interface SceneProps {
   look: Look;
   quality: 'high' | 'low';
   reducedMotion: boolean;
-  view: number; // camera rotation, quarter turns
-  /** Ride behind the snake instead of looking at the whole board. */
-  chase?: boolean;
+  /** Which of the four cameras (cameras.ts). */
+  camera: CameraMode;
   popupLayer: React.RefObject<HTMLDivElement | null>;
   /** Menu showcase: slow orbit, wider shot. */
   showcase?: boolean;
@@ -83,15 +82,11 @@ function Exposure({ value }: { value: number }) {
   return null;
 }
 
-const tmpCam = new THREE.Vector3();
-
-function CameraRig({ session, view, chase, showcase, reducedMotion }: { session: Session; view: number; chase?: boolean; showcase?: boolean; reducedMotion: boolean }) {
+function CameraRig({ session, mode, showcase, reducedMotion }: { session: Session; mode: CameraMode; showcase?: boolean; reducedMotion: boolean }) {
   const { camera, size } = useThree();
-  const yaw = useRef(view * (Math.PI / 2));
-  const target = useRef(new THREE.Vector3());
-  const orbit = useRef(0);
-  const ride = useRef({ id: -1, x: 0, z: 0, yaw: 0, blend: 0 });
-  const now = useRef<View>({ x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0 });
+  const swayAt = useRef(0);
+  const ride = useRef({ id: -1, x: 0, z: 0, yaw: 0, slow: 0, mode, fly: 1, oyaw: 0, opitch: 0, ozoom: 1 });
+  const poses = useMemo(() => ({ goal: newPose(), start: newPose(), from: newPose(), now: newPose() }), []);
   useFrame((_, delta) => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
@@ -102,8 +97,8 @@ function CameraRig({ session, view, chase, showcase, reducedMotion }: { session:
         cam.fov = 36;
         cam.updateProjectionMatrix();
       }
-      orbit.current += Math.min(delta, 0.05);
-      const sway = reducedMotion ? 0 : Math.sin(orbit.current * 0.35) * 0.35;
+      swayAt.current += Math.min(delta, 0.05);
+      const sway = reducedMotion ? 0 : Math.sin(swayAt.current * 0.35) * 0.35;
       if (portrait) {
         cam.position.set(-1.2 + sway, 4.6, 14.5);
         cam.lookAt(1.5, -0.75, 2);
@@ -114,68 +109,53 @@ function CameraRig({ session, view, chase, showcase, reducedMotion }: { session:
       }
       return;
     }
-    const boardFov = portrait ? 55 : PLAY_FOV;
-    const shape = chaseShape(aspect);
-    const r = ride.current;
     const st = session.state;
-    if (r.id !== session.id) Object.assign(r, { id: session.id, x: st.snake[0]?.x ?? 0, z: st.snake[0]?.z ?? 0, yaw: HEADING[st.dir], blend: 0 });
-    // each level opens on the whole board, then the camera drops in behind the snake during the countdown
-    const want = chase ? (reducedMotion ? 1 : 1 - Math.max(0, Math.min(1, (session.countdown - 500) / 1700))) : 0;
-    r.blend = chase && session.countdown > 0 ? want : r.blend + (want - r.blend) * Math.min(1, delta * 5);
-    if (Math.abs(r.blend - want) < 0.001) r.blend = want;
-    const b = r.blend * r.blend * (3 - 2 * r.blend);
-    const desiredFov = boardFov + (shape.fov - boardFov) * b;
-    if (Math.abs(cam.fov - desiredFov) > 0.01) {
-      cam.fov = desiredFov;
+    const r = ride.current;
+    const dt = Math.min(delta, 0.1);
+    const h = st.snake[0] ?? { x: 0, z: 0 };
+    const from = st.teleported ? h : (st.prevSnake[0] ?? h);
+    const t = st.status === 'playing' && session.countdown <= 0 ? Math.max(0, Math.min(1, (st.time - st.lastStepAt) / Math.max(1, st.nextStepAt - st.lastStepAt))) : 1;
+    const hx = from.x + (h.x - from.x) * t, hz = from.z + (h.z - from.z) * t;
+    const fresh = r.id !== session.id;
+    if (fresh) Object.assign(r, { id: session.id, x: hx, z: hz, yaw: headingOf(st.dir), slow: headingOf(st.dir), mode, fly: 1, oyaw: orbit.yaw, opitch: orbit.pitch, ozoom: orbit.zoom });
+    const jump = Math.hypot(hx - r.x, hz - r.z) > 3; // through a portal
+    const ease = (k: number) => (jump ? 1 : 1 - Math.exp(-dt * k));
+    r.x += (hx - r.x) * ease(14);
+    r.z += (hz - r.z) * ease(14);
+    r.yaw += turnBy(r.yaw, headingOf(st.dir)) * ease(reducedMotion ? 4 : 7);
+    r.slow += turnBy(r.slow, headingOf(st.dir)) * ease(reducedMotion ? 2.5 : 4); // the whole board swings round more gently
+    const soft = 1 - Math.exp(-dt * 16);
+    r.oyaw += (orbit.yaw - r.oyaw) * soft;
+    r.opitch += (orbit.pitch - r.opitch) * soft;
+    r.ozoom += (orbit.zoom - r.ozoom) * soft;
+
+    const at = { x: r.x, z: r.z };
+    const goal = poses.goal;
+    if (mode === 'chase') {
+      chasePose(r.x, r.z, r.yaw, st.snake.length, aspect, goal);
+      // each level opens on the whole board, then the camera drops in behind the snake during the countdown
+      const k = reducedMotion ? 1 : 1 - Math.max(0, Math.min(1, (session.countdown - 500) / 1700));
+      if (k < 1) mixPose(boardPose(0, at, aspect, poses.start), goal, k * k * (3 - 2 * k), goal);
+    } else if (mode === 'free') freePose({ yaw: r.oyaw, pitch: r.opitch, zoom: r.ozoom }, at, aspect, goal);
+    else if (mode === 'top') topPose(aspect, goal);
+    else boardPose(r.slow, at, aspect, goal);
+
+    // fly from the old camera to the new one
+    if (r.mode !== mode) {
+      Object.assign(poses.from, poses.now);
+      r.mode = mode;
+      r.fly = reducedMotion ? 1 : 0;
+    }
+    r.fly = Math.min(1, r.fly + dt / 0.55);
+    mixPose(poses.from, goal, r.fly * r.fly * (3 - 2 * r.fly), poses.now);
+    const v = poses.now;
+    const sh = session.shake * (reducedMotion ? 0 : mode === 'chase' ? 0.12 : 0.3);
+    cam.position.set(v.x + (Math.random() - 0.5) * sh, v.y + (Math.random() - 0.5) * sh, v.z + (Math.random() - 0.5) * sh);
+    cam.lookAt(v.lx, v.ly, v.lz);
+    if (Math.abs(cam.fov - v.fov) > 0.01) {
+      cam.fov = v.fov;
       cam.updateProjectionMatrix();
     }
-    if (b > 0) {
-      const h = st.snake[0] ?? { x: 0, z: 0 };
-      const from = st.teleported ? h : (st.prevSnake[0] ?? h);
-      const t = st.status === 'playing' && session.countdown <= 0 ? Math.max(0, Math.min(1, (st.time - st.lastStepAt) / Math.max(1, st.nextStepAt - st.lastStepAt))) : 1;
-      const hx = from.x + (h.x - from.x) * t, hz = from.z + (h.z - from.z) * t;
-      const dt = Math.min(delta, 0.1);
-      const jump = Math.hypot(hx - r.x, hz - r.z) > 3; // through a portal
-      const k = jump ? 1 : 1 - Math.exp(-dt * 14);
-      r.x += (hx - r.x) * k;
-      r.z += (hz - r.z) * k;
-      r.yaw += turnBy(r.yaw, HEADING[st.dir]) * (jump ? 1 : 1 - Math.exp(-dt * (reducedMotion ? 4 : 7)));
-      chaseView(r.x, r.z, r.yaw, st.snake.length, shape, now.current);
-      if (b >= 1) {
-        const v = now.current;
-        const sh = session.shake * (reducedMotion ? 0 : 0.12);
-        cam.position.set(v.x + (Math.random() - 0.5) * sh, v.y + (Math.random() - 0.5) * sh, v.z + (Math.random() - 0.5) * sh);
-        cam.lookAt(v.lx, v.ly, v.lz);
-        return;
-      }
-    }
-    const goalYaw = view * (Math.PI / 2);
-    let d = goalYaw - yaw.current;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    yaw.current += d * Math.min(1, delta * 6);
-    const head = session.state.snake[0] ?? { x: 0, z: 0 };
-    const follow = portrait;
-    // a wide window shows the whole board; a phone held upright follows the snake
-    const fit = fitBoard(aspect);
-    const tx = follow ? Math.max(-4, Math.min(4, head.x)) : Math.sin(yaw.current) * fit.shift;
-    const tz = follow ? Math.max(-4, Math.min(4, head.z)) : Math.cos(yaw.current) * fit.shift;
-    target.current.lerp(new THREE.Vector3(tx, 0, tz), Math.min(1, delta * (follow ? 3 : 12)));
-    const dist = portrait ? 20 : fit.dist;
-    const pitch = portrait ? 1.0 : PLAY_PITCH;
-    const sh = session.shake * (reducedMotion ? 0 : 0.35);
-    cam.position.set(
-      target.current.x + Math.sin(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
-      Math.sin(pitch) * dist + (Math.random() - 0.5) * sh,
-      target.current.z + Math.cos(yaw.current) * Math.cos(pitch) * dist + (Math.random() - 0.5) * sh,
-    );
-    const ly = portrait ? -0.5 : 0;
-    const lz = target.current.z - (portrait ? 0.5 : 0);
-    if (b > 0) {
-      const v = now.current;
-      cam.position.lerp(tmpCam.set(v.x, v.y, v.z), b);
-      cam.lookAt(target.current.x + (v.lx - target.current.x) * b, ly + (v.ly - ly) * b, lz + (v.lz - lz) * b);
-    } else cam.lookAt(target.current.x, ly, lz);
   });
   return null;
 }
@@ -198,7 +178,7 @@ function Actors({ session }: { session: Session }) {
   );
 }
 
-function World({ session, look, quality, reducedMotion, view, chase, popupLayer, showcase, damage, restored, companion, onFrame }: SceneProps) {
+function World({ session, look, quality, reducedMotion, camera, popupLayer, showcase, damage, restored, companion, onFrame }: SceneProps) {
   const s = session.state;
   const theme = THEMES[s.level.theme];
   const skin = (ITEM_BY_ID.get(look.skin) ?? ITEM_BY_ID.get('classic')) as SkinItem;
@@ -213,7 +193,7 @@ function World({ session, look, quality, reducedMotion, view, chase, popupLayer,
       f.prev = st.prevSnake;
       const span = Math.max(1, st.nextStepAt - st.lastStepAt);
       f.t = st.status === 'playing' && session.countdown <= 0 ? Math.max(0, Math.min(1, (st.time - st.lastStepAt) / span)) : 1;
-      if (chase) f.t = evenPace(f.t);
+      if (camera === 'chase') f.t = evenPace(f.t);
       f.dir = st.dir;
       f.invincible = isInvincible(st);
       f.raging = powerActive(st, 'rage');
@@ -242,7 +222,7 @@ function World({ session, look, quality, reducedMotion, view, chase, popupLayer,
       f.low = quality === 'low';
       return f;
     };
-  }, [session, reducedMotion, quality, chase]);
+  }, [session, reducedMotion, quality, camera]);
   const drain = useMemo(() => () => {
     const out = session.fx;
     session.fx = [];
@@ -279,7 +259,7 @@ function World({ session, look, quality, reducedMotion, view, chase, popupLayer,
       {!!companion && <Companion key={`c${session.id}`} world={companion} frame={frame} showcase={showcase} still={reducedMotion} />}
       {s.level.fog && !showcase && <FogOfWar state={() => session.state} radius={s.level.fog} />}
       <Effects drain={drain} popupLayer={popupLayer} reducedMotion={reducedMotion} />
-      <CameraRig session={session} view={view} chase={chase} showcase={showcase} reducedMotion={reducedMotion} />
+      <CameraRig session={session} mode={camera} showcase={showcase} reducedMotion={reducedMotion} />
       <Exposure value={theme.art.exposure} />
       {quality === 'high' && (
         <EffectComposer multisampling={0} enableNormalPass={false}>
