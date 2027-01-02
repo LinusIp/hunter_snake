@@ -16,7 +16,7 @@ export function rimmed<T extends THREE.MeshStandardMaterial>(m: T, strength: num
       .replace('#include <common>', '#include <common>\nuniform vec3 rimC;')
       // strongest where it faces up: the light comes from the glow above
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
-        totalEmissiveRadiance += rimC * ${strength.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.5) * (0.6 + 0.4 * dot(normal, viewMatrix[1].xyz)) ${open};`);
+        totalEmissiveRadiance += rimC * ${strength.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.5) * (0.75 + 0.3 * dot(normal, viewMatrix[1].xyz)) ${open};`);
   };
   m.customProgramCacheKey = () => `${key}-rim-${strength}`;
   return m;

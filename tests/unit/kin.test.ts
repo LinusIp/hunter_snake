@@ -21,11 +21,12 @@ describe("the Phoenix's relatives", () => {
         expect(triangles(make(true))).toBeLessThan(triangles(make(false)) * 0.6);
       }
     });
-    it(`${name}: the shop looks at it through its card's camera`, () => {
+    it(`${name}: the shop looks at it through its card's camera, or through a wider one of its own`, () => {
+      const { look, tall } = kin.card.shop ?? kin.card;
       const [at, to] = portrait(`x_${name}`, 20);
       expect(standing(`x_${name}`)).toBe(kin.pose);
-      expect(to).toEqual([0, kin.card.look, 0]);
-      expect(Math.hypot(...at.map((v, i) => v - to[i]!))).toBeCloseTo(kin.card.tall / 2 / Math.tan(Math.PI / 18), 5);
+      expect(to).toEqual([0, look, 0]);
+      expect(Math.hypot(...at.map((v, i) => v - to[i]!))).toBeCloseTo(tall / 2 / Math.tan(Math.PI / 18), 5);
     });
     it(`${name}: each bent block has its curve`, () => {
       if (kin.pose.turns) expect(kin.pose.turns.length).toBe(kin.pose.placed!.length);

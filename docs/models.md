@@ -170,18 +170,22 @@ through one interface, `Kin` in `kin/index.ts`:
 | `finish?` | last touches to a clay: called once for each of `head`, `body`, `ink`, `eye`, `arm`, `feather` |
 | `trims?` | ornaments on body blocks: named meshes of its own block file, and which blocks wear them |
 | `press?` | how long a block is drawn against its share of the body (1.11) |
-| `pose`, `card` | how it stands on its card, and its card's camera: the height it looks at, and the height of its frame |
+| `pose`, `card` | how it stands on its card, and its card's camera: the height it looks at, and the height of its frame (`shop`: a wider one for the shop's picture) |
 | `Body?` | the posed body in one piece, instead of the blocks (Shadow's coil) |
 | `Air?` | what hangs or falls round it, besides the spec's `particles` |
 
 - Everything is told `low` (low quality), and `Head`, `Body` and `Air` also `play` (on the board, seen from behind).
-  In play the crest stands up (`raised`) and leaves cover the back of the head: Shadow wears the shared
-  `mane`, Jade has rows of its own. Sakura's crest lies down instead (`LYING` in `kin/sakura.tsx`), it has lower, slimmer
-  horns (`HORN_LOW`; the card's would point at the camera and look like stubs) and rows of its own petals (`NAPE`) cover the nape, so that the cells ahead stay in sight. A pose shows neither, so the card stays as it was traced.
+  Seen from behind, nothing the head wears may hide the squares straight ahead: what stands higher than the skull has to
+  lie further back (y - 0.45 z, in head space, is how high it looks). Shadow does it with geometry of its own for play
+  (`laid`, `laidCrest`, and `folding` for the ears). Sakura's crest lies down (`LYING` in `kin/sakura.tsx`), with lower,
+  slimmer horns (`HORN_LOW`; the card's would point at the camera and look like stubs) and rows of its own petals (`NAPE`)
+  over the nape. Jade has leaf rows of its own. A pose shows none of this, so the cards stay as they were traced.
 - Low quality swaps in the `-low` meshes of a GLB by itself; geometry made at run time takes `low`. In play a dragon has
   to stay under about 24,000 triangles there (`node scripts/cost.mjs`).
 - The wings' materials are made once per wing and patched to fold (`flapping`), so `feathers.clay` has to return a new one
   each time. Clay with its colours on its vertices goes through `keeping` (`sculpt.ts`), so that it keeps them in every land.
+- A `finish` that patches a shader has to give the material a `customProgramCacheKey` of its own; otherwise another dragon
+  with the same clay may be drawn by the patched program, or the patch may not show at all.
 - `gilt` (`kin/gilt.ts`) is the two-coloured body clay of Shadow and Sakura; Jade finishes its own.
 - A pose with `turns` bends its blocks into pieces of a ring (`bend: 'ring'` in `sculptClay`), so they meet face to face. On
   the board `bends.ts` turns the blocks, for all dragons alike.
