@@ -19,6 +19,15 @@ export interface Kin {
   Head?: React.FC<{ low: boolean }>;
   /** an ornament on body blocks, in the block's own unit space (x across, +y its back, -y its belly, +z the tail) */
   trim?: { geometry(): THREE.BufferGeometry; material(low: boolean): THREE.Material; /** which blocks wear it, from the neck */ on(i: number, count: number): boolean };
+  /** more of them, from named parts of its own block file (`block` in dragons.ts), wedged round a bend with the block; the material needs `bend` (sculptClay) */
+  trims?: { part: string; material(low: boolean): THREE.Material; on(i: number, count: number, posed: boolean): boolean }[];
+  /** finishes the body's clay, instead of plumage.ts's `gilded` */
+  clad?(m: THREE.MeshStandardMaterial): void;
+  /** its own wing (near and far: the feathers and the arm) and tail plume, in the shapes of plumage.ts; they go without halos */
+  wing?(far: boolean): [feathers: THREE.BufferGeometry, arm: THREE.BufferGeometry];
+  plume?(): THREE.BufferGeometry;
+  /** what hangs in the air round its pose */
+  Around?: React.FC<{ low: boolean }>;
   /** how it stands on its card */
   pose: Spine;
 }

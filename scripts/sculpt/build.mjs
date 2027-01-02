@@ -7,6 +7,8 @@ import * as B from './body.mjs';
 import * as F from './phoenix-head.mjs';
 import * as FB from './phoenix-body.mjs';
 import * as E from './ember.mjs';
+import * as J from './jade-head.mjs';
+import * as JB from './jade-body.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -31,7 +33,7 @@ function jawed(m, H) {
   return m;
 }
 const joined = (a, b) => ({
-  ...Object.fromEntries([['position', Float32Array], ['normal', Float32Array], ['color', Uint8Array]].map(([k, T]) => [k, T.from([...a[k], ...b[k]])])),
+  ...Object.fromEntries([['position', Float32Array], ['normal', Float32Array], ['color', Uint8Array], ['morph', Float32Array], ['morph2', Float32Array]].filter(([k]) => a[k]).map(([k, T]) => [k, T.from([...a[k], ...b[k]])])),
   index: Uint32Array.from([...a.index, ...[...b.index].map((i) => i + a.position.length / 3)]),
 });
 /** Lines drawn on the clay: they stay with the upper lip, and move with the brows. */
@@ -87,6 +89,15 @@ PARTS['phoenix-head'] = async () => writeGlb(`${OUT}/phoenix-head.glb`, {
 PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
   block: { ...mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint }), keep: 0.13, error: 0.003 },
 });
+// Jade (docs/concepts/09-shop-screen-v2.webp): its own face, and body blocks edged in gold
+PARTS['jade-head'] = async () => writeGlb(`${OUT}/jade-head.glb`, {
+  head: await thinPainted(jawed(mesh(J.head, { ...J.BOX, cell: CELL * 0.8, paint: J.paint, aoGain: 0.55 }), J), 0.24, 0.004),
+  ink: await thinPainted([browed(J.lines().reduce(joined, mesh(J.ink, { ...J.BOX, cell: CELL / 2, paint: J.inkPaint })), J), browed(mesh(J.brow, { ...J.BOX, cell: CELL * 0.8, paint: J.browPaint, aoGain: 0.3 }), { browMove: J.padMove })].reduce(joined), 0.4, 0.002),
+});
+PARTS['jade-body'] = async () => {
+  const { block, chest, ruff } = JB.parts();
+  await writeGlb(`${OUT}/jade-body.glb`, { block: await thinPainted(block, 0.08, 0.01, 0.1), chest: await thinPainted(chest, 0.07, 0.01), ruff: await thinPainted(ruff, 0.07, 0.02, 0.1) });
+};
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });
 const clad = (g, s) => E.clad(mesh(g, { ...E.BLOCK_BOX, cell: 0.03 }), mesh(s, { ...E.BLOCK_BOX, cell: 0.03 }));

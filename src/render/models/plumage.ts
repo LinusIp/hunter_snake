@@ -15,7 +15,7 @@ function along(pts: Pt[], n: number): THREE.Vector2[] {
 const COLS = [-1, -0.965, -0.86, -0.5, -0.09, 0, 0.09, 0.5, 0.86, 0.965, 1];
 const ROWS = 16;
 /** Builds thick, rounded blades from their traced outlines; `at` places a blade's point (x, y, height) in the mesh. */
-function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0): THREE.BufferGeometry {
+export function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0): THREE.BufferGeometry {
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -194,7 +194,7 @@ export const wingArm = (far = false) => geo(`plumage-arm-${far}`, () => {
  * at its tip (0 quill colour, 0.5 middle, 1 tip colour), how much its first edge falls towards the quill colour (-1: the paint is mirrored), then stations from quill to tip: the middle of the leaf
  * and half its width, as a vector from the middle to one edge.
  */
-type Leaf = [number, number, number, number[][]];
+export type Leaf = [number, number, number, number[][]];
 // --- traced leaves
 const TRACED: Record<string, Leaf> = {
   A: [0.5, 0, 0, [[0.147, 0.418, -0.45, -0.001, 0.004, 0], [0.209, 0.49, -0.37, -0.041, 0.032, 0.03], [0.292, 0.593, -0.2, -0.074, 0.073, 0.05], [0.367, 0.671, 0.04, -0.08, 0.117, 0.06], [0.442, 0.73, 0.25, -0.07, 0.125, 0.06], [0.502, 0.805, 0.41, -0.065, 0.112, 0.05], [0.543, 0.897, 0.51, -0.065, 0.077, 0.035], [0.539, 0.978, 0.56, -0.049, 0.035, 0.015], [0.511, 1.017, 0.575, -0.031, 0.001, 0.005], [0.501, 1.049, 0.58, 0, 0, 0]]],
@@ -218,7 +218,7 @@ const TRACED: Record<string, Leaf> = {
 };
 // --- end of traced leaves
 /** Thick soft clay leaves: rounded edges, a pressed midrib. `leaf` = along, across, quill tone, tip tone. */
-function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.BufferGeometry {
+export function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.BufferGeometry {
   const N = 24;
   const M = 14;
   const P: number[] = [];
@@ -280,7 +280,7 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
   g.computeVertexNormals();
   return g;
 }
-const mirror = ([t0, t1, lean, st]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!])];
+export const mirror = ([t0, t1, lean, st]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!])];
 const traced = (...k: string[]): Leaf[] => k.map((n) => TRACED[n]!);
 /** The crest: a flame swept up and back from the forehead gem; head space. */
 export const crest = (horned: boolean) => geo(`plumage-crest-${horned}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : [...traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'k0', 'k1', 'k2'), mirror(TRACED.k1!)], (x) => [x * 2, 0.6, -1]));
