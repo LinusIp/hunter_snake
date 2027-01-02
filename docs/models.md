@@ -129,6 +129,17 @@ Angles without a concept (from behind, as the third-person camera sees the snake
 The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
 else of their own (horns, brows, blossoms, gold, card pose) in `kin/`.
 
+### What the third-person camera needs (decided 2027-01-02; overrides older numbers)
+
+The real camera: landscape, a 60 degree lens 4.7 cells behind the head and 2.8 above it, aimed 4 cells ahead; upright
+phone, 74 degrees, 5.2 behind, 3.5 above, aimed 3.4 ahead. It backs off up to 1.2 cells as the snake grows, swings round
+with each turn in about 0.3 s, and comes as close as 2 cells at the board's edge. The lab's chase views should match.
+
+Wings in play (`calm` false), all six dragons: folded back along the body and low, no wider than about 1.3 cells in
+total, because spread wings hide the cells beside the head, where the player looks before a turn. A small flutter that
+quickens with speed; the full spread only for moments (just after eating, raging), eased in and out. The menu, the shop
+and the poses (`calm` true) keep the full spread. The backs of the heads and the back plates matter most from here.
+
 ## Dragon proportions and palette
 
 These are for the older block dragon, now the fallback while the sculpt loads. Measured from `docs/concepts/01-dragon-sheet.webp`, side row. The colours are sampled in light and
