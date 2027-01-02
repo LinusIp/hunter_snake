@@ -37,6 +37,10 @@ const EDGES: Partial<Record<ThemeId, Edge>> = {
   JUNGLE: { lip: '#c6b88c', wet: '#7d7350', float: lily('#3f9440', '#ff9db6') },
   REEF: { lip: '#f2dfb0', wet: '#b59a6a' },
   VOLCANO: { lip: '#4a3f49', wet: '#332b35', glow: ['#ffb04a', '#ff5a1c'] },
+  CRYSTAL: { lip: '#c9c0ea', wet: '#6a5fa6' },
+  CITY: { lip: '#e8d9c2', wet: '#8a8578' },
+  CANDY: { lip: '#fff3dd', wet: '#e8b27a' },
+  MOON: { lip: '#e6eaf2', wet: '#7f8594', glow: ['#ffd27a', '#e0a040'] },
   SKY: { lip: '#ffffff', wet: '#e6eef8', puff: true },
 };
 

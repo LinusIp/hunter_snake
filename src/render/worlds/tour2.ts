@@ -14,7 +14,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   // ================================================================ 3 Sunken Reef
   REEF: {
     raised: 0.5,
-    more: [flagTile('#f2dfb0', '#e3cb94', 4), medal('#f2dfb0', '#fb7a4a', '#a55fd6'), capTile('#b59a6a', '#5fa872', { tuft: '#3f8f5c' }), stoneTile('#c9a6a8', '#b79094', { n: 4 }), stoneTile('#e9cf9c', '#d9bb82', { n: 2 }), stoneTile('#eadbb8', '#dac79c', { n: 3 }), capTile('#b59a6a', '#78b87c')],
+    more: [flagTile('#f2dfb0', '#e3cb94', 4), medal('#f2dfb0', '#fb7a4a', '#a55fd6'), capTile('#b59a6a', '#a3a84e', { tuft: '#7f8a3a' }), stoneTile('#eda08c', '#d98c78', { n: 4 }), stoneTile('#e9cf9c', '#d9bb82', { n: 2 }), stoneTile('#eadbb8', '#dac79c', { n: 3 }), capTile('#b59a6a', '#b9b868')],
     pick: floor(9, 0.34, { road: [3, 3, 7], verge: [7, 2], ring: [3, 2], heart: [4], patch: [5, 5, 9], field: [8, 8, 7, 6] }),
     walls: {
       run: [W.masonry({ body: '#9badb8', cap: '#b9c8cf', post: '#8496a2', look: 'stone' }), W.coral('#fb7a4a', '#f472b6'), W.boulders('#93a6b1', '#4fae8a')],
