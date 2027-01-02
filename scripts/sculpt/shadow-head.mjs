@@ -6,7 +6,7 @@ import { chain, clamp, ellipsoid, limb, mix, roundBox, smax, smin, spline, ss } 
 export const SLOT = 0.042;
 export const EYE = [0.338, 0.1, -0.312];
 export const EYE_OUT = 0.55;
-export const EYE_R = [0.152, 0.163];
+export const EYE_R = [0.146, 0.161];
 const [SN, CS] = [Math.sin(EYE_OUT), Math.cos(EYE_OUT)];
 
 /** the mouth from the front: flat under the nose, up over the cheek, then a small hook down at the corner */
@@ -34,6 +34,8 @@ function bare(x, y, z) {
   let d = roundBox(x / wide, y - 0.095 + 0.05 * ss(-0.05, -0.45, z) * ss(0.2, 0.45, y), z + 0.09 + 0.05 * ss(0, -0.3, y) * back, 0.475, 0.37, 0.375, 0.21);
   // cheeks: full under the eyes, drawn in towards the throat
   d = smin(d, ellipsoid(x - 0.3, y + 0.09, z + 0.25, 0.165, 0.15, 0.18), 0.2);
+  // the nape: on the board it reaches back into the first block of the body
+  d = smin(d, roundBox(x, y + 0.075, z - 0.2, 0.27, 0.19, 0.3, 0.12), 0.1);
   const [a, b, c] = eyeSpace(x, y, z);
   d = smax(d, c - 0.3 * Math.max(0, Math.hypot(a, b * 0.9) - 0.16), 0.05);
   // the bridge: a broad flat plane from the forehead to the step above the nose
@@ -42,6 +44,7 @@ function bare(x, y, z) {
   const slope = 0.55 * clamp(-0.5 - z, -0.1, 0.25);
   const hw = mix(0.205, 0.165, ss(-0.08, -0.28, y)) * (1 - 0.2 * ss(-0.58, -0.7, z) ** 2);
   d = smin(d, roundBox(x * (0.2 / hw), y + 0.135 + slope * ss(-0.22, -0.05, y), z + 0.44 - 0.28 * Math.max(0, -0.14 - y), 0.2, 0.165, 0.24, 0.036), 0.045);
+  d = smin(d, ellipsoid(x - 0.135, y + 0.2, z + 0.56, 0.105, 0.085, 0.12), 0.05); // the lips swell out under the nostrils
   return smin(d, ellipsoid(x - 0.2, y + 0.155, z + 0.4, 0.13, 0.11, 0.13), 0.12);
 }
 /** out along the eye's gaze from (a, b), to the clay */
@@ -85,14 +88,14 @@ const earSpace = (x, y, z) => {
   // swept back as it goes out
   return [u, v, dz - 0.35 * u];
 };
-const earRim = (u) => 0.125 * Math.sqrt(clamp((u + 0.06) / 0.16)) * Math.sqrt(clamp((0.375 - u) / 0.24)) * mix(1, 0.72, ss(0.2, 0.37, u)) + 0.004;
+const earRim = (u) => 0.125 * Math.sqrt(clamp((u + 0.06) / 0.16)) * Math.sqrt(clamp((0.41 - u) / 0.26)) * mix(1, 0.85, ss(0.22, 0.4, u)) + 0.004;
 const ear = (x, y, z) => {
   const [u, v, w] = earSpace(x, y, z);
   if (u < -0.15 || u > 0.6 || Math.abs(v) > 0.4) return 0.1;
   const mid = 0.05 * ss(0.1, 0.4, u);
   const r = earRim(u);
-  const dish = 0.05 * (1 - clamp(Math.abs(v - mid) / 0.12) ** 2) * ss(-0.02, 0.12, u) * ss(0.42, 0.25, u);
-  const side = Math.max(Math.abs(v - mid) - r, u - 0.4, -u - 0.1);
+  const dish = 0.05 * (1 - clamp(Math.abs(v - mid) / 0.12) ** 2) * ss(-0.02, 0.12, u) * ss(0.47, 0.28, u);
+  const side = Math.max(Math.abs(v - mid) - r, u - 0.45, -u - 0.1);
   const t = Math.abs(w - dish) - mix(0.03, 0.012, ss(0, 0.4, u));
   return (Math.min(Math.max(side + 0.02, t + 0.02), 0) + Math.hypot(Math.max(side + 0.02, 0), Math.max(t + 0.02, 0)) - 0.02) * 0.75;
 };
@@ -119,16 +122,16 @@ export function head(X, y, z) {
 export function paint(X, y, z) {
   const x = Math.abs(X);
   const deep = Math.max(ss(-0.03, -0.06, lump(x, y, z)) * (z < -0.2 && y < 0 ? 1 : 0), 0.9 * ss(0.012, -0.01, nostril(x, y, z)));
-  const low = 0.42 * ss(0.02, -0.28, y);
+  const low = 0.65 * ss(0.02, -0.28, y);
   const b = brow(x, y, z);
   const ridge = ss(0.03, 0.004, b);
   // light along the edge where the brow's front turns into its top
   const [bd, bc, bv, bt] = browSpace(x, y, z);
-  const crown = bc > 0 && bv > 0 ? ss(0.022, 0.006, Math.abs(bd + 0.012)) * ss(0.3, 0.7, bt) * ss(0.02, 0.005, b) : 0;
+  const crown = bc > 0 && bv > 0 ? ss(0.022, 0.006, Math.abs(bd + 0.012)) * ss(0.4, 0.8, bt) * ss(0.02, 0.005, b) : 0;
   const [u, v, w] = earSpace(x, y, z);
   const hollow = Math.abs(v - 0.05 * ss(0.1, 0.4, u)) - earRim(u);
-  const inEar = x > 0.4 && u < 0.5 && w < 0.045 + 0.0 * u && ear(x, y, z) < 0.01 ? ss(0.1, 0.17, u) * ss(-0.02, -0.06, hollow) * 0.75 : 0;
-  const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.25, z < -0.5 ? 0.85 * ss(0.03, 0.003, Math.abs(y + 0.072)) * ss(0.215, 0.18, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.6 * ss(0.03, 0.003, Math.abs(y - 0.03)) * ss(0.19, 0.16, x) : 0) * (1 - ridge);
+  const inEar = x > 0.4 && u < 0.5 && w < 0.045 && ear(x, y, z) < 0.01 ? ss(0.1, 0.17, u) * ss(-0.02, -0.06, hollow) : 0;
+  const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.3, z < -0.5 ? 0.85 * ss(0.03, 0.003, Math.abs(y + 0.072)) * ss(0.215, 0.18, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.6 * ss(0.03, 0.003, Math.abs(y - 0.03)) * ss(0.19, 0.16, x) : 0) * (1 - ridge);
   return [Math.max(low, inEar), Math.max(deep, 0.35 * ridge * (1 - crown)), Math.max(lit, crown)];
 }
 
@@ -139,7 +142,7 @@ export function inkAt(X, y, z) {
   const [a, b, c] = eyeSpace(x, y, z);
   const e = ring(a, b);
   const up = b / Math.hypot(a, b, 1e-6);
-  const heavy = ss(a > 0 ? -0.25 : -0.3, 0.55, up);
+  const heavy = ss(a > 0 ? 0.1 : -0.3, 0.6, up) * (1 - 0.5 * ss(0.05, 0.13, a));
   return smax(Math.max(-0.003 - 0.032 * heavy - e, e - 0.012 * heavy, -c - 0.07), l - 0.008, 0.006) + (heavy < 0.03 ? 1 : 0);
 }
 export const ink = (x, y, z) => inkAt(x, y, z);
@@ -183,7 +186,7 @@ export function lines() {
   const run = [0];
   for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(...fine[i].map((c, k) => c - fine[i - 1][k])));
   const N = 120;
-  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.0085, 5)];
+  const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), 0.007, 5)];
   for (const side of [1, -1]) {
     out.push(sweep(Array.from({ length: 49 }, (_, i) => {
       const w = mix(0.1, -Math.PI - 0.1, i / 48);
@@ -207,4 +210,4 @@ export const browMove = (X, y, z) => {
   return [0, w * mix(-0.035, 0.015, ss(0.12, 0.45, x)), 0];
 };
 export const HINGE = [-0.14, -0.15];
-export const BOX = { min: [-0.9, -0.38, -0.8], max: [0.9, 0.58, 0.44] };
+export const BOX = { min: [-0.9, -0.38, -0.8], max: [0.9, 0.58, 0.56] };

@@ -64,7 +64,7 @@ function limb(line: [x: number, y: number, r: number][], place: (...p: Pt[]) => 
   return g;
 }
 /** the arm: thick at the shoulder, in an S up to the first long feather, whose front edge it runs out on */
-export const arm = () => geo('shadow-arm', () => limb([[75, 110, 4.6], [70.5, 104.5, 4.6], [65.5, 99, 4.2], [61.5, 92.5, 3.5], [59.5, 85, 3], [58.3, 77, 2.8], [55.5, 69.5, 2.5], [51, 62.5, 2.1], [45.5, 56, 1.5], [40, 48, 0.9], [35.5, 40.5, 0.35]], wing, -0.03));
+export const arm = () => geo('shadow-arm', () => limb([[75, 109, 3.9], [70.5, 103.5, 3.7], [66, 98.5, 3.3], [62.3, 92.5, 2.9], [60.3, 85, 2.6], [59, 77, 2.5], [56, 69.5, 2.3], [51.3, 62.5, 2], [45.5, 56, 1.5], [40, 48, 0.9], [35.5, 40.5, 0.35]], wing, -0.03));
 
 // ------------------------------------------------------------------ the tail: dark fur, and a violet flame at its end
 const FLAME: Blade[] = [
@@ -101,17 +101,17 @@ export const plume = () => geo('shadow-tail', () => {
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const line = new THREE.CatmullRomCurve3(tail([55, 118.5], [47, 117], [39, 117], [31, 119], [25, 120]).map(([x, y]) => new THREE.Vector3(0, y, x)));
-  const ring = 7;
+  const ring = 8;
   for (let k = 0; k < 8; k++) for (let j = 0; j < ring; j++) {
     const t = k / 7.5;
-    const c = line.getPoint(t * 0.8);
-    const dir = line.getTangent(t * 0.8);
+    const c = line.getPoint(t * 0.72);
+    const dir = line.getTangent(t * 0.72);
     const a = ((j + (k % 2) / 2) / ring) * Math.PI * 2 + rnd() * 0.3;
     const out = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
     const r = 0.145 - 0.05 * t;
-    const len = 0.2 + rnd() * 0.09;
+    const len = 0.2 + rnd() * 0.1;
     const from = c.clone().addScaledVector(out, r * 0.45);
-    tuft(P, C, I, from, from.clone().addScaledVector(dir, len).addScaledVector(out, r * 0.62), out.clone().multiplyScalar(0.035), r * 0.52, out.y > 0.3 ? 0.1 : 0.02);
+    tuft(P, C, I, from, from.clone().addScaledVector(dir, len).addScaledVector(out, r * 0.45), out.clone().multiplyScalar(0.035), r * 0.5, out.y > 0.3 ? 0.2 : 0.03);
   }
   // one long dark lick rides up the flame's inner side
   tuft(P, C, I, new THREE.Vector3(0.02, 0.05, 0.42), new THREE.Vector3(0.01, 0.34, 0.74), new THREE.Vector3(0, 0.14, 0.05), 0.06, 0.05);

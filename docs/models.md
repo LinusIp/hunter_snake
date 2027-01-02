@@ -127,7 +127,11 @@ Angles without a concept (from behind, as the third-person camera sees the snake
 `board-back`, `board-front`, or `cam=yaw,pitch,x,y,z,height`; `turn=1` bends the body, `bg=3a1f6b` sets the backdrop.
 
 The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
-else of their own (horns, brows, blossoms, gold, card pose) in `kin/`.
+else of their own (horns, brows, blossoms, gold, card pose) in `kin/`. A relative may also bring its own wings, plume and
+things in the air, and name its card's camera (`card`), which the `sheet-card` view then uses.
+
+Shadow has a head, a body block and a stance of its own: `shadow-head.mjs`, `shadow-body.mjs` and `shadow-pose.mjs` in
+`scripts/sculpt/`, and its wing and tail in `kin/shadow-feathers.ts`. All are traced in pixels of its card.
 
 ## Dragon proportions and palette
 

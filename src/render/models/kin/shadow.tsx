@@ -18,7 +18,7 @@ const mesh = (P: number[], C: number[], I?: number[]) => {
   g.computeVertexNormals();
   return g;
 };
-/** worn instead of the shared crest and ear fans: both are made here */
+/** in place of the shared crest and ear fans: the crest has a material of its own (Head), the ears are in the head's sculpt */
 const none = () => geo('shadow-none', () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)));
 
 /** The horn's middle line and thickness in head space, solved from both horns of the card together. */
@@ -34,7 +34,7 @@ const horn = () => geo('shadow-horn', () => {
   ts.sort((a, b) => a - b);
   const M = 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [dark, body, edge] = ['#121018', '#252332', '#56526c'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [dark, body, edge] = ['#121018', '#262636', '#5a5874'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -51,7 +51,7 @@ const horn = () => geo('shadow-horn', () => {
     const ringed = t < RINGS[3]! + 0.02;
     const groove = RINGS.reduce((m, r, j) => Math.max(m, DEEP[j]! * (1 - Math.abs(r - t) / 0.007)), 0);
     const r = wide.getPoint(t).y * ((ringed ? 0.98 + 0.03 * k * k : 1) - 0.07 * groove);
-    c.copy(body).lerp(edge, ringed ? 0.55 * k ** 4 : 0).lerp(edge, 0.35 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
+    c.copy(body).lerp(edge, ringed ? 0.55 * k ** 4 : 0).lerp(edge, 0.12 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
     for (let j = 0; j <= M; j++) {
       const a = (j / M) * Math.PI * 2;
       const q = p.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
@@ -98,7 +98,7 @@ const crest = () => geo('shadow-crest', () => {
     strip((r) => r.back, (r) => r.p[0]!, 1, 0);
   };
   const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.smoothstep(t, 0, 1)).getHexString()}`;
-  leaf(BLADE, 14, new THREE.Vector3(0, 0.5, -0.86), (t) => [mix('#6c10d0', '#6f86ff', (t - 0.62) * 3.2), mix('#9426ea', '#a8b8ff', (t - 0.6) * 2.8), mix('#e88af8', '#eceaff', (t - 0.55) * 2.4)]);
+  leaf(BLADE, 14, new THREE.Vector3(0, 0.5, -0.86), (t) => [mix('#6c10d0', '#6f86ff', (t - 0.74) * 3.9), mix('#9426ea', '#a8b8ff', (t - 0.72) * 3.6), mix('#e88af8', '#eceaff', (t - 0.68) * 3.2)]);
   for (const s of [1, -1]) leaf(LOBE.map(([x, y, z, w]): Station => [x * s, y, z, w]), 9, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#4a10b8', '#6c2ce0', t), mix('#6418d6', '#8444f0', t), mix('#8430e8', '#b070fa', t)]);
   return mesh(P, C, I);
 });
@@ -171,14 +171,14 @@ const Air = ({ low }: { low: boolean }) => {
   return (
     <group ref={ref}>
       <mesh geometry={shards()} material={shared('shadow-shard', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))} />
-      {!low && <mesh geometry={glows('shadow-air', [[[0.444, 2.218, 0.793], 1.0, '#5a40e8'], [[0.01, 1.74, 0.45], 0.8, '#4c3ce0'], [[-1.12, 0.86, -1.11], 0.62, '#5a1cb4'], [[1.323, 0.264, 1.135], 0.16, '#5a2498'], [[-0.844, 0.58, -1.024], 0.16, '#5a2498']])} material={glowMat()} frustumCulled={false} />}
+      {!low && <mesh geometry={glows('shadow-air', [[[0.444, 2.218, 0.793], 1.0, '#5a40e8'], [[0.01, 1.74, 0.45], 0.8, '#4c3ce0'], [[-1.12, 0.86, -1.11], 0.55, '#48169a'], [[1.323, 0.264, 1.135], 0.16, '#5a2498'], [[-0.844, 0.58, -1.024], 0.16, '#5a2498']])} material={glowMat()} frustumCulled={false} />}
     </group>
   );
 };
 
 export const shadow: Kin = {
   horn,
-  hornMaterial: (low) => shared(`shadow-horn-${low}`, () => (low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.48, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color('#a58cff') }))),
+  hornMaterial: (low) => shared(`shadow-horn-${low}`, () => (low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.7, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }))),
   crest: none,
   ears: none,
   Head,
