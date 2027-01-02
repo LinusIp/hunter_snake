@@ -175,8 +175,10 @@ through one interface, `Kin` in `kin/index.ts`:
 | `Air?` | what hangs or falls round it, besides the spec's `particles` |
 
 - Everything is told `low` (low quality), and `Head`, `Body` and `Air` also `play` (on the board, seen from behind).
-  In play the crest stands up (`raised`) and leaves cover the back of the head: Shadow and Sakura wear the shared
-  `mane`, Jade has rows of its own. A pose shows neither, so the card stays as it was traced.
+  Seen from behind, nothing the head wears may hide the squares straight ahead: what stands higher than the skull has to
+  lie further back (y - 0.45 z, in head space, is how high it looks). Shadow does it with geometry of its own for play
+  (`laid`, `laidCrest`, and `folding` for the ears). Others still raise the crest (`raised`) and cover the back of the
+  head with the shared `mane` or rows of their own. A pose shows neither, so the card stays as it was traced.
 - Low quality swaps in the `-low` meshes of a GLB by itself; geometry made at run time takes `low`. In play a dragon has
   to stay under about 24,000 triangles there (`node scripts/cost.mjs`).
 - The wings' materials are made once per wing and patched to fold (`flapping`), so `feathers.clay` has to return a new one

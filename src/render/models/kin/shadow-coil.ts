@@ -26,7 +26,7 @@ const coil = () => geo('shadow-coil', () => {
   const cols = [...RING.map(([x, y, k]) => [x, y, k] as const), ...RING.slice(1, -1).reverse().map(([x, y, k]) => [-x, y, k] as const)];
   const M = cols.length;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [back, groove, bevel, edge, plate, deep] = ['#2a2342', '#0e0817', '#7a2ac6', '#cc5cfd', '#a83af4', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [back, groove, bevel, edge, plate, deep] = ['#2a2342', '#0e0817', '#7a2ac6', '#c45cff', '#9f3cf6', '#34104f'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const c = new THREE.Color();
   const [shade, sheen, seamB, fold, dusk] = [new THREE.Color('#6c46d8'), new THREE.Color('#4d4868'), new THREE.Color('#241038'), new THREE.Color('#6a22a6'), new THREE.Color('#6a35b8')];
   const [x, y, z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
