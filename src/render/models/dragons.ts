@@ -5,6 +5,8 @@ import type { Look } from './looks.ts';
 type V3 = [number, number, number];
 export interface DragonSpec {
   head: string;
+  /** the sculpt file of the body block, when it is not Crimson's */
+  block?: string;
   /** the head; and the body, when its shades differ */
   clay: SculptColors;
   body?: SculptColors;
@@ -51,12 +53,13 @@ export const GLACIER: DragonSpec = {
 export const PHOENIX: DragonSpec = {
   ...CRIMSON,
   head: 'phoenix-head',
+  block: 'phoenix-body',
   clay: { top: '#ee7a35', under: '#f6bd4e', cavity: '#5a2410', accent: '#a83a18' },
-  body: { top: '#e2501f', under: '#f5bb45', cavity: '#7a2a0c' },
+  body: { top: '#c83c15', under: '#f5b845', cavity: '#ff9c22' },
   eye: { ball: ['#fff3da', '#d9b98a'], iris: ['#e8862a', '#7a3208'], rim: '#3a1505', pupil: '#1a0803', size: 0.36 },
   eyeAt: { p: [0.385, 0.1, -0.335], r: [0.175, 0.225, 0.17], yaw: -0.22 },
-  feathers: ['#d8341a', '#f2701f', '#ffc340'],
-  arm: ['#e8622a', '#c42e1c'],
+  feathers: ['#d03a1c', '#ec6a14', '#f8ae0c'],
+  arm: ['#e05a20', '#cc3c26'],
   breath: ['#fff7c2', '#ffd04a', '#ff8a1a', '#ff4d1a', '#a82c10'],
   particles: 'embers',
 };

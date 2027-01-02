@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { eyeBall, eyeMaterial, loadSculpt, sculptClay } from './sculpt.ts';
 import { CRIMSON, DRAGONS } from './dragons.ts';
 import { SculptDragon, useDragonParts } from './SculptDragon.tsx';
-import { COIL, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './ShopPose.tsx';
+import { COIL, POSE, ROW, STANCE, STANCE_TURNED, WINGS_LOW } from './ShopPose.tsx';
 import type { SnakeFrame } from '../Snake.tsx';
 
 /** view -> [yaw from the front, pitch, centre, world height of the frame, field of view in degrees] */
@@ -63,7 +63,7 @@ const SHEET_VIEWS: Record<string, [number, number, [number, number, number], num
   'sheet-side': [-Math.PI / 2, 0.05, [0, 1.35, 0.7], 4.3],
   'sheet-three': [0.5, 0.18, [-0.15, 1.52, 0.2], 4.4],
   'sheet-card': [0.5, 0.05, [0.42, 1.5, 0.3], 5.0],
-  'sheet-phoenix': [0.42, 0.06, [0.5, 1.55, 0.3], 5.1],
+  'sheet-phoenix': [0.5, 0.2, [0, 1.35, 0], 4.9],
   // not on the sheet: from behind, above and the front, to see that nothing is broken there
   back: [Math.PI - 0.5, 0.35, [0, 1.3, 0.7], 5],
   'board-back': [Math.PI - 0.25, 0.95, [0, 0, 2.5], 8],
@@ -85,5 +85,9 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   useFrame(() => {
     if (parts && ++n > 6) (window as unknown as { __ready: boolean }).__ready = true;
   });
-  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={view.startsWith('board') ? undefined : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW) : spec.feathers ? COIL : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED} />;
+  const spine = view.startsWith('board') ? undefined
+    : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
+      : spec.feathers ? (view === 'sheet-phoenix' ? POSE : COIL)
+        : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
+  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
 }

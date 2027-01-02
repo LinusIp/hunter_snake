@@ -81,3 +81,43 @@ export function snowFlake(): THREE.Texture | null {
   snow = new THREE.CanvasTexture(c);
   return snow;
 }
+
+/**
+ * The phoenix's embers: little flame-shaped flakes with a bright rim, and round sparks (negative `psize`), each in
+ * its own glow. Drawn in the shader, so they stay crisp at any size; `spin` tilts a flake.
+ */
+export function emberMaterial(size: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uSize: { value: size }, uScale: { value: 600 } },
+    vertexShader: `attribute float alpha; attribute float psize; attribute float spin; varying float vA; varying float vSpin; varying float vSpark;
+      uniform float uSize; uniform float uScale;
+      void main() { vA = alpha; vSpin = spin; vSpark = step(psize, 0.0); vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uSize * abs(psize) * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; varying float vSpin; varying float vSpark;
+      void main() {
+        vec2 p = vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y) * 2.0 - 1.0;
+        float fade = smoothstep(1.0, 0.55, length(p));
+        vec3 c; float a;
+        if (vSpark > 0.5) {
+          float r = length(p);
+          float core = smoothstep(0.42, 0.2, r);
+          c = mix(vec3(1.0, 0.66, 0.14), vec3(1.0, 0.95, 0.66), core);
+          a = max(core, exp(-r * r * 5.0) * 0.75 * fade);
+        } else {
+          p = mat2(cos(vSpin), -sin(vSpin), sin(vSpin), cos(vSpin)) * p;
+          float y = p.y / 0.68;
+          float x = p.x + 0.1 * y * y * y - 0.06 * y; // the tips flick to either side
+          float d = abs(x) - 0.25 * pow(1.0 - min(1.0, y * y), 1.1) + max(0.0, abs(y) - 1.0) * 0.6;
+          float body = smoothstep(0.02, -0.02, d);
+          float rim = smoothstep(-0.11, -0.01, d + x * 0.3);
+          c = mix(mix(vec3(0.94, 0.38, 0.07), vec3(1.0, 0.72, 0.2), smoothstep(0.3, -0.7, y)), vec3(1.0, 0.83, 0.34), max(rim, 1.0 - body));
+          a = max(body, exp(-max(d, 0.0) * 9.0) * 0.55 * fade);
+        }
+        a *= vA; if (a < 0.01) discard;
+        gl_FragColor = vec4(pow(c, vec3(2.2)), a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
+}
