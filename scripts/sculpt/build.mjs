@@ -106,6 +106,7 @@ PARTS['phoenix-body'] = () => {
   const block = mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.022, paint: FB.blockPaint });
   return writeGlb(`${OUT}/phoenix-body.glb`, { block: { ...block, keep: 0.1, error: 0.002 }, 'block-low': thin(block, 340) });
 };
+PARTS['phoenix-pillows'] = () => writeGlb(`${OUT}/phoenix-pillows.glb`, Object.fromEntries(Object.entries(FB.pillows()).map(([k, m]) => [k, { ...m, raw: true, keep: 1 }])));
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });
 const clad = (g, s) => E.clad(mesh(g, { ...E.BLOCK_BOX, cell: 0.03 }), mesh(s, { ...E.BLOCK_BOX, cell: 0.03 }));

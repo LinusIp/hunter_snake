@@ -581,7 +581,7 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend.xy, position.xy);', 'transformed.z *= 1.0 + dot(bend.xy, position.xy);\ntransformed.xy -= bend.xy * position.z * position.z * 0.36;');
+    s.vertexShader = s.vertexShader.replace('transformed.z *= 1.0 + dot(bend.xy, position.xy);', `transformed.z *= 1.0 + dot(bend.xy, position.xy);${paint ? '' : '\ntransformed.xy -= bend.xy * position.z * position.z * 0.36;'}`);
     if (paint) return gild(s);
     // the belly meets the back at one height: cut the colours there in the shader, crisper than the mesh could
     s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'gBelly').replaceAll('vRegion.g', '0.0')
@@ -619,40 +619,54 @@ export function gilded(m: THREE.MeshStandardMaterial, glow: number, warm: string
   m.customProgramCacheKey = () => `${key}-gilded-${paint}`;
   return m;
 }
-/** where the two pillows of the block meet (scripts/sculpt/phoenix-body.mjs) */
-const SEAM = '(-0.22)';
-/** The Phoenix's own finish on those blocks: two clays as the concept's light shows them, and the glow between them. */
+/**
+ * The Phoenix's own finish on its pillows (scripts/sculpt/phoenix-body.mjs), as the concept's studio lights them: satin
+ * orange-red clay that turns brighter where it rolls in to the gold, and gilding with one broad soft highlight. No
+ * outlines: every tone follows from which way the clay faces, how near the other pillow is, and how near the next block.
+ */
 function gild(s: { vertexShader: string; fragmentShader: string }): void {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpright;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUpright = normalize((viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz).y;');
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpright; varying vec3 vGrain;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    vUpright = normalize((viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz).y;
+    vGrain = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) * 95.0 + instanceMatrix[3].xyz * 31.0;`);
   s.fragmentShader = s.fragmentShader
-    .replaceAll('vRegion.r', 'gBelly').replaceAll('vRegion.g', '0.0')
-    .replace('#include <common>', `#include <common>\nvarying float vUpright;${STUDIO}${PAINT}
-      #define gBelly smoothstep(SEAM + 0.01, SEAM - 0.01, vClayP.y)`.replaceAll('SEAM', SEAM))
+    .replace('#include <common>', `#include <common>\nvarying float vUpright; varying vec3 vGrain;${STUDIO}${PAINT}
+      vec3 sRgb(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      vec3 gp = vClayP * 46.0;
-      float fine = (sNoise(gp * 1.1) * 0.5 + sNoise(gp * 2.3) * 0.5 - 0.5) * sNear(gp * 1.6);
-      vec3 flatN = normal;
-      normal = normalize(normal + sBump(normal, gp) * mix(0.05, 0.1, gBelly));
-      vec3 red = redBall(normal);
-      vec3 gold = goldBall(normal);
-      // rolled edges catch the window: a pale line round the gilding, a warm one round the red
-      float roll = vRegion.b * smoothstep(0.1, 0.6, flatN.z);
-      gold = mix(gold, vec3(1.0, 0.86, 0.42), roll * (0.35 + 0.45 * smoothstep(-0.5, 0.6, dot(flatN, vec3(-0.45, -0.2, 0.85)))));
-      gold *= 1.0 + fine * vec3(0.3, 0.4, 0.7);
-      gold += vec3(0.3, 0.26, 0.13) * smoothstep(0.8, 0.95, sNoise(gp * 1.9)) * sNear(gp * 1.5);
-      red = mix(red, vec3(0.9, 0.17, 0.05), roll * 0.5 * smoothstep(-0.3, 0.8, dot(flatN, vec3(0.6, 0.35, 0.5))));
-      red *= 1.0 + fine * 0.22;
-      // both sink into a deep warm shade where block meets block, and glow where the gilding lights the red above it
-      float joint = smoothstep(0.37, 0.5, abs(vClayP.z));
-      red *= mix(vec3(1.0), vec3(0.42, 0.2, 0.15), joint);
-      gold *= mix(vec3(1.0), vec3(0.62, 0.36, 0.12), joint);
-      float seam = vClayP.y - SEAM;
-      float lies = smoothstep(0.1, 0.8, vUpright) * (1.0 - joint);
-      red = mix(red, vec3(0.9, 0.16, 0.012), lies * 0.75 * smoothstep(0.3, 0.02, seam));
-      red *= mix(vec3(1.0), vec3(0.6, 0.35, 0.25), (1.0 - lies) * smoothstep(0.06, 0.0, seam));
-      gold = mix(gold, vec3(1.0, 0.6, 0.12), lies * smoothstep(-0.075, -0.02, seam));
-      gold *= mix(vec3(1.0), vec3(0.8, 0.5, 0.2), (1.0 - lies) * smoothstep(-0.06, 0.0, seam));
-      vec3 ink = mix(red, gold, gBelly) * vColor.rgb;
-      diffuseColor.rgb = vec3(0.5);`.replaceAll('SEAM', SEAM))
+      float gold = step(0.5, vRegion.r);
+      float near = vRegion.g;
+      float away = abs(vClayP.z);
+      float lies = smoothstep(0.1, 0.8, vUpright); // where the body lies down, its gilding lights the red from below
+      float fine = (sNoise(vGrain) * 0.55 + sNoise(vGrain * 2.1) * 0.45 - 0.5) * sNear(vGrain);
+      normal = normalize(normal + sBump(normal, vGrain) * mix(0.03, 0.06, gold));
+      vec3 n = normal;
+      // the embers' light, from below on the left, along the outlines only
+      float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.5) * smoothstep(-0.1, 0.5, -n.x * 0.8 - n.y * 0.6);
+      vec3 ink;
+      if (gold < 0.5) {
+        float joint = smoothstep(0.33, 0.5, away);
+        ink = mix(sRgb(193.0, 56.0, 13.0), sRgb(222.0, 98.0, 56.0), smoothstep(0.3, 0.95, n.y));
+        ink = mix(ink, sRgb(158.0, 38.0, 6.0), 0.6 * smoothstep(-0.25, -0.9, n.y));
+        ink = mix(ink, sRgb(243.0, 98.0, 24.0), smoothstep(0.7, 0.97, near) * (0.95 - 0.5 * joint));
+        ink = mix(ink, sRgb(236.0, 92.0, 14.0), lies * 0.7 * smoothstep(0.4, 0.92, near));
+        ink = mix(ink, sRgb(255.0, 158.0, 104.0), 0.5 * exp(-130.0 * (1.0 - dot(n, normalize(vec3(-0.2, 0.1, 0.97))))) * smoothstep(0.5, 0.75, near));
+        ink *= mix(vec3(1.0), vec3(0.52, 0.15, 0.07), joint);
+        ink = mix(ink, sRgb(255.0, 150.0, 52.0), min(1.0, rim * (2.2 - 1.1 * joint)));
+        ink *= 1.0 + fine * 0.14;
+      } else {
+        ink = mix(sRgb(233.0, 162.0, 54.0), sRgb(251.0, 197.0, 82.0), smoothstep(-0.05, 0.7, n.y));
+        ink = mix(ink, sRgb(206.0, 132.0, 42.0), smoothstep(0.0, -0.8, n.y));
+        ink = mix(ink, sRgb(241.0, 152.0, 38.0), 0.9 * smoothstep(0.15, 0.7, -n.x));
+        float off = 1.0 - dot(n, normalize(vec3(0.27, 0.4, 0.87)));
+        ink = mix(ink, sRgb(255.0, 222.0, 120.0), 0.35 * exp(-9.0 * off));
+        ink = mix(ink, sRgb(255.0, 242.0, 172.0), 0.85 * exp(-38.0 * off));
+        ink *= mix(vec3(1.0), vec3(0.72, 0.35, 0.09), smoothstep(0.38, 0.5, away));
+        ink *= mix(vec3(1.0), mix(vec3(0.85, 0.55, 0.22), vec3(0.9, 0.62, 0.3), lies), smoothstep(0.55, 1.0, near));
+        ink = mix(ink, sRgb(255.0, 214.0, 90.0), 0.9 * lies * smoothstep(0.83, 0.97, near));
+        ink = mix(ink, sRgb(255.0, 206.0, 96.0), min(1.0, rim * 1.5));
+        ink *= 1.0 + fine * vec3(0.16, 0.24, 0.6);
+        ink += sRgb(150.0, 140.0, 95.0) * smoothstep(0.8, 0.96, sNoise(vGrain * 1.35 + 9.0)) * sNear(vGrain * 1.3);
+      }
+      ink *= vColor.rgb;
+      diffuseColor.rgb = vec3(0.5);`)
     .replace('#include <opaque_fragment>', PAINT_OUT('ink'));
 }

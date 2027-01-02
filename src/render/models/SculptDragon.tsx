@@ -88,6 +88,9 @@ export interface Spine {
   sizes?: [number, number][];
   /** or every block set by hand: centre, where its back and its tail end face, width, height and length */
   placed?: [p: V3, back: V3, along: V3, w: number, h: number, l: number][];
+  /** the Phoenix's blocks are two pillows each, its back and its belly: centre, turn, width, height, length, and how
+   *  much longer it grows across its width and up its height (a wedge) */
+  pillows?: Pillow[][];
   /** head size (the feathered dragons' default is 1.22) */
   big?: number;
   /** the feathered wings, near (+x) and far: shoulder, turn (x, y, z) and size; and the plume's turn at the tail */
@@ -99,6 +102,7 @@ export interface Spine {
   plume?: { at: V3; q: [number, number, number, number]; size: number };
 }
 type V3 = [number, number, number];
+export type Pillow = [x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, w: number, h: number, l: number, wedgeX: number, wedgeY: number];
 
 interface Link { p: THREE.Vector3; q: THREE.Quaternion; /** height */ w: number; /** width over height */ wide: number; /** length */ l: number; bx: number; by: number; /** how far the belly climbs the flank */ chest: number; /** how much narrower it is */ slim: number; /** the bare collar in front of the spike */ collar: boolean; /** on the board: which way the path runs here, and how far it turns to the block's head end and to its tail end */ yaw: number; a: number; b: number }
 
@@ -172,6 +176,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     });
     return [head, kin?.ears?.() ?? (play ? earsBehind(low) : earFans(low))];
   }, [spec, kin, low, play]);
+  // a posed Phoenix: every pillow of its blocks where the concept shows it, the backs in one mesh and the bellies in another
+  const cushions = useMemo(() => spine?.pillows && parts.body.back && parts.body.belly ? [parts.body.back, parts.body.belly].map((src, side) => cushion(src, M.chain, spine.pillows!.map((b) => b[side]).filter((p) => !!p))) : null, [spine, parts, M]);
+  useEffect(() => () => cushions?.forEach((c) => c.geometry.dispose()), [cushions]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
     const g = parts.head.head!;
@@ -241,12 +248,15 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     for (let i = 0; i < count; i++) {
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
-      tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spine?.placed ? 1.04 : spec.feathers ? 1.11 : 1.03))); // neighbours press together
+      // neighbours press together; behind pillows that are placed one by one there is only a dark core, seen in the gaps between them
+      if (cushions) tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide * 0.78, w * 0.78, k.l * 1.1));
+      else tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spine?.placed ? 1.04 : spec.feathers ? 1.11 : 1.03)));
       bend.setXYZW(i, k.bx, k.by, k.chest, k.slim);
       turns.setXYZ(i, k.a, k.b, k.l);
       B.setMatrixAt(i, tmp.m);
       const shade = i % 2 ? 0.93 : 1;
       tmp.c.setRGB(shade + hit * 0.5 * (Math.floor(t * 14) % 2), shade, shade);
+      if (cushions) tmp.c.setRGB(0.55, 0.4, 0.3);
       B.setColorAt(i, tmp.c);
       // the plate lies in the clay of the back, and shrinks or stretches with it round a bend
       tmp.v.set(0, (spec.ice ? 0.46 : 0.5) * w, 0).applyQuaternion(k.q).add(k.p);
@@ -258,6 +268,19 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         A.setMatrixAt(i, tmp.m);
       } else A.setMatrixAt(i, tmp.m.compose(tmp.v, k.q, tmp.s));
     }
+    cushions?.forEach((c, side) => {
+      spine!.pillows!.forEach((b, i) => {
+        const p = b[side];
+        const k = links[i];
+        const at = spine!.placed?.[i]?.[0];
+        if (!p || !k || !at) return;
+        // it goes along with the sway of its block
+        tmp.v.set(p[0] + k.p.x - at[0], p[1] + k.p.y - at[1], p[2] + k.p.z - at[2]);
+        c.setMatrixAt(i, tmp.m.compose(tmp.v, tmp.q.set(p[3], p[4], p[5], p[6]), tmp.s.set(p[7], p[8], p[9])));
+      });
+      c.instanceMatrix.needsUpdate = true;
+      c.visible = visible;
+    });
     for (const m of [B, A]) {
       m.count = m === A && spec.feathers && !kin?.trim ? 0 : count;
       m.instanceMatrix.needsUpdate = true;
@@ -430,6 +453,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   return (
     <group>
       <instancedMesh ref={blocks} args={[blockGeo, M.chain, MAX]} customDepthMaterial={turnShade()} castShadow receiveShadow frustumCulled={false} />
+      {cushions?.map((c, i) => <primitive key={i} object={c} />)}
       <instancedMesh ref={plates} args={[plateGeo, plateMat, MAX]} customDepthMaterial={turnShade()} castShadow receiveShadow frustumCulled={false} />
       {glowGeo && <instancedMesh ref={glowPlates} args={[glowGeo, turning(iceHaloMat()), MAX]} frustumCulled={false} />}
       <instancedMesh ref={contact} args={[CONTACT, spec.particles === 'embers' ? emberContact() : contactMat(), MAX]} frustumCulled={false} renderOrder={1} />
@@ -491,6 +515,22 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       </group>
     </group>
   );
+}
+/** The pillows of one side of the posed blocks, as an instanced mesh; `tail` warms towards the glowing plume. */
+function cushion(src: THREE.BufferGeometry, mat: THREE.Material, list: Pillow[]): THREE.InstancedMesh {
+  const n = list.length;
+  const g = withTurns(src, new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [0, 0, p[9]])), 3));
+  g.setAttribute('bend', new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((p) => [p[10], p[11], 0])), 3));
+  const m = new THREE.InstancedMesh(g, mat, n);
+  m.customDepthMaterial = turnShade();
+  m.castShadow = m.receiveShadow = true;
+  m.frustumCulled = false;
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const near = THREE.MathUtils.smoothstep(i, 8.5, 12); // the tail's own fire lights the last blocks
+    m.setColorAt(i, c.setRGB(1 + 0.1 * near, 1 + 0.4 * near, 1 + 0.5 * near));
+  }
+  return m;
 }
 /** One wing beat over x = 0..1, 1 at the top: a quick strong stroke down, a slower one up. */
 const stroke = (x: number): number => {
