@@ -216,7 +216,7 @@ function smileLine() {
   const f = (x, y, z) => lump(x, y, z) + crease(x, y, z);
   const path = SMILE.filter((p) => p[1] > -0.8).map((p) => [p[0], p[1], 0]);
   const side = path.length;
-  for (let i = 1; i <= 18; i++) path.push([0, 0, (i / 30) * Math.PI * 0.5]);
+  for (let i = 1; i <= 8; i++) path.push([0, 0, (i / 30) * Math.PI * 0.5]);
   const rows = [[], [], [], [], []];
   const color = [[], [], [], [], []];
   const N = [[], [], [], [], []];
@@ -249,7 +249,7 @@ function smileLine() {
       const [P, n] = cast([-tz * k * w, ty * k * w], Math.abs(k) > 2 ? -0.002 : 0.006);
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0, (Math.abs(k) > 2 ? 0.4 : 1) * mix(0.42, 0.55, ss(6, 30, i)) * (a ? ss(0.9, 0.2, a) : 1), 0, 0.75]);
+      color[j].push([0, (Math.abs(k) > 2 ? 0.4 : 1) * mix(0.42, 0.55, ss(6, 30, i)) * (a ? ss(0.42, 0, a) : 1), 0, 0.75]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);
