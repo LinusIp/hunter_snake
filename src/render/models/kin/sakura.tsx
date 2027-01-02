@@ -74,7 +74,7 @@ const FEET = both(
 const dressing = () => once('dressing', () => bunch([
   ...[...CREST, ...FEET].map(petal),
   // the near side, as the picture shows it: a big blossom for an ear, another half hidden under it
-  bloom([0.714, 0.298, 0.03], [0.75, 0.15, -0.6], 0.29, 0.65),
+  bloom([0.714, 0.298, 0.03], [0.75, 0.15, -0.6], 0.29, 1.15),
   bloom([0.44, -0.01, 0.2], [0.7, -0.1, -0.6], 0.31, 0.1, PINK, 9),
   // the far side: two at the foot of the horn, and the ear's own
   bloom([-0.54, 0.56, 0.1], [-0.45, 0.35, -0.8], 0.25, 0.2),
@@ -87,12 +87,12 @@ function Head({ low }: { low: boolean }) {
 }
 
 /** the light round the shining petal at each wing's tip */
-const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff86b6', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+const shine = () => shared('sakura-shine', () => new THREE.SpriteMaterial({ map: softDot(), color: '#ff8fc4', transparent: true, opacity: 0.9, depthWrite: false }));
 
 export const sakura: Kin = {
   horn,
   hornMaterial,
-  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.44, material: shine } },
+  own: { wing: sakuraWing, plume: sakuraPlume, material: petalClay, shine: { at: GLOW_AT, size: 0.58, material: shine } },
   Head,
   Air,
   pose: { ...SAKURA_POSE, embers: DRIFT },

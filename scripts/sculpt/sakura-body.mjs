@@ -25,6 +25,7 @@ export function blockMesh() {
   for (let i = 0; i < m.position.length / 3; i++) {
     const p = at(m.position, i);
     m.color.set(blockPaint(...p, at(m.normal, i)).map((v) => Math.round(v * 255)), i * 4);
+    m.color[i * 4 + 3] = 255 - (255 - m.color[i * 4 + 3]) * 0.5; // a light crease between back and belly
     m.color[i * 4 + 3] *= 1 - 0.55 * ss(0.462, 0.49, Math.abs(p[2])); // the shade between two blocks pressed together
   }
   return m;

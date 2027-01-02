@@ -18,7 +18,7 @@ const FIRST: Tint = { run: [[0, '#f08aac'], [0.4, '#ee6f9b'], [0.8, '#e6588c'], 
 const INNER: Tint = { run: [[0, '#d8487c'], [0.5, '#e4608e'], [1, '#f08cae']], rim: '#f7a9c2' };
 const COVER: Tint = { run: [[0, '#bb2e68'], [0.6, '#d8437c'], [1, '#e45a8c']], rim: '#ee77a0' };
 const ARM: Tint = { run: [[0, '#c83a70'], [0.5, '#d2487e'], [1, '#e0608f']], rim: '#e37aa2', rib: 0 };
-const GLOW: Tint = { run: [[0, '#ffc6d6'], [0.5, '#ffe6ea'], [1, '#fff3f0']], rim: '#ffffff', rib: 0.05 };
+const GLOW: Tint = { run: [[0, '#ffc9d8'], [0.4, '#ffe4e8'], [1, '#fff1ec']], rim: '#fff6f4', rib: 0.05, lit: 0.6 };
 /** root to tip in pixels, half widths in pixels, height of root and tip over the wing's plane, colours */
 type Feather = [line: [number, number][], half: number[], h: [number, number], tint: Tint];
 const FEATHERS: Feather[] = [

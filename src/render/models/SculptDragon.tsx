@@ -185,7 +185,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     const B = blocks.current;
     const A = plates.current;
     if (!B || !A) return;
-    bendBlocks(links, count, tmp, spine?.placed ? 0.82 : 0.7, spine?.blocks);
+    bendBlocks(links, count, tmp, own ? 1.2 : spine?.placed ? 0.82 : 0.7, spine?.blocks);
     if (own) arcs(links, count, spine?.turns);
     const bend = blockGeo.attributes.bend as THREE.InstancedBufferAttribute;
     for (let i = 0; i < count; i++) {

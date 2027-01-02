@@ -15,8 +15,8 @@ const HUNG: [number, number, number, number][] = [
 /** the same as the poses list them: x, y, z, size (negative for a petal), turn */
 export const DRIFT = HUNG.map(([x, y, d, r], i): [number, number, number, number, number] => [...(card(x, y, d).toArray() as V3), r * UNIT, i * 2.4]);
 
-const flake = () => once('flake', () => petal({ line: [[-1, 0, 0], [-0.3, 0.1, 0], [0.4, 0.08, 0], [1, -0.1, 0]], half: [0.12, 0.6, 0.66, 0.5, 0], face: [0, 1, 0], tint: { run: [[0, '#ee5f92'], [0.4, '#ff8fb8'], [1, '#ffb4d0']], rim: '#ffd3e4' }, thick: 0.1, cup: 0.3, notch: 0.16, blunt: 0.6, rows: 7 }));
-const flower = () => once('drifting', () => blossom(PINK, 8, false));
+const flake = () => once('flake', () => petal({ line: [[-1, 0, 0], [-0.3, 0.1, 0], [0.4, 0.08, 0], [1, -0.1, 0]], half: [0.12, 0.6, 0.66, 0.5, 0], face: [0, 1, 0], tint: { run: [[0, '#ee5f92'], [0.4, '#ff8fb8'], [1, '#ffb4d0']], rim: '#ffd3e4' }, thick: 0.1, cup: 0.3, notch: 0.16, blunt: 0.6, rows: 6 }));
+const flower = () => once('drifting', () => blossom(PINK, 6, false));
 const PETALS = 30;
 const FLOWERS = 7;
 const SPAN = 2.4; // seconds a falling one lasts

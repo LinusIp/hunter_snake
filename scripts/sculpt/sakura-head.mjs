@@ -158,7 +158,8 @@ export function lines() {
   return out;
 }
 
-export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
+/** split down the middle of the slit: taken at the upper lip, its rounded edge would hang down with the jaw like teeth */
+export const jaw = (y, z, x = 0) => (y < smile(Math.abs(x)) - SLOT * 0.5 * gape(Math.abs(x)) && z < -0.2 ? ss(-0.18, -0.4, z) * gape(Math.abs(x)) : 0);
 /** how far the lower lip rises to meet the upper one at rest: the chin below it stays put */
 export const seal = (y, z, x = 0) => jaw(y, z, x) * ss(-0.1, -0.02, y - smile(Math.abs(x)));
 export const browMove = (X, y, z) => {
