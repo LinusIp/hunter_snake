@@ -117,6 +117,11 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
   and light per leaf. Its clay, leaves, gem and gilding (`STUDIO` in `plumage.ts`) add the concept's key light and
   window in view space, so edges keep their highlight under any sun. In a strong light the tone mapping hides changes
   of brightness: grain and shading there have to change the hue.
+- The bat wing's struts (`body.mjs`) and the wings of the sheet poses (`poses.ts`) were solved together from the outlines
+  in the sheet's three views, to about a pixel; `bends.ts` repeats the struts for folding. Change them together.
+- Crimson's and Glacier's body blocks: `chest` in `poses.ts` raises the belly's seam up the flank, `slim` narrows the belly.
+  The sheet's three views do not agree about the seam, so the turned pose and the lab's front view have their own.
+  `splay` turns Glacier's far ice horn clear of its crest in the three-quarter pose.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):
