@@ -72,7 +72,7 @@ export interface SculptColors {
 // raises the belly's seam up the flank, as on the sheet where the dragon rears up; bend.w narrows the belly. The
 // normals follow.
 const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 - seamT) * (1.0 - 3.0 * seamT);';
-const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\nvRegion.a = min(1.0, region.a + bend.w * 1.6);\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
+const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\nvRegionRaw.a = min(1.0, region.a + bend.w * 1.6);\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /**
@@ -111,10 +111,10 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uOwn: OWN });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegion = region; vClayP = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegionRaw;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;');
     if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec4 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
+      .replace('#include <common>', '#include <common>\n// at a triangle\'s edge the weights can run past 0..1, which showed as dark specks along folds and outlines\nvarying vec4 vRegionRaw;\n#define vRegion clamp(vRegionRaw, 0.0, 1.0)\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r);
         clayC = mix(clayC, cCavity, vRegion.g${o.line ? ' * max(step(0.01, vRegion.b), smoothstep(0.45, 0.85, dot(normalize(vNormal), normalize(vViewPosition))))' : ''});
@@ -206,7 +206,8 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
   dusk.addColorStop(1, p.iris[1]);
   g.fillStyle = dusk;
   g.fillRect(0, 0, S, S);
-  // the iris: a fine dark rim, then a ring of light from below that sinks into the dark above
+  // light gathers on the ball along the iris, and the iris has a fine dark rim, then a ring of light from below that sinks into the dark above
+  blob(iu - ru * 0.05, iv - rv * 0.03, ru * 1.1, rv * 1.06, 0, 5, p.ball[0]);
   blob(iu, iv, ru * 1.02, rv * 1.01, 0, 2, p.rim);
   const ir = g.createLinearGradient(0, Y(iv + rv), 0, Y(iv - rv));
   ir.addColorStop(0, p.pupil);

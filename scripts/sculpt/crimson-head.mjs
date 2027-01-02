@@ -31,7 +31,7 @@ const lidR = (a) => { const q = ((a / (Math.PI * 2)) % 1 + 1) % 1 * polar.length
 /** how far outside the opening a point lies, measured across the eye */
 const outside = (u, v) => Math.hypot(u, v) - lidR(Math.atan2(v, u));
 /** width of the dark lid line: a broad lash band under the brow, a fine line below */
-const lash = (a) => { const q = ((a * 180) / Math.PI + 360) % 360; return 0.0055 + ss(4, 30, q) * ss(150, 128, q) * mix(0.02, 0.036, ss(20, 110, q)); };
+const lash = (a) => { const q = ((a * 180) / Math.PI + 360) % 360; return 0.0045 + ss(4, 30, q) * ss(150, 128, q) * mix(0.02, 0.036, ss(20, 110, q)); };
 
 // ---------------------------------------------------------------- the head
 /** a curve through [x, y] keys that keeps its swing from one to the next (no steps) */
@@ -167,7 +167,9 @@ export function head(X, y, z) {
 /** region weights: r = underside colour (the jaw's and cheeks' undersides, half way), g = cavity (nostrils, mouth, sockets) */
 export function paint(X, y, z, n) {
   const x = Math.abs(X);
-  const deep = z < -0.85 || y < mouthY(z) + 0.02 ? ss(-0.015, mix(-0.05, -0.115, ss(-0.37, -0.3, y)), lump(x, y, z)) : 0;
+  // behind the closed lips the dark starts deep inside, or it would peep through them
+  const shy = z < -0.85 ? 0 : 0.06;
+  const deep = z < -0.85 || y < mouthY(z) + 0.02 ? ss(-0.015 - shy, mix(-0.05, -0.115, ss(-0.37, -0.3, y)) - shy, lump(x, y, z)) * (z < -0.85 ? mix(0.55, 1, ss(-0.235, -0.15, y)) : 1) : 0; // light falls into the nostrils' lower halves
   const [u, v, h] = eyeLocal(x, y, z);
   const a = Math.atan2(v, u);
   const o = outside(u, v) - lash(a);
@@ -291,8 +293,8 @@ export function lids() {
       const ball = EYE.r[2] * Math.sqrt(1 - k * k);
       row.push(eyeWorld(r * Math.cos(a), r * Math.sin(a), ball + up * mix(0.35, 1, ss(0.011, 0.04, w))));
       const lit = ss(0.1, 0.45, s) * ss(1.15, 0.8, s); // the lash catches a little light along its middle
-      const fine = ss(0.012, 0.006, w); // the fine line below is soft and warm
-      col.push([0, mix(1 - lit * mix(0.5, 1, ss(0.01, 0.03, w)), 0.5, fine), mix(1, 0.35, fine), 1]);
+      const fine = ss(0.012, 0.005, w); // the fine line below is soft and warm
+      col.push([0, mix(1 - lit * mix(0.5, 1, ss(0.01, 0.03, w)), 0.25, fine), 1, 1]);
     }
     rows.push(row);
     color.push(col);

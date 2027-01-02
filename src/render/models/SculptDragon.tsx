@@ -296,7 +296,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         tmp.v.set(0, 0, (spec.feathers ? 0.5 : 0.42) * k.l).applyQuaternion(k.q);
         spike.current.position.copy(k.p).add(tmp.v);
         spike.current.quaternion.copy(k.q);
-        spike.current.scale.setScalar(spec.feathers ? 0.85 : k.w * (k.collar ? 2.1 : 1.5) * (spec.ice ? 0.9 : 1));
+        spike.current.scale.setScalar(spec.feathers ? 0.85 : k.w * (k.collar ? 2.1 : 1.5) * (spec.ice ? 1.08 : 1));
         if (!spine) {
           // it swings out where the tail turns, and catches up a moment later
           const yaw = tmp.spots.b.yaw;

@@ -145,7 +145,7 @@ export const iceCrest = () => geo('ice-crest', () => {
     const half = [[x * 0.86, sy + 0.012, sz - 0.035], [x, sy - 0.01, sz + 0.02], [x * 0.84, sy * 0.45 + by * 0.55, sz * 0.45 + bz * 0.55], [x * 0.35, by, bz]] as V[];
     return [v3([0, ry, rz]), ...half.map(v3), ...[...half].reverse().map(([a, b, d]) => v3([-a, b, d]))];
   };
-  const lit = [0.9, 0.7, 0.6, 1];
+  const lit = [0.9, 0.3, 0.55, 1];
   const P = [
     at([0.375, -0.475], [0.14, 0.53, -0.27], [0.4, 0.06]),
     at([0.615, -0.28], [0.157, 0.575, -0.17], [0.5, 0.15]),
@@ -168,7 +168,7 @@ export const iceCrest = () => geo('ice-crest', () => {
   // the ears: leaves of ice growing out of the head's upper back corners, solved from the sheet's three views
   for (const s of [1, -1]) {
     const on = (x: number, y: number, z: number) => new THREE.Vector3(x * s, y, z);
-    const [tip, high, top, low, belly] = [on(0.789, 0.56, 0.564), on(0.47, 0.4, 0.14), on(0.664, 0.53, 0.366), on(0.53, 0.18, 0.27), on(0.716, 0.324, 0.47)];
+    const [tip, high, top, low, belly] = [on(0.789, 0.6, 0.564), on(0.47, 0.4, 0.14), on(0.664, 0.555, 0.366), on(0.53, 0.18, 0.27), on(0.716, 0.324, 0.47)];
     const face = top.clone().sub(belly).cross(tip.clone().sub(high)).normalize().multiplyScalar(0.05);
     const ridge = top.clone().lerp(belly, 0.45);
     const root = high.clone().lerp(low, 0.5);
@@ -217,7 +217,7 @@ export const iceNape = () => geo('ice-nape', () => {
   const c = new Cut();
   house(c, (x, y, z) => new THREE.Vector3(x * 0.72, -0.09 + z * 0.8, 0.45 + y * 0.4));
   // small points of ice stand on it, and grow down towards the neck
-  for (const [x, y, r, l] of [[0, -0.05, 0.05, 0.1], [0.09, 0.05, 0.035, 0.05], [-0.1, -0.16, 0.035, 0.05]] as const) {
+  for (const [x, y, r, l] of [[0, -0.06, 0.085, 0.085], [0.09, 0.06, 0.05, 0.045], [-0.1, -0.18, 0.05, 0.045]] as const) {
     const ring: V[] = [[x + r, y, 0.53], [x, y + r, 0.53], [x - r, y, 0.53], [x, y - r, 0.53]];
     ring.forEach((p, i) => c.add([v3(p), v3(ring[(i + 1) % 4]!), v3([x, y + 0.01, 0.545 + l])], v3([x, y, 0.53]), [0.3, 0.8, 0.8], 0.3 - 0.2 * i));
   }

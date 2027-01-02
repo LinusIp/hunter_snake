@@ -14,7 +14,7 @@ export function snowClay<T extends THREE.MeshStandardMaterial>(m: T, /** the win
     if (joint) s.uniforms.cJoint = { value: new THREE.Color(joint) };
     s.fragmentShader = `${joint ? 'uniform vec3 cJoint;\n' : ''}${s.fragmentShader}`.replace('#include <opaque_fragment>', `
       {
-        vec3 own = mix(mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r), ${deep ? 'mix(cCavity, vec3(0.085, 0.13, 0.23), smoothstep(-0.75, -0.85, vClayP.z))' : 'cCavity'}, vRegion.g);
+        vec3 own = mix(mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r), ${deep ? 'mix(cCavity, vec3(0.045, 0.075, 0.14), smoothstep(-0.75, -0.85, vClayP.z))' : 'cCavity'}, vRegion.g);
         float L = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
         float A = dot(own, vec3(0.2126, 0.7152, 0.0722));
         ${deep ? `L *= 1.0 - ${deep.toFixed(2)} * smoothstep(0.92, 0.55, L / A);` : ''}
