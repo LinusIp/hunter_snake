@@ -18,7 +18,7 @@ import * as A from './critters.ts';
 const TOURS: Partial<Record<ThemeId, Tour>> = {
   // ================================================================ 1-1 Green Valley
   VALLEY: {
-    more: [flagTile('#dccfb6', '#cabb9f', 4), medal('#dccfb6', '#c9543a', '#f2b134'), capTile('#8d5b36', '#6ea431', { tuft: '#56902a' }), capTile('#8d5b36', '#98c94a')],
+    more: [stoneTile('#ddd3bd', '#d0c5ad', { n: 2, side: '#bdb097' }), medal('#ddd3bd', '#c9543a', '#f2b134'), capTile('#8d5b36', '#6ea431', { tuft: '#56902a' }), capTile('#8d5b36', '#98c94a')],
     pick: floor(5, 0.33, { road: [2, 2, 2, 5], verge: [2, 3, 8], ring: [5], heart: [6], patch: [7, 7, 4], field: [0, 1, 0, 8] }),
     scorch: { tint: '#5c5238', variants: [0, 1, 4, 7, 8] },
     walls: {
@@ -167,8 +167,8 @@ const TOURS: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 2 Emerald Jungle
   JUNGLE: {
-    more: [flagTile('#d9c79a', '#c6b285', 4), medal('#d9c79a', '#2fa08a', '#e9b949'), capTile('#5a4030', '#4f9440', { tuft: '#3f8036' }), capTile('#5a4030', '#9cc455'), stoneTile('#c98f58', '#b67e4a', { n: 5 }), flagTile('#7fae9a', '#d9c79a', 4)],
-    pick: floor(6, 0.38, { road: [8, 8, 4], verge: [3, 7], ring: [4, 9], heart: [5], patch: [6, 6, 7], field: [0, 7, 0, 1] }),
+    more: [flagTile('#d9c79a', '#c6b285', 4), medal('#d9c79a', '#2fa08a', '#e9b949'), capTile('#5a4030', '#4f9440', { tuft: '#3f8036' }), capTile('#5a4030', '#9cc455'), stoneTile('#8d7a58', '#7f6c4c', { n: 4 }), flagTile('#7fae9a', '#d9c79a', 4)],
+    pick: floor(6, 0.38, { road: [8, 8, 4], verge: [8, 7], ring: [4, 9], heart: [5], patch: [6, 6, 7], field: [0, 7, 0, 1] }),
     scorch: { tint: '#d8a872', variants: [0, 6, 7] },
     walls: {
       run: [W.masonry({ body: '#d0bf92', cap: '#a8562f', post: '#b8a77c', look: 'stone' }), W.hedge('#3a8a3c', '#ff6f91'), W.roots('#8a6040', '#55a344')],
