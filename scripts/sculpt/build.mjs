@@ -94,17 +94,17 @@ PARTS['bat-wing'] = () => {
 };
 PARTS['phoenix-head'] = async () => {
   const full = jawed(mesh(F.head, { ...F.BOX, cell: CELL * 0.8, paint: F.paint, aoGain: 0.55 }), F);
-  const ink = browed(F.lines().reduce(joined, mesh(F.ink, { ...F.BOX, cell: CELL / 2, paint: F.inkPaint })), F);
+  const ink = browed([...F.lines(), ...F.marks()].reduce(joined), F);
   return writeGlb(`${OUT}/phoenix-head.glb`, {
     head: await thinPainted(full, 0.24, 0.004),
     'head-low': { ...thin(full, LOW), raw: true },
-    ink: await thinPainted(ink, 0.4, 0.002),
+    ink: { ...ink, raw: true },
     'ink-low': thin(ink, 1500),
   });
 };
 PARTS['phoenix-body'] = () => {
-  const block = mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.026, paint: FB.blockPaint });
-  return writeGlb(`${OUT}/phoenix-body.glb`, { block: { ...block, keep: 0.13, error: 0.003 }, 'block-low': thin(block, 340) });
+  const block = mesh(FB.block, { ...FB.BLOCK_BOX, cell: 0.022, paint: FB.blockPaint });
+  return writeGlb(`${OUT}/phoenix-body.glb`, { block: { ...block, keep: 0.1, error: 0.002 }, 'block-low': thin(block, 340) });
 };
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });

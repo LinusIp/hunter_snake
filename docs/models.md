@@ -113,6 +113,10 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
   leaves. `node scripts/cost.mjs [skin ...]` counts triangles and draw calls for both qualities.
 - `mane` in `plumage.ts` closes the feathered heads' flame from behind. The crest stands up straighter in play
   (`raised`) than in the poses, which match the concept.
+- The Phoenix's crest and ear leaves carry the concept's own brushwork: `leafpaint.ts` holds it as a small grid of tone
+  and light per leaf. Its clay, leaves, gem and gilding (`STUDIO` in `plumage.ts`) add the concept's key light and
+  window in view space, so edges keep their highlight under any sun. In a strong light the tone mapping hides changes
+  of brightness: grain and shading there have to change the hue.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):

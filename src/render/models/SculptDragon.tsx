@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
 import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
-import { crest, earFans, earsBehind, featherClay, featherWing, gem, gilded, haloMat, leafClay, mane, raised, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
+import { crest, earFans, earsBehind, embered, featherClay, featherWing, gem, gemClay, gilded, haloMat, leafClay, mane, raised, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
 import { halo as iceHalo, haloMat as iceHaloMat, iceCrest, iceHorn, iceMat, iceNape, icePlate, iceSpike } from './crystals.ts';
 import { frostWeb, snowClay } from './frost.ts';
 import type { Dir } from '../../game/types.ts';
@@ -18,6 +18,7 @@ import { damp, geo, shared } from './clay.ts';
 import { softDot } from './sprites.ts';
 import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
+import { loadPaint } from './paint.ts';
 import { eyeBall, eyeMaterial, loadSculpt, plainClay, sculptClay } from './sculpt.ts';
 import { DRAGONS, type DragonSpec } from './dragons.ts';
 import { BoardPath, wrap, type Spot } from './path.ts';
@@ -35,7 +36,7 @@ export function useDragonParts(spec: DragonSpec | undefined): DragonParts | null
   useEffect(() => {
     if (!spec || ready.has(key)) return;
     let live = true;
-    Promise.all([loadSculpt(spec.head), loadSculpt('body'), loadSculpt('bat-wing'), spec.block ? loadSculpt(spec.block) : null]).then(
+    Promise.all([loadSculpt(spec.head), loadSculpt('body'), loadSculpt('bat-wing'), spec.block ? loadSculpt(spec.block) : null, spec.feathers ? loadPaint() : null]).then(
       ([head, body, wing, own]) => {
         ready.set(key, { head, body: { ...body, ...own }, wing });
         if (live) bump((n) => n + 1);
@@ -103,8 +104,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
   const M = useMemo(() => {
     const clay = sculptClay(spec.clay, spec.feathers ? { low, sheen: 0, glow: 0.26 } : { low, roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.25 });
     if (spec.feathers && clay instanceof THREE.MeshPhysicalMaterial) clay.specularIntensity = 0.4;
+    if (spec.particles === 'embers') embered(clay);
     const chain = sculptClay(spec.body ?? spec.clay, { low, bend: true });
-    if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity);
+    if (spec.feathers) gilded(chain, spec.particles === 'embers' ? 0.5 : 0.15, (spec.body ?? spec.clay).cavity, spec.particles === 'embers');
     const lid = plainClay(spec.clay.top);
     const plume = () => featherClay(spec.feathers ?? ['#fff', '#fff', '#fff'], spec.particles === 'embers' ? 0.2 : 0.08, low);
     const shine = () => haloMat(spec.particles === 'embers' ? '#ffd777' : (spec.feathers?.[2] ?? '#fff'), spec.particles === 'embers' ? 0.75 : 0.35);
@@ -127,9 +129,9 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
       plate: sculptClay(spec.plate, { low, roughness: 0.38, metalness: 0.35, sheen: 0 }),
       eye: eyeMaterial(spec.eye),
       eye2: spec.eye.look ? eyeMaterial(spec.eye, -1) : null,
-      leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low) : null,
-      ink: sculptClay(spec.ink ?? { top: spec.clay.cavity, under: spec.clay.cavity, cavity: spec.clay.cavity }, { low, roughness: 0.5, sheen: 0 }),
-      gem: new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, specularIntensity: 0.5, emissive: '#ff8a1a', emissiveIntensity: 0.05 }),
+      leaf: spec.feathers ? leafClay(spec.crest ?? spec.feathers, 0.03, low, spec.particles === 'embers') : null,
+      ink: sculptClay(spec.ink ?? { top: spec.clay.cavity, under: spec.clay.cavity, cavity: spec.clay.cavity }, { low, roughness: 0.85, sheen: 0 }),
+      gem: gemClay(),
     };
     if (spec.ice) {
       snowClay(mats.clay, undefined, 0.26);
@@ -225,12 +227,12 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
     const B = blocks.current;
     const A = plates.current;
     if (!B || !A) return;
-    if (spine) bendBlocks(links, count, tmp, spine.placed ? 0.82 : 0.7, spine.blocks);
+    if (spine) bendBlocks(links, count, tmp, spine.placed ? 0.55 : 0.7, spine.blocks);
     const bend = blockGeo.attributes.bend as THREE.InstancedBufferAttribute;
     for (let i = 0; i < count; i++) {
       const k = links[i]!;
       const w = k.w * (1 + gulp(i));
-      tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spec.feathers ? 1.11 : 1.03))); // neighbours press together
+      tmp.m.compose(k.p, k.q, tmp.s.set(w * k.wide, w, k.l * (spine?.placed ? 1.04 : spec.feathers ? 1.11 : 1.03))); // neighbours press together
       bend.setXYZ(i, k.bx, k.by, k.chest);
       turns.setXYZ(i, k.a, k.b, k.l);
       B.setMatrixAt(i, tmp.m);
@@ -512,7 +514,7 @@ function bendBlocks(links: Link[], n: number, T: Tmp, most: number, traced?: Spi
     const a = T.x.set(0, 0, 1).applyQuaternion(links[Math.max(0, i - 1)]!.q).applyQuaternion(INV);
     const b = T.z.set(0, 0, 1).applyQuaternion(links[Math.min(n - 1, i + 1)]!.q).applyQuaternion(INV);
     const c = (k.w / k.l) * (i === 0 || i === n - 1 ? 0.5 : 0.25);
-    if (most > 0.8 && i > n - 7) most = 0.45; // a posed tail keeps its blocks square
+    if (traced === undefined && most < 0.6 && i > n - 7) most = 0.45; // a posed tail keeps its blocks square
     k.bx = Math.max(-most, Math.min(most, (a.x - b.x) * c * 2));
     k.by = Math.max(-most, Math.min(most, (a.y - b.y) * c * 2));
     const w = traced?.[i]?.wedge;
