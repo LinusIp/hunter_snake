@@ -116,6 +116,8 @@ export interface EyePaint {
   /** for an eye that is a shallow lens in a slanted face: where the iris sits on it (towards the nose, up) and its
    *  half axes, as fractions of the lens */
   iris2?: { at: [number, number]; r: [number, number] };
+  /** how much the painting shines by itself (0.3) */
+  glow?: number;
   /** the phoenix family's big round eye (`roundEye`): where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
   look?: [number, number];
 }
@@ -239,7 +241,7 @@ function paintBall(g: CanvasRenderingContext2D, S: number, p: EyePaint) {
 export function eyeMaterial(p: EyePaint, side = 1): THREE.MeshPhysicalMaterial {
   const map = eyeTexture(p, side);
   const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.45, 0.35, 0.3, 0.3] : p.look ? [0.3, 0.15, 0.05, 0.26] : [0.12, 1, 0.05, 0.18];
-  return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity });
+  return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
 }
 
 /**

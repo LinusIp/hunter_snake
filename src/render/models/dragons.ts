@@ -49,7 +49,7 @@ export const GLACIER: DragonSpec = {
   clay: { top: '#e9ecf6', under: '#a6c2e6', cavity: '#3c4a66' },
   bone: { top: '#e3e7f3', under: '#e3e7f3', cavity: '#a9bddd', accent: '#b4d4f6' },
   web: { top: '#ffffff', under: '#ffffff', cavity: '#8fb0e0' },
-  eye: { ball: ['#f4f8ff', '#a9c2e6'], iris: ['#4fb6ff', '#1453b8'], rim: '#0b2c6b', pupil: '#061433', iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
+  eye: { ball: ['#e6f3ff', '#9cc4ee'], iris: ['#45b8ff', '#0f55c4'], rim: '#0b2c6b', pupil: '#061433', glow: 0.62, iris2: { at: [0.395, 0.0], r: [0.385, 0.62] } },
   breath: ['#ffffff', '#dff2ff', '#9fd4ff', '#5f9fe6'],
   ice: true,
   particles: 'snow',

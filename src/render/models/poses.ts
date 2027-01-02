@@ -22,8 +22,8 @@ const CHEST: Traced[] = [
  * view. The tail lies flat behind, hidden from the front.
  */
 export const STANCE: Spine = {
-  head: [0, (455 - 137) * PX - 0.5, (396 - 418) * PX],
-  look: [0, 0.075, 0],
+  head: [0, (455 - 135) * PX - 0.5, (400 - 418) * PX],
+  look: [0, 0.055, 0],
   blocks: traced([
     ...CHEST, [526, 412, 62, 78, 134, -0.3, 0, 18, 11], [578, 422, 48, 61, 86, -0.5, 0, 10, 4], [617.5, 430.5, 36, 48, 60, -0.6, 0, 7, 2], [648, 436.5, 25, 36, 42, -0.7], [668, 439, 18, 27, 31, -0.7], [683.5, 440.5, 14, 20, 23, -0.7], [693.5, 440.5, 8, 14, 15],
   ], PX, sheetAt),
@@ -31,20 +31,20 @@ export const STANCE: Spine = {
   wings: [{ at: [0.41, 1.55, 0.26], turn: [0.17, -1.07, 0.13] }],
 };
 /** The sheet's front view has the same wings let down a little, their knuckles clear of the jaw. */
-export const WINGS_LOW: WingPose[] = [{ at: [0.4, 1.2, 0.15], turn: [-0.02, -0.98, -0.18] }];
+export const WINGS_LOW: WingPose[] = [{ at: [0.4, 1.14, 0.15], turn: [-0.02, -0.98, -0.16], size: 1.02 }];
 /**
  * The same stance as the sheet draws it three-quarter, and as the shop shows it: the head turned a little further,
  * the far wing swung forward into view, and the tail swung round and curled up with its spike in the air.
  */
 export const STANCE_TURNED: Spine = {
   ...STANCE,
-  head: [-0.07, (455 - 137) * PX - 0.5, (396 - 418) * PX],
-  look: [0.04, 0.075, 0],
+  head: [-0.2, (455 - 134) * PX - 0.5, (408 - 418) * PX],
+  look: [-0.02, 0.03, 0.02],
   blocks: traced([
     ...CHEST, [518, 413, 65, 78, 124, 0, 0.25], [563, 418.5, 49, 61, 86, -0.3, 0.44], [601, 416.5, 37, 48, 64, 0, 0.53], [630, 408.6, 27, 37, 48, 0, 0.56], [648, 400.6, 19, 28, 33, 0, 0.58], [660, 390.3, 15, 21, 25, 0, 0.57], [667, 382.5, 9, 14, 15, 0, 0.56],
   ], PX, sheetAt),
   end: [0.58, ...sheetAt(686, 358).reverse()] as [number, number, number],
-  wings: [{ at: [0.46, 1.53, 0.12], turn: [0.06, -1.1, 0.0] }, { at: [0.43, 1.35, 0.06], turn: [0, -0.28, -0.32] }],
+  wings: [{ at: [0.44, 1.46, 0.14], turn: [0.06, -1.1, 0.1], size: 1.03 }, { at: [0.43, 1.27, 0.06], turn: [0, -0.3, -0.28], size: 1 }],
 };
 /** The sheet's long row, straight and low: the head lifted a little, the tail rising gently (for comparing). */
 const rowAt = (x: number, y: number): [number, number] => [3.13 + (x / 2 - 514.5) * 0.0085, (144.5 - y / 2) * 0.0085];

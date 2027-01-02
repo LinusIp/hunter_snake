@@ -35,7 +35,7 @@ function FitCamera({ low, tall }: { low?: boolean; tall?: boolean }) {
 function Stage({ look, spin, glow }: { look: Look; spin: boolean; glow?: string }) {
   // the dragons stand up, as in their concept art; the block snakes lie in an S
   const spine = standing(look.skin);
-  const size = spine ? (spine.placed ? 1.28 : 1.5) : 1; // wings spread take more room
+  const size = spine ? (spine.placed ? 1.28 : 1.38) : 1; // wings spread take more room
   const g = useRef<THREE.Group>(null);
   const clock = useRef(0);
   useFrame((_, d) => {

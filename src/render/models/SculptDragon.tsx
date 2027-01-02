@@ -60,7 +60,7 @@ const DIR_ANGLE: Record<Dir, number> = { UP: 0, RIGHT: -Math.PI / 2, DOWN: Math.
 
 /** One block of a traced pose: its middle, length, height and width, and how far the belly climbs its flank. */
 export interface SpineBlock { p: [number, number, number]; l: number; h: number; w: number; chest: number; /** how far the block's tail end points below level, and the wedge's half angle; worked out from the neighbours when missing */ tilt?: number; wedge?: number }
-export interface WingPose { at: [number, number, number]; turn: [number, number, number] }
+export interface WingPose { at: [number, number, number]; turn: [number, number, number]; /** 1 */ size?: number }
 /** A posed spine: where the head stands and looks, and the curve the body follows from under it. */
 export interface Spine {
   head: [number, number, number];
@@ -313,6 +313,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
           if (pose) {
             g.position.set(...pose.at);
             g.rotation.set(pose.turn[0], pose.turn[1], pose.turn[2] + beat, 'YXZ');
+            g.scale.setScalar(pose.size ?? 1);
           } else {
             g.position.set(0.4, 0, 0.02);
             // in flight the wing lies out flat and beats up and down, so its web shows from above
