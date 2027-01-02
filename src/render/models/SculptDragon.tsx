@@ -6,14 +6,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SnakeTrail, type SnakeFrame } from '../Snake.tsx';
 import type { TrailItem } from '../../shared/catalog.ts';
 import { FloatCloud, type CloudPose } from './FloatCloud.tsx';
-import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
+import { crest, earFans, featherClay, featherWing, gem, gilded, haloMat, leafClay, mane, plumeHalo, tailPlume, wingArm, wingHalo } from './plumage.ts';
 import { halo as iceHalo, haloMat as iceHaloMat, iceCrest, iceHorn, iceMat, iceNape, icePlate, iceSpike } from './crystals.ts';
 import { frostWeb, snowClay } from './frost.ts';
 import type { Dir } from '../../game/types.ts';
-import { damp, shared } from './clay.ts';
+import { damp, geo, shared } from './clay.ts';
 import { softDot } from './sprites.ts';
 import { Burst } from './Breath.tsx';
 import { newReaction, stepReaction } from './react.ts';
@@ -142,6 +143,8 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
     g.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3));
     return [g, withTurns(kin?.trim ? kin.trim.geometry() : spec.ice ? icePlate() : parts.body.plate!, turns), spec.ice && !low ? withTurns(iceHalo('plate', icePlate, 0.04), turns) : null, turns];
   }, [parts, kin, spec, low]);
+  // the crest and the mane behind it, as one mesh
+  const crestGeo = useMemo(() => spec.feathers ? geo(`dragon-crest-${spec.kin}`, () => mergeGeometries([kin?.crest?.() ?? crest(!!kin), mane(!!kin)])) : null, [spec, kin]);
   const plateMat = useMemo(() => turning(kin?.trim ? kin.trim.material(!!low) : spec.ice ? iceMat() : M.plate), [kin, spec, low, M]);
   const headSize = useMemo(() => {
     const g = parts.head.head!;
@@ -402,7 +405,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
         ))}
         {spec.feathers && (
           <>
-            <mesh geometry={kin?.crest?.() ?? crest(!!kin)} material={M.leaf!} castShadow receiveShadow />
+            <mesh geometry={crestGeo!} material={M.leaf!} castShadow receiveShadow />
             <mesh geometry={kin?.ears?.() ?? earFans()} material={M.leaf!} castShadow receiveShadow />
             {!kin && <mesh geometry={gem()} material={M.gem} castShadow receiveShadow />}
             {kin?.Head && <kin.Head low={!!low} />}
