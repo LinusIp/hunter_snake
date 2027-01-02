@@ -120,17 +120,6 @@ export function keeping<T extends THREE.Material>(m: T): T {
   return m;
 }
 
-/** Plain clay of one colour that keeps it the same way: the eyelids. */
-export function plainClay(color: string): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.58 });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uOwn = OWN;
-    s.fragmentShader = `uniform float uOwn;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', ownColour('diffuse'));
-  };
-  m.customProgramCacheKey = () => 'plain-clay';
-  return m;
-}
-
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
 export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute, or bend into pieces of a `ring` */ bend?: boolean | 'ring'; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; /** a later patch changes `diffuseColor`: that is then the colour it keeps in every land */ finished?: boolean; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });

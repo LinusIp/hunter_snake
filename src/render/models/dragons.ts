@@ -21,6 +21,8 @@ export interface DragonSpec {
   ink?: SculptColors;
   eye: EyePaint;
   eyeAt: { p: V3; r: V3; yaw: number };
+  /** the closed eyelid above and below, when it is not the head's own colour (lids.ts) */
+  lid?: [string, string];
   breath: string[];
   /** ice horns, crest, plates and spike, and frosted webs */
   ice?: boolean;
@@ -56,6 +58,7 @@ export const GLACIER: DragonSpec = {
   bone: { top: '#e3e7f3', under: '#e3e7f3', cavity: '#c6d0e2', accent: '#b4d4f6' },
   web: { top: '#ffffff', under: '#ffffff', cavity: '#8fb0e0' },
   eye: { ball: ['#e6f3ff', '#9cc4ee'], iris: ['#52caff', '#1472dc'], rim: '#0b2c6b', pupil: '#03102e', shine: '255,255,255', glow: 0.62, iris2: { at: [0.36, 0.0], r: [0.37, 0.62] } },
+  lid: ['#dbe2f4', '#e6ebf8'],
   breath: ['#ffffff', '#dff2ff', '#9fd4ff', '#5f9fe6'],
   ice: true,
   particles: 'snow',
@@ -70,6 +73,7 @@ export const PHOENIX: DragonSpec = {
   ink: { top: '#2b0d06', under: '#6e2410', cavity: '#b3480f', accent: '#c04214' },
   eye: { ball: ['#dbc9b0', '#a07a58'], iris: ['#ea8812', '#c2480a'], rim: '#3a1005', pupil: '#1a0703', size: 0.181, look: [0.066, 0.012] },
   eyeAt: { p: [0.275, 0.095, -0.228], r: [0.19, 0.234, 0.1], yaw: -0.59 },
+  lid: ['#e0601c', '#f3a63c'], // as painted
   feathers: ['#d03a1c', '#ec6a14', '#f8ae0c'],
   crest: ['#cf3518', '#f4721e', '#ffde52'],
   arm: ['#e05a20', '#cc3c26'],
@@ -87,6 +91,7 @@ export const SHADOW: DragonSpec = {
   eye: { ball: ['#dc9cf0', '#9050c4'], iris: ['#f23cb4', '#6a0a5a'], rim: '#1e0320', pupil: '#0a0309', size: 0.205, look: [0.115, 0.03],
     plain: { look2: [0.145, 0.03], glints: [[[-0.4, 0.3, 0.2, 0.217, '#fff4fb', 0.35], [0.48, 0.1, 0.19, 0.206, '#fff4fb', 0.35]], [[-0.46, 0.22, 0.2, 0.217, '#fff4fb', -0.35]]] } },
   eyeAt: { p: [0.29, 0.1, -0.225], r: [0.182, 0.225, 0.1], yaw: -0.55 },
+  lid: ['#403f54', '#4b4863'],
   feathers: ['#3a3058', '#7a28f2', '#cc58ff'],
   arm: ['#3b3354', '#332c4a'],
   breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
@@ -102,6 +107,7 @@ export const SAKURA: DragonSpec = {
   eye: { ball: ['#ecdad6', '#b98c8c'], iris: ['#f07e5e', '#a83c2a'], rim: '#2c0b08', pupil: '#120405', size: 0.2, look: [0.075, 0.03],
     plain: { look2: [-0.02, 0.05], pupil: [0.72, 0.1, -0.1], glints: [[[0.46, 0.28, 0.2, 0.2, '#fffaf6', 0.2], [-0.44, 0.5, 0.17, 0.15, '#fff6f2', 0.4]], [[-0.46, 0.28, 0.2, 0.2, '#fffaf6', -0.2], [0.44, 0.5, 0.17, 0.15, '#fff6f2', -0.4]]] } },
   eyeAt: { p: [0.29, 0.1, -0.225], r: [0.195, 0.235, 0.1], yaw: -0.55 },
+  lid: ['#e994b4', '#fbe4e2'],
   body: { top: '#cb4e7f', under: '#f4e7e5', cavity: '#c9587f' },
   feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
   breath: ['#ffffff', '#ffe0ea', '#ff9fc0', '#e0608f'],
@@ -121,6 +127,7 @@ export const JADE: DragonSpec = {
   eye: { ball: ['#c9f2d4', '#5fae8c'], iris: ['#e8864a', '#7a2c10'], rim: '#2a0b04', pupil: '#0a0302', size: 0.2, look: [0.06, 0.012],
     plain: { pupil: [0.68, 0.05, -0.02], shade: [0.66, 0.95], glints: [[[0.4, 0.2, 0.17, 0.18, '#fff6ea', 0.15], [-0.46, 0.36, 0.19, 0.2, '#ffe9c4f2']], [[-0.02, 0.2, 0.17, 0.18, '#fff6ea', -0.15]]] } },
   eyeAt: { p: [0.29, 0.1, -0.225], r: [0.195, 0.235, 0.1], yaw: -0.55 },
+  lid: ['#17a875', '#3fd49c'],
   feathers: ['#0e6a42', '#45a354', '#a4e090'],
   arm: ['#0c6e4a', '#9c9440'],
   breath: ['#ffffff', '#e8ffb0', '#7fdc7a', '#2a9a68'],

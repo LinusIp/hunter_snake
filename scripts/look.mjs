@@ -9,6 +9,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const files = await Promise.all(qs.map(async (q, i) => {
   const page = await browser.newPage({ viewport: { width: N, height: N } });
   page.on('pageerror', (e) => console.log(q, e.message.slice(0, 400)));
+  page.on('console', (m) => m.type() === 'error' && console.log(q, m.text().slice(0, 600))); // a shader that fails to compile only hides its mesh
   await page.goto(`http://localhost:${process.env.PORT ?? 5173}/src/render/models/lab.html?${q}`);
   if (/m=fit/.test(q)) await page.waitForFunction(() => window.__ready, null, { timeout: 40000, polling: 200 }).catch(() => console.log(q, 'never became ready'));
   await page.waitForTimeout(Number(process.env.WAIT ?? 600));
