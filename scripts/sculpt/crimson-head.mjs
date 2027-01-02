@@ -150,7 +150,7 @@ export function head(X, y, z) {
   if (l > -0.06 && z < 0 && y < 0) {
     d += crease(x, y, z);
   }
-  return smax(d, -mouth(x, y, z, l), 0.015);
+  return smax(d, -mouth(x, y, z, l), mix(0.013, 0.032, ss(-0.48, -0.68, z)));
 }
 /** region weights: r = underside colour (the jaw's and cheeks' undersides, half way), g = cavity (nostrils, mouth, sockets) */
 export function paint(X, y, z, n) {
@@ -222,7 +222,7 @@ function smileLine() {
   const N = [[], [], [], [], []];
   path.forEach(([py, pz, a], i) => {
     const w = 0.003 * mix(0.5, 1, ss(0, 6, i));
-    const cast = (off) => { // from deep inside outward to the clay
+    const cast = (off, up) => { // from deep inside outward to the clay
       let t = 0;
       let p;
       const [dx, dz] = [Math.cos(a), -Math.sin(a)];
@@ -237,7 +237,7 @@ function smileLine() {
       const e = 0.004;
       const n = [f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)];
       const l = Math.hypot(...n);
-      return [p.map((c, k) => c + (n[k] / l) * 0.0065), n.map((c) => c / l)];
+      return [p.map((c, k) => c + (n[k] / l) * up), n.map((c) => c / l)];
     };
     // across the line, in the picture plane of the side view
     const q = path[Math.min(side - 1, i + 1)];
@@ -246,10 +246,10 @@ function smileLine() {
     const l = Math.hypot(ty, tz);
     [ty, tz] = [ty / l, tz / l];
     [-2.2, -1, 0, 1, 2.2].forEach((k, j) => {
-      const [P, n] = cast([-tz * k * w, ty * k * w]);
+      const [P, n] = cast([-tz * k * w, ty * k * w], Math.abs(k) > 2 ? -0.002 : 0.006);
       rows[j].push(P);
       N[j].push(n);
-      color[j].push([0, Math.abs(k) > 2 ? 0 : mix(0.42, 0.55, ss(6, 30, i)) * (a ? ss(0.9, 0.2, a) : 1), 0, 0.75]);
+      color[j].push([0, (Math.abs(k) > 2 ? 0.4 : 1) * mix(0.42, 0.55, ss(6, 30, i)) * (a ? ss(0.9, 0.2, a) : 1), 0, 0.75]);
     });
   });
   const m = sheet(rows.reverse(), color.reverse(), false);
@@ -284,7 +284,7 @@ export function lids() {
 }
 
 // ---------------------------------------------------------------- horns (the right one; mirrored in the game)
-const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.065, 0.172], [0.303, 0.468, 0.02, 0.178], [0.365, 0.572, 0.155, 0.163], [0.406, 0.643, 0.325, 0.137], [0.42, 0.702, 0.505, 0.11], [0.408, 0.795, 0.705, 0.08], [0.392, 0.93, 0.872, 0.034]], 120);
+const HORN = spline([[0.19, 0.24, -0.15, 0.16], [0.25, 0.35, -0.065, 0.172], [0.303, 0.472, 0.01, 0.178], [0.365, 0.586, 0.145, 0.162], [0.406, 0.66, 0.32, 0.135], [0.42, 0.713, 0.505, 0.107], [0.408, 0.795, 0.705, 0.08], [0.392, 0.93, 0.872, 0.034]], 120);
 /** the seams between the horn's segments, as [x, y, z] the seam passes through */
 const RINGS = [0.3, 0.47, 0.63, 0.83];
 export function horn() {

@@ -363,7 +363,7 @@ export function SculptDragon({ spec, parts, frame, calm, low, spine, trail, chil
             {kin?.Head && <kin.Head low={!!low} />}
           </>
         )}
-        {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.455]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow receiveShadow />}
+        {!spec.feathers && !spec.ice && <mesh geometry={parts.body.plate} material={M.plate} position={[0, -0.1, 0.465]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.85, 0.67]} castShadow receiveShadow />}
         {spec.ice && ICE.map(([key, make, sides]) => sides.map((s) => (
           <group key={key + s} scale={[s, 1, 1]}>
             <mesh geometry={make()} material={iceMat()} castShadow />

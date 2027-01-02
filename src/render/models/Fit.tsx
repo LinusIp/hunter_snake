@@ -84,6 +84,7 @@ const SHEET_VIEWS: typeof FRAMES = {
 };
 Object.assign(FRAMES, SHEET_VIEWS);
 const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW };
+const FRONT_ICE: Spine = { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] }; // its sheet has the head a little lower
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';
   const spec = DRAGONS[skin] ?? CRIMSON;
@@ -100,7 +101,7 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   const spine = /^(board|chase)/.test(view) ? undefined
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
-        : view === 'sheet-front' ? (spec.ice ? { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] } : FRONT) : view === 'sheet-side' ? STANCE : STANCE_TURNED;
+        : view === 'sheet-front' ? (spec.ice ? FRONT_ICE : FRONT) : view === 'sheet-side' ? STANCE : STANCE_TURNED;
   return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
 }
 
