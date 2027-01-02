@@ -69,9 +69,10 @@ export interface SculptColors {
 }
 
 // A body block in its instance's own shape: bend.xy makes it a wedge, longer on one side, round a turn; bend.z
-// raises the belly's seam up the flank, as on the sheet where the dragon rears up. The normals follow.
+// raises the belly's seam up the flank, as on the sheet where the dragon rears up; bend.w narrows the belly. The
+// normals follow.
 const SEAM = 'float seamT = position.y + 0.5; float seamG = 1.0 + bend.z * (1.0 - seamT) * (1.0 - 3.0 * seamT);';
-const BEND = 'transformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
+const BEND = 'transformed.x *= 1.0 - bend.w * region.r;\nvRegionRaw.a = min(1.0, region.a + bend.w * 1.6);\ntransformed.y += bend.z * (position.y + 0.5) * (0.5 - position.y) * (0.5 - position.y);\ntransformed.z *= 1.0 + dot(bend.xy, position.xy);';
 const BEND_N = `${SEAM}\nfloat wedge = 1.0 + dot(bend.xy, position.xy);\nobjectNormal.y /= seamG;\nobjectNormal = normalize(vec3(objectNormal.xy - bend.xy * position.z / wedge * objectNormal.z, objectNormal.z / wedge));`;
 
 /**
@@ -101,21 +102,22 @@ export function plainClay(color: string): THREE.MeshStandardMaterial {
 }
 
 /** Satin clay for sculpted parts: region colours, baked occlusion, and a warm bleed in the creases. */
-export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; roughness?: number; metalness?: number; sheen?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number } = {}): THREE.MeshStandardMaterial {
+export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge round a bend by their `bend` instance attribute */ bend?: boolean; /** painted over the part's own x-y plane (the frosted webs) */ map?: THREE.Texture; /** how much of the studio the clay mirrors (1) */ gloss?: number; roughness?: number; metalness?: number; sheen?: number; /** how much darker the part is where it turns away (0) */ rim?: number; /** warm light bounced back into the shade, for clay that should never go grey */ glow?: number; /** the line of the smile, drawn on the cheek, fades where the cheek turns away, as from the front */ line?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = o.low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: o.sheen ?? 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
   m.roughness = o.roughness ?? 0.58;
   m.metalness = o.metalness ?? 0;
+  if (o.gloss !== undefined && m instanceof THREE.MeshPhysicalMaterial) m.specularIntensity = o.gloss;
   const u = { tPaint: { value: o.map ?? null }, cTop: { value: new THREE.Color(c.top) }, cUnder: { value: new THREE.Color(c.under) }, cCavity: { value: new THREE.Color(c.cavity) }, cAccent: { value: new THREE.Color(c.accent ?? c.top) } };
   m.userData.colors = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uOwn: OWN });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegion;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegion = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegion = region; vClayP = position;');
-    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec3 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 region;\nvarying vec4 vRegionRaw;\nvarying vec3 vClayP;').replace('#include <begin_vertex>', o.bend ? '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;\n' + BEND : '#include <begin_vertex>\nvRegionRaw = region; vClayP = position;');
+    if (o.bend) s.vertexShader = s.vertexShader.replace('attribute vec4 region;', 'attribute vec4 region;\nattribute vec4 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BEND_N);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vRegion;\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
+      .replace('#include <common>', '#include <common>\n// at a triangle\'s edge the weights can run past 0..1, which showed as dark specks along folds and outlines\nvarying vec4 vRegionRaw;\n#define vRegion clamp(vRegionRaw, 0.0, 1.0)\nvarying vec3 vClayP;\nuniform sampler2D tPaint;\nuniform float uOwn;\nuniform vec3 cTop; uniform vec3 cUnder; uniform vec3 cCavity; uniform vec3 cAccent;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 clayC = mix(mix(cTop, cAccent, vRegion.b), cUnder, vRegion.r);
-        clayC = mix(clayC, cCavity, vRegion.g);
+        clayC = mix(clayC, cCavity, vRegion.g${o.line ? ' * max(step(0.01, vRegion.b), smoothstep(0.45, 0.85, dot(normalize(vNormal), normalize(vViewPosition))))' : ''});
         ${o.map ? 'clayC *= texture2D(tPaint, vClayP.xy * 0.62 + 0.3).rgb;' : ''}
         float occ = vRegion.a;
         // light bouncing inside a crease keeps the clay's own colour: darken towards a saturated shade
@@ -125,7 +127,16 @@ export function sculptClay(c: SculptColors, o: { low?: boolean; /** blocks wedge
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, occ); reflectedLight.indirectSpecular *= occ;\n#ifdef USE_SHEEN\nsheenSpecularIndirect *= occ * occ; sheenSpecularDirect *= occ;\n#endif')
       .replace('#include <opaque_fragment>', ownColour('clayC'));
   };
-  m.customProgramCacheKey = () => `sculpt-clay-${!!o.bend}-${!!o.map}-${o.glow ?? 0}`;
+  // that line is a ribbon laid on the clay: it must not sink into it
+  if (o.line) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  if (o.rim) {
+    const plain = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {
+      plain(s, r);
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight *= 1.0 - ${o.rim!.toFixed(3)} * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#include <opaque_fragment>`);
+    };
+  }
+  m.customProgramCacheKey = () => `sculpt-clay-${!!o.line}-${!!o.bend}-${!!o.map}-${o.glow ?? 0}-${o.rim ?? 0}`;
   return m;
 }
 
@@ -143,6 +154,8 @@ export interface EyePaint {
   /** for an eye that is a shallow lens in a slanted face: where the iris sits on it (towards the nose, up) and its
    *  half axes, as fractions of the lens */
   iris2?: { at: [number, number]; r: [number, number] };
+  /** the catch lights and the sheen round them, as r,g,b: warm unless given */
+  shine?: string;
   /** how much the painting shines by itself (0.3) */
   glow?: number;
   /** the phoenix family's big round eye (`roundEye`): where the iris sits off the middle of the opening (towards the nose, down), in disc fractions */
@@ -178,46 +191,82 @@ function paintLens(g: CanvasRenderingContext2D, S: number, p: EyePaint, iris: { 
     g.ellipse(X(u), Y(v), (ru * S) / 2, (rv * S) / 2, turn, 0, Math.PI * 2);
     g.fill();
   };
-  // the ball: brightest low in the middle, deep amber at the rim and under the lid
-  g.fillStyle = p.ball[1];
-  g.fillRect(0, 0, S, S);
-  const glow = g.createRadialGradient(X(-0.18), Y(-0.26), 0, X(-0.14), Y(-0.16), S * 0.44);
-  glow.addColorStop(0, p.ball[0]);
-  glow.addColorStop(0.3, p.ball[0]);
-  glow.addColorStop(1, p.ball[1]);
-  g.fillStyle = glow;
-  g.fillRect(0, 0, S, S);
   const [iu, iv] = iris.at;
   const [ru, rv] = iris.r;
-  // the iris: a fine dark rim, then orange glowing from below into near-black above
-  blob(iu, iv, ru * 1.03, rv * 1.02, 0, 2, p.rim);
+  // the ball: palest beside the iris and low down, deep at its far edge and under the lid
+  g.fillStyle = p.ball[1];
+  g.fillRect(0, 0, S, S);
+  const glow = g.createRadialGradient(X(0), Y(-0.34), 0, X(-0.02), Y(-0.22), S * 0.46);
+  glow.addColorStop(0, p.ball[0]);
+  glow.addColorStop(0.35, p.ball[0]);
+  glow.addColorStop(1, `${p.ball[0]}00`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, S, S);
+  // and dusky beyond the iris, towards the nose
+  const dusk = g.createLinearGradient(X(iu + ru * 0.5), 0, X(iu + ru * 1.1), 0);
+  dusk.addColorStop(0, `${p.iris[1]}00`);
+  dusk.addColorStop(1, p.iris[1]);
+  g.fillStyle = dusk;
+  g.fillRect(0, 0, S, S);
+  // light gathers on the ball along the iris, and the iris has a fine dark rim, then a ring of light from below that sinks into the dark above
+  blob(iu - ru * 0.05, iv - rv * 0.03, ru * 1.1, rv * 1.06, 0, 5, p.ball[0]);
+  blob(iu, iv, ru * 1.02, rv * 1.01, 0, 2, p.rim);
   const ir = g.createLinearGradient(0, Y(iv + rv), 0, Y(iv - rv));
   ir.addColorStop(0, p.pupil);
-  ir.addColorStop(0.28, p.rim);
-  ir.addColorStop(0.55, p.iris[1]);
+  ir.addColorStop(0.3, p.rim);
+  ir.addColorStop(0.5, p.iris[1]);
   ir.addColorStop(0.9, p.iris[0]);
-  blob(iu, iv, ru * 0.95, rv * 0.96, 0, 2.5, ir);
-  // the slit: wide under the lid, closing to a point below
-  g.filter = 'blur(2px)';
-  g.fillStyle = p.pupil;
-  const top = iv + rv * 0.9;
-  const tip = iv - rv * 0.7;
-  const w = ru * 0.47;
-  g.beginPath();
-  g.moveTo(X(iu - w * 0.7), Y(top));
-  g.bezierCurveTo(X(iu - w * 1.15), Y(iv + rv * 0.3), X(iu - w * 0.85), Y(iv - rv * 0.5), X(iu), Y(tip));
-  g.bezierCurveTo(X(iu + w * 0.85), Y(iv - rv * 0.5), X(iu + w * 1.15), Y(iv + rv * 0.3), X(iu + w * 0.7), Y(top));
-  g.fill();
-  // the studio window in the cornea
-  blob(iu - ru * 0.55, iv + rv * 0.48, ru * 0.3, rv * 0.165, 0.25, 5, 'rgba(255,246,238,0.92)');
-  blob(iu + ru * 0.55, iv + rv * 0.24, ru * 0.07, rv * 0.1, 0.1, 3, 'rgba(255,226,200,0.5)');
-  blob(-0.4, 0.4, 0.3, 0.12, 0.2, 22, 'rgba(255,226,180,0.5)');
-  blob(-0.45, 0.42, 0.1, 0.075, -0.15, 7, 'rgba(255,244,226,0.8)');
-  // the lids' soft shade on the ball
-  const lid = g.createLinearGradient(0, Y(0.85), 0, Y(0.35));
-  lid.addColorStop(0, 'rgba(60,20,4,0.6)');
-  lid.addColorStop(1, 'rgba(60,20,4,0)');
+  blob(iu, iv, ru * 0.95, rv * 0.955, 0, 2, ir);
+  blob(iu, iv + rv * 0.1, ru * 0.74, rv * 0.82, 0, 5, `${p.iris[1]}88`);
+  // the pupil: a tall soft oval, widest in the middle, a little narrower below
+  const pu = iu + ru * 0.06;
+  const w = ru * 0.5;
+  const top = iv + rv * 1.0;
+  const tip = iv - rv * 0.72;
+  const wide = iv + rv * 0.1;
+  const pupil = (k: number, blur: number, fill: string) => {
+    g.filter = `blur(${blur}px)`;
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(X(pu), Y(tip - (k - 1) * rv * 0.4));
+    for (const q of [1, -1]) {
+      const [from, to] = q > 0 ? [tip, top] : [top, tip];
+      const d = q * w * k;
+      g.bezierCurveTo(X(pu + d * (q > 0 ? 0.42 : 0.6)), Y(from), X(pu + d), Y(wide + (from - wide) * 0.55), X(pu + d), Y(wide));
+      g.bezierCurveTo(X(pu + d), Y(wide + (to - wide) * 0.55), X(pu + d * (q > 0 ? 0.6 : 0.42)), Y(to), X(pu), Y(to));
+    }
+    g.fill();
+  };
+  pupil(1.1, 7, `${p.rim}99`);
+  pupil(1, 2.5, p.pupil);
+  // the studio's window in the cornea, its echo across the slit, and a softer one on the ball
+  const window_ = (u: number, v: number, a: number, b: number, turn: number, blur: number, fill: string) => {
+    g.save();
+    g.translate(X(u), Y(v));
+    g.rotate(turn);
+    g.filter = `blur(${blur}px)`;
+    g.fillStyle = fill;
+    g.beginPath();
+    g.roundRect(-a * S / 2, -b * S / 2, a * S, b * S, Math.min(a, b) * S * 0.38);
+    g.fill();
+    g.restore();
+  };
+  const shine = p.shine ?? '255,232,218';
+  window_(iu - ru * 0.55, iv + rv * 0.46, ru * 0.33, rv * 0.16, 0.3, 5, `rgba(${shine},0.9)`);
+  window_(iu + ru * 0.62, iv + rv * 0.28, ru * 0.09, rv * 0.11, -0.35, 3, `rgba(${shine},0.5)`);
+  blob(-0.3, 0.38, 0.36, 0.11, 0.15, 16, `rgba(${shine},0.32)`);
+  window_(-0.46, 0.44, 0.13, 0.085, -0.2, 7, `rgba(${shine},0.8)`);
+  // the lid's soft shade on the ball, and the ball turning away at the rim of the opening
+  const lid = g.createLinearGradient(0, Y(0.85), 0, Y(0.5));
+  lid.addColorStop(0, `${p.ball[1]}cc`);
+  lid.addColorStop(1, `${p.ball[1]}00`);
   g.fillStyle = lid;
+  g.fillRect(0, 0, S, S);
+  const turn = g.createRadialGradient(X(0), Y(-0.05), S * 0.33, X(0), Y(0), S * 0.44);
+  turn.addColorStop(0, `${p.rim}00`);
+  turn.addColorStop(0.6, `${p.rim}30`);
+  turn.addColorStop(1, `${p.rim}b0`);
+  g.fillStyle = turn;
   g.fillRect(0, 0, S, S);
   g.filter = 'none';
 }
@@ -267,8 +316,10 @@ function paintBall(g: CanvasRenderingContext2D, S: number, p: EyePaint) {
 /** The material of an eye: glassy, or matter for the lens and the round eye, which carry their own catch lights. */
 export function eyeMaterial(p: EyePaint, side = 1): THREE.MeshPhysicalMaterial {
   const map = eyeTexture(p, side);
-  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.45, 0.35, 0.3, 0.3] : p.look ? [0.3, 0.15, 0.05, 0.26] : [0.12, 1, 0.05, 0.18];
-  return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
+  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.7, 0, 0.3, 0.3] : p.look ? [0.4, 0.06, 0.05, 0.3] : [0.12, 1, 0.05, 0.18];
+  // the round eye's catch lights are painted: a reflected sky would only veil its darks
+  const specularIntensity = p.look ? 0.3 : 1;
+  return new THREE.MeshPhysicalMaterial({ map, roughness, specularIntensity, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
 }
 
 /**
@@ -303,6 +354,7 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   g.fillStyle = ball;
   g.fillRect(0, 0, S, S);
   const H = R * 1.2;
+  oval(X, Y, R * 1.08, H * 1.06, '#fff4e4', 3); // a thin line of light round the iris
   oval(X, Y, R * 1.03, H * 1.025, p.rim, 2);
   const ir = g.createLinearGradient(0, Y - H, 0, Y + H);
   ir.addColorStop(0, p.rim);
@@ -320,6 +372,31 @@ function roundEye(p: EyePaint, side: number): THREE.Texture {
   pool.addColorStop(0.3, p.iris[0]);
   pool.addColorStop(1, `${p.iris[0]}00`);
   oval(X, Y, R, H, pool, 0);
+  g.restore();
+  // fine rays in the glow, and the deep shade that the lid and the nose throw across it
+  g.save();
+  g.beginPath();
+  g.ellipse(X, Y, R * 0.97, H * 0.975, 0, 0, Math.PI * 2);
+  g.clip();
+  for (let i = 0; i < 46; i++) {
+    const w = (i / 46) * Math.PI * 2;
+    const r = 0.86 + 0.1 * Math.sin(i * 2.4);
+    g.globalAlpha = 0.1 + 0.08 * Math.sin(i * 5.1);
+    g.strokeStyle = i % 2 ? p.iris[0] : p.rim;
+    g.lineWidth = R * 0.045;
+    g.filter = 'blur(2px)';
+    g.beginPath();
+    g.moveTo(X + Math.cos(w) * R * 0.66, Y + Math.sin(w) * H * 0.68);
+    g.lineTo(X + Math.cos(w) * R * r, Y + Math.sin(w) * H * r);
+    g.stroke();
+  }
+  g.globalAlpha = 0.85;
+  const dim = g.createRadialGradient(X - R * 0.55, Y + H * 0.75, R * 0.95, X - R * 0.55, Y + H * 0.75, R * 2.1);
+  dim.addColorStop(0, `${p.rim}00`);
+  dim.addColorStop(0.6, `${p.rim}c0`);
+  dim.addColorStop(1, p.rim);
+  oval(X, Y, R, H, dim, 0);
+  g.globalAlpha = 1;
   g.restore();
   oval(X + R * 0.05, Y - H * 0.02, R * 0.64, H * 0.67, p.pupil, 3);
   // the brow's shade over the top of the eye
@@ -349,10 +426,11 @@ const SPAN = 1.5;
 /** A unit eyeball looking down -z whose front (up to `SPAN` radians off the gaze) carries the painting; on a lens
  *  the painting lies flat across it instead, its right-hand side towards the nose. */
 const balls: (THREE.BufferGeometry | undefined)[] = [];
-export function eyeBall(lens = false): THREE.BufferGeometry {
-  const hit = balls[+lens];
+export function eyeBall(lens = false, low = false): THREE.BufferGeometry {
+  const key = +lens + 2 * +low;
+  const hit = balls[key];
   if (hit) return hit;
-  const g = (balls[+lens] = new THREE.SphereGeometry(1, 40, 28));
+  const g = (balls[key] = low ? new THREE.SphereGeometry(1, 20, 12) : new THREE.SphereGeometry(1, 40, 28));
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position as THREE.BufferAttribute;
   const uv = g.attributes.uv as THREE.BufferAttribute;

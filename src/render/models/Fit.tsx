@@ -44,8 +44,9 @@ export function FitCam({ view }: { view: string }) {
 export function FitModel({ name, open }: { name: string; open: number }) {
   const [geo, setGeo] = useState<Record<string, THREE.BufferGeometry> | null>(null);
   useEffect(() => void loadSculpt(name).then(setGeo), [name]);
-  const mat = useMemo(() => sculptClay(CRIMSON.clay), []);
-  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, sheen: 0.05 }), []);
+  const mat = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.3 }), []);
+  const lash = useMemo(() => sculptClay(CRIMSON.clay, { roughness: 0.48, sheen: 0, gloss: 0.5, rim: 0.3, line: true }), []);
+  const horn = useMemo(() => sculptClay(CRIMSON.horn, { roughness: 0.42, metalness: 0.1, sheen: 0, gloss: 0.6, rim: 0.5 }), []);
   const eye = useMemo(() => eyeMaterial(CRIMSON.eye), []);
   let n = 0;
   useFrame(() => {
@@ -55,7 +56,7 @@ export function FitModel({ name, open }: { name: string; open: number }) {
   const E = CRIMSON.eyeAt;
   return (
     <group>
-      {Object.entries(geo).filter(([k]) => k !== 'horn').map(([k, g]) => <mesh key={k} geometry={g} material={mat} castShadow receiveShadow ref={(m) => { m?.updateMorphTargets(); if (m?.morphTargetInfluences) m.morphTargetInfluences[0] = open; }} />)}
+      {Object.entries(geo).filter(([k]) => !/^horn|-low$/.test(k)).map(([k, g]) => <mesh key={k} geometry={g} material={k === 'lids' ? lash : mat} castShadow receiveShadow ref={(m) => { m?.updateMorphTargets(); if (m?.morphTargetInfluences) m.morphTargetInfluences[0] = open; }} />)}
       {[1, -1].map((s) => (
         <group key={s} scale={[s, 1, 1]}>
           {geo.horn && <mesh geometry={geo.horn} material={horn} castShadow receiveShadow />}
@@ -67,6 +68,9 @@ export function FitModel({ name, open }: { name: string; open: number }) {
 }
 
 // ------------------------------------------------------------------ the whole dragon, posed as on its sheet
+/** A camera `back` cells behind the head and `up` above the floor, aimed `ahead` in front of it. */
+const behind = (back: number, up: number, ahead: number, fov: number): (typeof FRAMES)[string] =>
+  [Math.PI, Math.atan2(up, back + ahead), [0, 0, -ahead], 2 * Math.hypot(up, back + ahead) * Math.tan((fov * Math.PI) / 360), fov];
 const SHEET_VIEWS: typeof FRAMES = {
   'sheet-front': [0, 0.085, [0, 1.4, 0], 4.28],
   'sheet-side': [-Math.PI / 2, 0.05, [0, 1.35, 0.7], 4.3],
@@ -79,20 +83,50 @@ const SHEET_VIEWS: typeof FRAMES = {
   back: [Math.PI - 0.5, 0.35, [0, 1.3, 0.7], 5],
   'board-back': [Math.PI - 0.25, 0.95, [0, 0, 2.5], 8],
   'board-front': [0.35, 0.8, [0, 0, 1], 5],
-  // as the player sees it in the third-person view: near, low, behind (add turn=1, go=1, live=1)
-  chase: [Math.PI, 0.3, [0, 0.55, -2.2], 8.2, 55],
+  // the game's third-person camera (add go=1, live=1, and turn=1): on a landscape screen, on an upright phone, and as
+  // close as it comes at the board's edge
+  chase: behind(4.7, 2.8, 4, 60),
+  'chase-phone': behind(5.2, 3.5, 3.4, 74),
+  'chase-edge': behind(2, 2, 3, 60),
   'chase-near': [Math.PI - 0.35, 0.34, [0, 0.5, 1.2], 4.6, 50],
   row: [-Math.PI / 2, 0.19, [0, 0.0, 3.13], 8.75],
 };
 Object.assign(FRAMES, SHEET_VIEWS);
-const FRONT: Spine = { ...STANCE, look: [0, 0, 0], wings: WINGS_LOW };
+const S_BEND = [[1, 1], [1, 2], [0, 2], [0, 3], [1, 3], [2, 3], [2, 4], [2, 5], [1, 5], [0, 5], [0, 6], [0, 7], [0, 8], [0, 9], [0, 10]].map(([x, z]) => ({ x: x!, z: z! }));
+/** &walk=1: round and round a loop of corners, as in the game, to watch it move. */
+const LOOP = (['UP', 'UP', 'RIGHT', 'UP', 'RIGHT', 'RIGHT', 'DOWN', 'RIGHT', 'DOWN', 'DOWN', 'LEFT', 'LEFT', 'DOWN', 'LEFT', 'LEFT', 'UP'] as const);
+function walk(f: SnakeFrame, s: number, n: number): SnakeFrame {
+  const k = s * (f.fast ? 9 : 5);
+  const at = (i: number) => {
+    const c = { x: -2, z: 2 };
+    const m = ((i % LOOP.length) + LOOP.length) % LOOP.length;
+    for (let j = 0; j < m; j++) { const d = LOOP[j]; if (d === 'UP') c.z--; else if (d === 'DOWN') c.z++; else if (d === 'LEFT') c.x--; else c.x++; }
+    return c;
+  };
+  const i = Math.floor(k);
+  f.segments = Array.from({ length: n }, (_, j) => at(i + 1 - j));
+  f.prev = Array.from({ length: n }, (_, j) => at(i - j));
+  f.t = k - i;
+  f.dir = LOOP[((i % LOOP.length) + LOOP.length) % LOOP.length]!;
+  f.eatAge = s % 4;
+  return f;
+}
+// drawn from the front, the sheet's lowest blocks show more of their red flanks
+const FRONT: Spine = { ...STANCE, look: [0, -0.06, 0], wings: WINGS_LOW, blocks: STANCE.blocks!.map((b, i) => (i === 3 ? { ...b, chest: -0.3 } : i === 4 ? { ...b, chest: -0.6, p: [b.p[0], b.p[1] - 0.1, b.p[2]] } : b)) };
+const FRONT_ICE: Spine = { ...FRONT, head: [0, FRONT.head[1] - 0.05, FRONT.head[2]], look: [0, -0.015, 0] }; // its sheet has the head a little lower
 export function FitDragon({ skin, view, q }: { skin: string; view: string; q: URLSearchParams }) {
   const row = view === 'row';
   const spec = DRAGONS[skin] ?? CRIMSON;
   const parts = useDragonParts(spec);
   const frame = useMemo(() => {
-    const segs = Array.from({ length: Number(q.get('n') ?? 8) }, (_, i) => (q.get('turn') === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : { x: 0, z: i }));
-    const f: SnakeFrame = { segments: segs, prev: segs, t: 1, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: true, eatAge: 99, hitAge: 99, powerAge: 99, fast: false, still: q.get('live') !== '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
+    // &turn=1 bends the body twice, &turn=2 is a tight S; &t=0..1 is how far into the next step, &fast=1, &eaten=seconds since a meal
+    const n = Number(q.get('n') ?? 8);
+    const turn = q.get('turn');
+    const path = Array.from({ length: n + 1 }, (_, i) => (turn === '1' && i > 2 ? { x: Math.min(i - 2, 3), z: 2 + Math.max(0, i - 5) } : turn === '2' && i > 1 ? S_BEND[Math.min(i, S_BEND.length + 1) - 2]! : { x: 0, z: i }));
+    const t = Number(q.get('t') ?? 1);
+    const at = performance.now() / 1000;
+    const f: SnakeFrame = { segments: path.slice(0, n), prev: t < 1 ? path.slice(1) : path.slice(0, n), t, dir: 'UP', invincible: false, raging: q.get('rage') === '1', shielded: false, teleported: false, alive: q.get('dead') !== '1', eatAge: Number(q.get('eaten') ?? 99), hitAge: 99, powerAge: 99, fast: q.get('fast') === '1', still: q.get('live') !== '1', low: q.get('low') === '1', mouth: q.get('mouth') === '1' ? 1 : 0 };
+    if (q.get('walk') === '1') return () => walk(f, performance.now() / 1000 - at, n);
     return () => f;
   }, [q]);
   let n = 0;
@@ -102,8 +136,8 @@ export function FitDragon({ skin, view, q }: { skin: string; view: string; q: UR
   const spine = /^(board|chase)/.test(view) ? undefined
     : row ? (q.get('board') === '1' || spec.feathers ? undefined : ROW)
       : spec.feathers ? (view === 'sheet-phoenix' || view === 'sheet-phead' ? POSE : standing(skin))
-        : view === 'sheet-front' ? FRONT : view === 'sheet-side' ? STANCE : STANCE_TURNED;
-  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} spine={spine} />;
+        : view === 'sheet-front' ? (spec.ice ? FRONT_ICE : FRONT) : view === 'sheet-side' ? STANCE : STANCE_TURNED;
+  return parts && <SculptDragon spec={spec} parts={parts} frame={frame} calm={q.get('go') !== '1'} low={q.get('low') === '1'} spine={spine} />;
 }
 
 // ------------------------------------------------------------------ Ember, in the poses of the hatchling sheet

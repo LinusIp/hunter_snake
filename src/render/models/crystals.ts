@@ -101,9 +101,9 @@ const scaled = (cut: [number, number][], x: number, y = x): [number, number][] =
 /** The right horn: curved segments of ice, each swelling to a ring and stepping in to the next. */
 export const iceHorn = () => geo('ice-horn', () => {
   seed = 11;
-  const path = new THREE.CatmullRomCurve3([v3([0.3, 0.36, -0.07]), v3([0.33, 0.56, 0.05]), v3([0.375, 0.7, 0.24]), v3([0.4, 0.78, 0.42]), v3([0.4, 0.86, 0.61]), v3([0.39, 1.0, 0.8])], false, 'centripetal');
+  const path = new THREE.CatmullRomCurve3([v3([0.3, 0.36, -0.03]), v3([0.33, 0.54, 0.09]), v3([0.375, 0.68, 0.27]), v3([0.4, 0.77, 0.44]), v3([0.402, 0.86, 0.61]), v3([0.397, 0.99, 0.79])], false, 'centripetal');
   // u along the horn, and its thickness there
-  const W: [number, number][] = [[0, 0.165], [0.2, 0.172], [0.4, 0.142], [0.6, 0.102], [0.8, 0.066], [0.95, 0.034], [1, 0.02]];
+  const W: [number, number][] = [[0, 0.185], [0.2, 0.188], [0.4, 0.158], [0.6, 0.114], [0.8, 0.072], [0.95, 0.034], [1, 0.02]];
   const R = (u: number) => {
     const k = Math.max(1, W.findIndex(([a]) => a >= u));
     const [[a, x], [b, y]] = [W[k - 1]!, W[k]!];
@@ -145,14 +145,14 @@ export const iceCrest = () => geo('ice-crest', () => {
     const half = [[x * 0.86, sy + 0.012, sz - 0.035], [x, sy - 0.01, sz + 0.02], [x * 0.84, sy * 0.45 + by * 0.55, sz * 0.45 + bz * 0.55], [x * 0.35, by, bz]] as V[];
     return [v3([0, ry, rz]), ...half.map(v3), ...[...half].reverse().map(([a, b, d]) => v3([-a, b, d]))];
   };
-  const lit = [0.9, 0.7, 0.6, 1];
+  const lit = [0.9, 0.3, 0.55, 1];
   const P = [
-    at([0.43, -0.43], [0.14, 0.53, -0.26], [0.4, 0.06]),
-    at([0.6, -0.31], [0.157, 0.57, -0.21], [0.5, 0.1]),
-    at([0.755, -0.16], [0.168, 0.69, -0.09], [0.63, 0.17]),
-    at([0.885, 0.02], [0.177, 0.8, 0.03], [0.76, 0.24]),
+    at([0.375, -0.475], [0.14, 0.53, -0.27], [0.4, 0.06]),
+    at([0.615, -0.28], [0.157, 0.575, -0.17], [0.5, 0.15]),
+    at([0.76, -0.12], [0.168, 0.69, -0.04], [0.62, 0.23]),
+    at([0.885, 0.075], [0.177, 0.8, 0.09], [0.75, 0.3]),
   ];
-  const T = v3([0, 1.04, 0.3]);
+  const T = v3([0, 1.035, 0.37]);
   const long = [1, 0.55, 0.6, 0.2, 0.15, 0.15, 0.2, 0.6, 0.55];
   P.forEach((a, j) => {
     const b = P[j + 1];
@@ -165,22 +165,20 @@ export const iceCrest = () => geo('ice-crest', () => {
       else c.add([a[i]!, a[n]!, T], mid, [1, long[n]!, long[i]!], tone);
     }
   });
-  // the ears: flat kites with a ridge, pointing out, up and back
+  // the ears: leaves of ice growing out of the head's upper back corners, solved from the sheet's three views
   for (const s of [1, -1]) {
-    const O = v3([0.52 * s, 0.3, 0.33]);
-    const T = v3([0.775 * s, 0.56, 0.66]);
-    const t = T.clone().sub(O).normalize();
-    const up = new THREE.Vector3(0, 1, 0).addScaledVector(t, -t.y).normalize();
-    const out = new THREE.Vector3().crossVectors(up, t).normalize().multiplyScalar(s);
-    const at = (u: number, h: number, d: number) => O.clone().addScaledVector(t, u).addScaledVector(up, h).addScaledVector(out, d);
-    const mid = at(0.2, 0, 0);
-    const [a, b, f, g, h, i] = [at(0, 0.1, 0), at(0, -0.1, 0), at(0.19, 0.135, 0), at(0.15, -0.115, 0), at(0.16, 0.01, 0.06), at(0.16, 0.01, -0.06)];
-    const [j, k] = [at(0, 0, 0.055), at(0, 0, -0.055)];
-    for (const [q, r] of [[h, j], [i, k]] as const) {
-      c.add([a!, f!, q!, r!], mid, [0.2, 0.8, 0.14, 0.6], rnd() - 0.5);
-      c.add([b!, g!, q!, r!], mid, [0.2, 0.8, 0.14, 0.6], rnd() - 0.5);
-      c.add([f!, T, q!], mid, [1, 0.8, 0.14], rnd() - 0.5);
-      c.add([g!, T, q!], mid, [1, 0.8, 0.14], rnd() - 0.5);
+    const on = (x: number, y: number, z: number) => new THREE.Vector3(x * s, y, z);
+    const [tip, high, top, low, belly] = [on(0.789, 0.6, 0.564), on(0.47, 0.4, 0.14), on(0.664, 0.555, 0.366), on(0.53, 0.18, 0.27), on(0.716, 0.324, 0.47)];
+    const face = top.clone().sub(belly).cross(tip.clone().sub(high)).normalize().multiplyScalar(0.05);
+    const ridge = top.clone().lerp(belly, 0.45);
+    const root = high.clone().lerp(low, 0.5);
+    for (const q of [1, -1]) {
+      const r = ridge.clone().addScaledVector(face, q);
+      const o = root.clone().addScaledVector(face, q);
+      c.add([high, top, r, o], ridge, [0.1, 0.8, 0.3, 0.75], rnd() - 0.5);
+      c.add([low, belly, r, o], ridge, [0.1, 0.8, 0.3, 0.75], rnd() * 0.5);
+      c.add([top, tip, r], ridge, [0.9, 0.9, 0.3], rnd() * 0.6 - 0.1);
+      c.add([belly, tip, r], ridge, [0.9, 0.9, 0.3], rnd() * 0.6);
     }
   }
   return c.build();
@@ -188,7 +186,7 @@ export const iceCrest = () => geo('ice-crest', () => {
 
 /** The back gem: a low bevelled slab whose sides lean in to a little gable, like a house seen from either side. */
 function house(c: Cut, at: (x: number, y: number, z: number) => THREE.Vector3): void {
-  const X = 0.3;
+  const X = 0.34;
   const Z = 0.285;
   const B = 0.055; // clipped corners
   const H = 0.115; // the slab's own height
@@ -199,8 +197,8 @@ function house(c: Cut, at: (x: number, y: number, z: number) => THREE.Vector3): 
     const [x2, z2] = oct[(i + 1) % 8]!;
     c.add([at(x * 0.97, -0.12, z * 0.97), at(x2 * 0.97, -0.12, z2 * 0.97), at(x2, H, z2), at(x, H, z)], o, [0.1, 0.5, 1, 0.5], i % 2 ? 0.35 : -0.15);
   });
-  const S = 0.205; // the eaves
-  const T = 0.335; // the ridge
+  const S = 0.18; // the eaves
+  const T = 0.275; // the ridge
   for (const s of [1, -1]) {
     c.add([at(s * X, H, -Z + B), at(s * X, H, Z - B), at(s * inx(S), S, Z - B * 0.8), at(s * inx(T), T, 0), at(s * inx(S), S, -Z + B * 0.8)], o, [1, 0.6, 0.85, 0.85, 0.6], 0);
     c.add([at(inx(T), T, 0), at(-inx(T), T, 0), at(-inx(S), S, s * (Z - B * 0.8)), at(inx(S), S, s * (Z - B * 0.8))], o, [0.45, 0.85, 0.5, 0.85], 0.3);
@@ -217,7 +215,15 @@ export const icePlate = () => geo('ice-plate', () => {
 /** The gem on the nape: the same slab, set into the back of the skull. */
 export const iceNape = () => geo('ice-nape', () => {
   const c = new Cut();
-  house(c, (x, y, z) => new THREE.Vector3(x * 0.85, -0.13 + z * 0.8, 0.475 + y * 0.36));
+  house(c, (x, y, z) => new THREE.Vector3(x * 0.72, -0.09 + z * 0.8, 0.45 + y * 0.4));
+  // small points of ice stand on it, and grow down towards the neck
+  for (const [x, y, r, l] of [[0, -0.06, 0.085, 0.085], [0.09, 0.06, 0.05, 0.045], [-0.1, -0.18, 0.05, 0.045]] as const) {
+    const ring: V[] = [[x + r, y, 0.53], [x, y + r, 0.53], [x - r, y, 0.53], [x, y - r, 0.53]];
+    ring.forEach((p, i) => c.add([v3(p), v3(ring[(i + 1) % 4]!), v3([x, y + 0.01, 0.545 + l])], v3([x, y, 0.53]), [0.3, 0.8, 0.8], 0.3 - 0.2 * i));
+  }
+  const low: V[] = [[0.2, -0.28, 0.5], [-0.2, -0.28, 0.5], [-0.13, -0.43, 0.38], [0.13, -0.43, 0.38]];
+  c.add(low.map(v3), v3([0, -0.3, 0.3]), 0.8, 0.1);
+  for (const s of [1, -1]) c.add([v3([0.2 * s, -0.28, 0.5]), v3([0.13 * s, -0.43, 0.38]), v3([0.16 * s, -0.3, 0.32])], v3([0, -0.3, 0.3]), 0.6, -0.2);
   return c.build();
 });
 /** The tail's arrowhead: a short collar, then a four-sided point with clipped corners. */
@@ -416,15 +422,14 @@ export const iceMat = () => shared('ice', () => {
 /** The pale blue light that hangs round the ice: brightest against the crystal, fading out to nothing. */
 export const haloMat = () => shared('ice-halo', () => new THREE.ShaderMaterial({
   uniforms: { c: { value: new THREE.Color('#cbe8ff') } },
-  vertexShader: `varying float vF;
+  vertexShader: `#include <common>
+    varying float vF;
     void main() {
-      mat4 m = modelViewMatrix;
-      #ifdef USE_INSTANCING
-        m = m * instanceMatrix;
-      #endif
-      vec4 p = m * vec4(position, 1.0);
-      vF = abs(dot(normalize(mat3(m) * normal), normalize(p.xyz)));
-      gl_Position = projectionMatrix * p;
+      #include <beginnormal_vertex>
+      #include <defaultnormal_vertex>
+      #include <begin_vertex>
+      #include <project_vertex>
+      vF = abs(dot(normalize(transformedNormal), normalize(mvPosition.xyz)));
     }`,
   fragmentShader: `uniform vec3 c; varying float vF;
     void main() { float a = smoothstep(0.05, 0.75, vF); gl_FragColor = vec4(c, a * a * 0.85);

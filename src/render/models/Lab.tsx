@@ -191,7 +191,7 @@ function Scene() {
           {/* the concept sheets' studio: a big soft key from the upper left, lots of fill, a faint rim */}
           <SoftEnvironment top="#fff8f0" horizon="#efe6dd" ground="#b5a79c" intensity={0.6} />
           <hemisphereLight args={['#fff4ea', '#b09a8e', 0.8]} />
-          <directionalLight position={view === 'sheet-side' || view === 'side' || view === 'row' ? [-7, 9, -2] : [3.5, 9, -7]} intensity={1.15} color="#fff2e4" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={9} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
+          <directionalLight position={view === 'sheet-side' || view === 'side' || view === 'row' ? [-7, 9, -2] : [3.5, 9, -7]} intensity={1.15} color="#fff2e4" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={9} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
         </>
       ) : (
         <>
@@ -204,7 +204,7 @@ function Scene() {
       <Cam />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, 0]} receiveShadow>
         <planeGeometry args={[80, 80]} />
-        <shadowMaterial opacity={0.18} />
+        <shadowMaterial opacity={q.get('skin') === 'x_phoenix' && view.startsWith('sheet') ? 0 : 0.18} />{/* the phoenix's picture has no cast shadow, only the one under its coil */}
       </mesh>
       {m === 'hatch' ? <Hatchlings /> : m === 'plain' ? <PlainGrid /> : m === 'fit' ? <><FitCam view={view} />{view.startsWith('ember') ? <FitEmber view={view} q={q} /> : /^(sheet|row|back|board|chase)/.test(view) ? <FitDragon skin={q.get('skin') ?? 'x_dragon'} view={view} q={q} /> : <FitModel name={q.get('part') ?? 'crimson-head'} open={num('open', 0)} />}</> : m === 'people' ? <People /> : m === 'apple' ? <Apple /> : m === 'evo' ? <EvolutionLineup /> : m === 'shop' ? <group position={[0, 0, 0]}>{(q.get('skins') ?? 'x_dragon').split(',').map((id, i, all) => <group key={id} position={[(i - (all.length - 1) / 2) * 5, 0, 0]}><ShopSnake skin={ITEM_BY_ID.get(id) as SkinItem} /></group>)}</group> : m === 'part' ? <group name="export"><TestPart part={q.get('part') ?? 'head'} /></group> : m === 'glb' ? <GlbLab skin={q.get('skin') ?? 'x_dragon'} part={q.get('part') ?? 'head'} /> : <group name="export"><Snake /></group>}
       {flag('export') && <Exporter />}
@@ -214,7 +214,7 @@ function Scene() {
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <Canvas shadows="percentage" dpr={1} camera={{ fov: 32, near: 0.1, far: 200 }} gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, preserveDrawingBuffer: true }}>
-    <color attach="background" args={[q.has('bg') ? `#${q.get('bg')}` : m === 'fit' ? '#d3cbc5' : '#e8e3dc']} />
+    <color attach="background" args={[q.has('bg') ? `#${q.get('bg')}` : m === 'fit' ? (q.get('skin') === 'x_phoenix' && view.startsWith('sheet') ? '#cbb8ab' : '#d3cbc5') : '#e8e3dc']} />
     <Scene />
   </Canvas>,
 );

@@ -100,12 +100,37 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 
 - `scripts/sculpt/`: each part is a smooth blend of shapes (a signed distance field) built to coordinates
   measured off the concept. `node scripts/sculpt/build.mjs [part]` meshes it, bakes its ambient shading and
-  writes `public/models/sculpt/*.glb`. Edit the numbers in `crimson-head.mjs`, `phoenix-head.mjs` or `body.mjs`.
+  writes `public/models/sculpt/*.glb`. Edit the numbers in `crimson-head.mjs`, `phoenix-head.mjs`,
+  `phoenix-body.mjs` or `body.mjs`.
 - `src/render/models/dragons.ts`: colours, eyes and options per dragon. Meshes carry region weights, not
   colours, so one sculpt serves several skins.
 - `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
 - `crystals.ts` (Glacier's ice), `frost.ts` (its snow clay, frosted webs and eye, painted for whatever head and wing
   load) and `plumage.ts` (feather wings, crests, tail plumes) are built at run time.
+- On the board: `path.ts` is the line the body lies along (every corner a quarter circle), and `bends.ts` bends each
+  block round it, and curls and folds the wings, in the vertex shader. `FLIGHT` in `SculptDragon.tsx` says how wings lie
+  in the air; in play they stay low and swept back, so they never hide the cells beside the head.
+- Low quality draws the lighter twin of a mesh where the file has one (`head-low`, `block-low`, ...), and coarser
+  leaves. `node scripts/cost.mjs [skin ...]` counts triangles and draw calls for both qualities.
+- `mane` in `plumage.ts` closes the feathered heads' flame from behind. The crest stands up straighter in play
+  (`raised`) than in the poses, which match the concept.
+- The bat wing's struts (`body.mjs`) and the wings of the sheet poses (`poses.ts`) were solved together from the outlines
+  in the sheet's three views, to about a pixel; `bends.ts` repeats the struts for folding. Change them together.
+- Crimson's and Glacier's body blocks: `chest` in `poses.ts` raises the belly's seam up the flank, `slim` narrows the belly.
+  The sheet's three views do not agree about the seam, so the turned pose and the lab's front view have their own.
+  `splay` turns Glacier's far ice horn clear of its crest in the three-quarter pose.
+- The Phoenix is painted (`paint.ts`, `public/models/sculpt/phoenix-paint.webp`): its face, crest and ear leaves take
+  their colours from the concept itself, and the scene's light only leans on them. `python3 scripts/sculpt/phoenix-paint.py`
+  lays the picture on the face again; run it after changing `phoenix-head.mjs` or the head's place in `POSE`. The leaves'
+  tiles were projected once, leaf by leaf, and are only carried over.
+- The Phoenix's blocks are two pillows each, a red back and a gilded belly (`pillows` in `phoenix-body.mjs`,
+  `phoenix-pillows.glb`). The board draws both as one `block`; in `POSE` every pillow has its own place, size and wedge
+  (`Spine.pillows`), fitted to their outlines traced off the concept. `gild` in `plumage.ts` shades them by which way the
+  clay faces the camera, so the picture's light stays on them under any sun. Its relatives keep the older block,
+  `phoenix-body.glb`. `STUDIO` adds the concept's key light and fine grain to the gem and the relatives' gilding. In a
+  strong light the tone mapping hides changes of brightness: grain and shading there have to change the hue.
+- The haze and the embers round its tail are points in `FloatCloud.tsx`; none on low quality.
+- `SHUT` in `SculptDragon.tsx` says how folded wings lie: the Phoenix's down its flanks, its relatives' on the back.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):
@@ -124,10 +149,23 @@ Each row of the result is the concept, the render, and the two blended.
 
 Angles without a concept (from behind, as the third-person camera sees the snake; from above; a turn) come from
 `node scripts/look.mjs out.png "m=fit&skin=x_jade&view=chase&go=1&live=1" ...`. Views: `chase`, `chase-near`, `back`,
-`board-back`, `board-front`, or `cam=yaw,pitch,x,y,z,height`; `turn=1` bends the body, `bg=3a1f6b` sets the backdrop.
+`board-back`, `board-front`, or `cam=yaw,pitch,x,y,z,height`; `turn=1` (or 2, tighter) bends the body, `walk=1` lets it
+run round a loop, `t=0.5` stops it halfway between two cells, `fast=1`, `low=1`, `dead=1` and `eaten=0.3` do as they say,
+and `bg=3a1f6b` sets the backdrop.
 
 The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
 else of their own (horns, brows, blossoms, gold, card pose) in `kin/`.
+
+### What the third-person camera needs (decided 2027-01-02; overrides older numbers)
+
+The real camera: landscape, a 60 degree lens 4.7 cells behind the head and 2.8 above it, aimed 4 cells ahead; upright
+phone, 74 degrees, 5.2 behind, 3.5 above, aimed 3.4 ahead. It backs off up to 1.2 cells as the snake grows, swings round
+with each turn in about 0.3 s, and comes as close as 2 cells at the board's edge. The lab's chase views should match.
+
+Wings in play (`calm` false), all six dragons: folded back along the body and low, no wider than about 1.3 cells in
+total, because spread wings hide the cells beside the head, where the player looks before a turn. A small flutter that
+quickens with speed; the full spread only for moments (just after eating, raging), eased in and out. The menu, the shop
+and the poses (`calm` true) keep the full spread. The backs of the heads and the back plates matter most from here.
 
 ## Dragon proportions and palette
 
