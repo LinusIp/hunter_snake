@@ -12,14 +12,13 @@ import { SoftEnvironment } from '../../render/GameScene.tsx';
 import { CLAY } from '../../render/clay.ts';
 import { ITEM_BY_ID, type HatItem, type SkinItem } from '../../shared/catalog.ts';
 import type { Vec } from '../../game/types.ts';
-import { HATCHLINGS } from '../data.ts';
 import { EvolutionModel } from '../../render/models/Evolution.tsx';
+import { Hatchling } from '../../render/models/Hatchling.tsx';
 import type { Actor, Diorama, Light } from '../art.ts';
 import { propGeometry } from './props.ts';
 
 // ------------------------------------------------------------------ snakes and dragons
 
-const classic = ITEM_BY_ID.get('classic') as SkinItem;
 const kraken = ITEM_BY_ID.get('x_kraken') as SkinItem;
 const horns = ITEM_BY_ID.get('hat_horns') as HatItem;
 
@@ -31,7 +30,6 @@ const EMBER_LEN = [3, 4, 5, 6, 7, 8, 9];
 /** Saffra, the old sand-gold dragon of the oasis. */
 const SAFFRA = skin('story-saffra', kraken, { head: '#e0b457', body: '#c98a2e', accent: '#fff1c0', eye: '#3b2415', pattern: 'solid' });
 const SAFFRA_HORNS: HatItem = { ...horns, id: 'story-saffra-horns', color: '#fff1c0', color2: '#c9a35a' };
-const HATCH = new Map(HATCHLINGS.map((h) => [h.world, skin(`story-hatch-${h.world}`, classic, { head: h.color, body: h.color, accent: '#fff6e1', eye: '#15110f', pattern: 'solid' })]));
 
 /** A resting snake: head at the origin looking at +z (towards the camera), body folded back and forth behind it. */
 export function coil(len: number): Vec[] {
@@ -70,7 +68,7 @@ function ActorView({ a }: { a: Actor }) {
     }
     case 'saffra': body = <group scale={1.35}><Serpent skin={SAFFRA} hat={SAFFRA_HORNS} len={10} /></group>; break;
     case 'beast': body = <Serpent skin={ITEM_BY_ID.get(a.skin) as SkinItem} hat={null} len={6} />; break;
-    case 'hatchling': body = <group scale={0.55}><Serpent skin={HATCH.get(a.world) ?? classic} hat={null} len={2} /></group>; break;
+    case 'hatchling': body = <group rotation={[0, Math.PI, 0]}><Hatchling world={a.world} still /></group>; break;
     case 'person': body = <Person role={a.role} mood={a.mood ?? 'calm'} main={a.main} accent={a.accent} scale={1.5} />; break;
     case 'prop': body = <mesh geometry={propGeometry(a.prop)} material={CLAY} castShadow receiveShadow />; break;
     case 'castle': body = <mesh geometry={castle(a.stone ?? '#d8ccb8', a.roof ?? '#8a2430', '#e8b33c', 'cone')} material={CLAY} scale={1.6} castShadow receiveShadow />; break;

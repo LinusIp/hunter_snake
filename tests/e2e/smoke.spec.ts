@@ -122,7 +122,22 @@ test('this week: the event card opens its world in level select', async ({ page 
   });
   await page.goto('/?menu');
   await page.getByRole('button', { name: 'Daily' }).last().click();
-  await page.getByRole('button', { name: /Double coins/ }).click();
+  await page.getByRole('button', { name: /double coins there/ }).click();
   await expect(page.getByText('Select level')).toBeVisible();
   await expect(page.getByText('Double coins').first()).toBeVisible();
+});
+
+test('camera: rides behind the snake, where left is its own left, and C shows the whole board', async ({ page }) => {
+  await page.goto('/?debug&menu');
+  await page.waitForFunction(() => !!(window as any).__hs);
+  await page.evaluate(() => (window as any).__hs.start(100_001)); // a challenge starts without story scenes
+  await expect(page.getByRole('img', { name: 'Map of the board' })).toBeVisible();
+  await page.waitForFunction(() => (window as any).__hs.session?.countdown <= 0, null, { timeout: 60_000 });
+  await page.keyboard.press('ArrowUp'); // nothing: the snake already goes forward
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'RIGHT', null, { timeout: 20_000 });
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => (window as any).__hs.session.state.dir === 'DOWN', null, { timeout: 20_000 });
+  await page.keyboard.press('c');
+  await expect(page.getByRole('img', { name: 'Map of the board' })).toBeHidden();
 });

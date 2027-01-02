@@ -22,6 +22,8 @@ export interface Settings {
   quality: 'high' | 'low';
   reducedMotion: boolean;
   view: number;
+  /** 'chase' rides behind the snake, 'board' shows the whole board from above. */
+  camera: 'chase' | 'board';
   dpad: boolean;
 }
 
@@ -53,7 +55,7 @@ const SETTINGS_KEY = 'hs_settings';
 function defaultSettings(): Settings {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return { sfx: true, music: false, quality: coarse ? 'low' : 'high', reducedMotion: reduce, view: 0, dpad: coarse };
+  return { sfx: true, music: false, quality: coarse ? 'low' : 'high', reducedMotion: reduce, view: 0, camera: 'chase', dpad: coarse };
 }
 
 function load<T>(key: string): T | null {

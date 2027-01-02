@@ -9,6 +9,8 @@ import { SculptDragon, useDragonParts } from './models/SculptDragon.tsx';
 import { BLOCK_SHAPES, BlockSnake } from './models/BlockSnake.tsx';
 import { DRAGONS } from './models/dragons.ts';
 import { HatModel } from './Hats.tsx';
+import { EmberSnake, useEmberParts } from './models/EmberSnake.tsx';
+import { EMBER_POSES } from './models/emberPoses.ts';
 
 export interface SnakeFrame {
   segments: Vec[];
@@ -131,7 +133,17 @@ export function SnakeBody(props: ShapedProps) {
   // the sculpted dragons (models/SculptDragon.tsx); anything else, and until their parts load, the block snakes
   const spec = props.stage === undefined && !props.look ? DRAGONS[props.skin.id] : undefined;
   const parts = useDragonParts(spec);
+  // Ember the hatchling, the first stage of the evolution
+  const ember = props.stage !== undefined && props.stage < 0.5;
+  const emberParts = useEmberParts(ember);
   const low = !!props.frame().low;
+  if (ember && emberParts) {
+    return (
+      <EmberSnake parts={emberParts} frame={props.frame} calm={props.alwaysTrail} low={low} pose={props.spine ? EMBER_POSES.shop : undefined} trail={props.trail}>
+        {props.hat && <group position={[0, 0.5, 0.06]} scale={1.3}><HatModel hat={props.hat} /></group>}
+      </EmberSnake>
+    );
+  }
   if (spec && parts) {
     return (
       <SculptDragon spec={spec} parts={parts} frame={props.frame} calm={props.alwaysTrail} low={low} spine={props.spine} trail={props.trail}>

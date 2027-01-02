@@ -86,7 +86,7 @@ export function portraitOf(who: SpeakerId, stage = 0): Diorama | null {
     case 'saffra': return { ...base, cam: { p: [0, 1.6, 3.6], l: [0, 0.45, 0] }, actors: [{ k: 'saffra', at: [0, 0] }] };
     case 'kraken': return { ...base, cam: SNAKE_FACE, actors: [{ k: 'beast', skin: 'x_kraken', at: [0, 0] }] };
     case 'wyrm': return { ...base, cam: SNAKE_FACE, actors: [{ k: 'beast', skin: 'x_crystal', at: [0, 0] }] };
-    case 'hatchlings': return { ...base, cam: { p: [0, 1.1, 2.4], l: [0, 0.2, 0] }, actors: [{ k: 'hatchling', world: 1, at: [-0.4, 0], turn: 0.4 }, { k: 'hatchling', world: 3, at: [0.45, -0.1], turn: -0.4 }] };
+    case 'hatchlings': return { ...base, cam: { p: [0, 1.2, 3.6], l: [0, 0.5, 0] }, actors: [{ k: 'hatchling', world: 1, at: [-0.4, 0], turn: 0.4 }, { k: 'hatchling', world: 3, at: [0.45, -0.1], turn: -0.4 }] };
     case 'narrator': return null;
   }
   return null;
@@ -212,7 +212,7 @@ export function evolutionArt(stage: number): Diorama {
 export function hatchArt(world: number): Diorama {
   return {
     sky: DAWN_SKY, ground: OASIS, light: 'dawn', cam: { p: [0, 1.7, 3.6], l: [0, 0.35, 0] },
-    actors: [prop('nest', [0, -0.5], { size: 1.2 }), prop('eggCracked', [-0.9, 0.3]), prop('eggCracked', [0.9, 0.2], { turn: 2 }), { k: 'hatchling', world, at: [0, 0.7], size: 1.6 }, prop('sparkles', [0, 0.2])],
+    actors: [prop('nest', [0, -0.5], { size: 1.2 }), prop('eggCracked', [-0.9, 0.3]), prop('eggCracked', [0.9, 0.2], { turn: 2 }), { k: 'hatchling', world, at: [0, 0.6], size: 1.05 }, prop('sparkles', [0, 0.2])],
   };
 }
 
@@ -227,7 +227,7 @@ export function worldCardArt(world: number, villain: SpeakerId, ground: string, 
 
 /** One hatchling, for the Nest. */
 export function hatchlingPortrait(world: number): Diorama {
-  return { sky: '#fff6e1', ground: '#f4e5c5', light: 'day', square: true, cam: { p: [0, 0.9, 1.9], l: [0, 0.2, 0] }, actors: [{ k: 'hatchling', world, at: [0, 0.2] }] };
+  return { sky: '#fff6e1', ground: '#f4e5c5', light: 'day', square: true, cam: { p: [0, 1.15, 3.1], l: [0, 0.5, 0] }, actors: [{ k: 'hatchling', world, at: [0, 0.2] }] };
 }
 
 /** A single egg (or golden egg) as an icon. */

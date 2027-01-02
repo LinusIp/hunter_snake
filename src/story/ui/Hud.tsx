@@ -66,7 +66,7 @@ export function LineToast({ lines, stage, className = '', hold = 4200, onDone }:
  * The story ability button (one charge a level): Space, F or Shift on a keyboard. Hidden before the first
  * evolution.
  */
-export function AbilityButton({ session, dpad }: { session: Session; dpad: boolean }) {
+export function AbilityButton({ session, dpad, pads }: { session: Session; dpad: boolean; /** the two turn buttons are in the corners */ pads?: boolean }) {
   useSyncExternalStore(session.subscribe, session.getVersion);
   const s = session.state;
   const kind = s.ability as AbilityKind | null;
@@ -89,7 +89,7 @@ export function AbilityButton({ session, dpad }: { session: Session; dpad: boole
   const left = s.abilityCharges;
   return (
     <button
-      className={`pointer-events-auto absolute ${dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-[72px] w-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'outline-4 outline-offset-2 outline-ink' : ''}`}
+      className={`pointer-events-auto absolute ${pads ? 'right-5 bottom-32 short:right-28 short:bottom-5' : dpad ? 'bottom-60 right-6' : 'bottom-6 right-6'} flex h-[72px] w-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full ${left > 0 ? 'btn btn-gold' : 'chip opacity-60'} ${armed ? 'outline-4 outline-offset-2 outline-ink' : ''}`}
       style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       onPointerDown={(e) => {
         e.preventDefault();

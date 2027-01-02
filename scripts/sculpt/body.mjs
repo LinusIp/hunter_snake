@@ -1,94 +1,169 @@
-// The body parts every dragon shares: a clay block with its belly inlay, the back plate, the tail spike and the
+// The body parts every dragon shares: a clay block with its belly pillow, the back plate, the tail spike and the
 // bat wing. Measured off docs/concepts/01-dragon-sheet.webp and the crops in dragon-parts.
-import { chain, clamp, limb, mix, roundBox, smax, smin, spline, ss } from './sdf.mjs';
+import { boxMesh, chain, clamp, merge, mix, smax, smin, spline, ss } from './sdf.mjs';
 
-// ---- block: 1 long (z), the belly a separate slab let into the underside with a crease round it
-// a clay pillow: a superellipsoid, whose faces swell a little and whose edges are all soft
-const pillow = (x, y, z, hx, hy, hz, p) => {
-  const u = (Math.abs(x) / hx) ** p + (Math.abs(y) / hy) ** p + (Math.abs(z) / hz) ** p;
-  return (u ** (1 / p) - 1) * Math.min(hx, hy, hz) * 0.9;
-};
-const body = (x, y, z) => pillow(x, y - 0.08, z, 0.5, 0.42, 0.5, 5.2);
-const belly = (x, y, z) => pillow(x, y + 0.24, z, 0.38, 0.26, 0.495, 5.2);
-export const block = (x, y, z) => {
-  const b = belly(x, y, z);
-  return Math.min(smax(body(x, y, z), -(b - 0.014), 0.05), b);
-};
-export const blockPaint = (x, y, z) => [belly(x, y, z) < 0.006 ? 1 : 0, 0, 0];
-export const BLOCK_BOX = { min: [-0.6, -0.6, -0.6], max: [0.6, 0.58, 0.6] };
+/** Two distances joined into one solid with an edge rounded to r (a rounded extrusion). */
+const edge = (a, b, r) => Math.min(Math.max(a + r, b + r), 0) + Math.hypot(Math.max(a + r, 0), Math.max(b + r, 0)) - r;
 
-// ---- plate: a thick bevelled gold tile, a little narrower at the top, sunk into the clay (base at y = 0)
-export const plate = (x, y, z) => {
-  const k = 1 - clamp(y, 0, 0.2) * 0.9;
-  let d = roundBox(x / k, y - 0.05, z / k, 0.27, 0.13, 0.28, 0.045);
-  d = smax(d, (Math.abs(x) + Math.abs(z)) * 0.707 - 0.34, 0.03); // clipped corners
-  return d;
+// ---- block: 1 long (z), 1 high (y, belly down) and 1 wide. A clay pillow, and under it a narrower belly pillow;
+// both roll in to meet in a crease. (sculptClay's `bend` deepens the belly where a dragon rears up.)
+const SEAM = -0.31; // where the red ends and the belly shows
+const redBox = { c: [0, (0.5 + SEAM) / 2, 0], h: [0.5, (0.5 - SEAM) / 2, 0.5], r: 0.21 };
+const red = (x, y, z) => {
+  const v = (y - redBox.c[1]) / redBox.h[1];
+  const puff = (a, b) => 0.028 * (clamp(1 - a * a) * clamp(1 - b * b)); // the faces swell a little
+  const side = edge(Math.abs(y - redBox.c[1]) - redBox.h[1] + 0.008 - puff(x / 0.5, z / 0.5), Math.abs(z) - 0.484 - puff(x / 0.5, v), mix(0.21, 0.165, ss(-0.2, 0.3, y)));
+  return edge(side, Math.abs(x) - 0.48 - puff(v, z / 0.5), 0.19);
 };
-export const PLATE_BOX = { min: [-0.34, -0.12, -0.34], max: [0.34, 0.24, 0.34] };
-
-// ---- spike: a four-sided gold arrowhead pointing back (+z), flat-faced with soft edges; base at z = 0
-export const spike = (x, y, z) => {
-  const r = mix(0.5, 0.0, clamp(z / 1.35, 0, 1));
-  const side = Math.max(Math.abs(x), Math.abs(y)) * 0.93 + Math.min(Math.abs(x), Math.abs(y)) * 0.25;
-  let d = (side - r) * 0.93;
-  d = smax(d, -z, 0.09);
-  d = smax(d, z - 1.28, 0.06);
-  return smin(d, limb(x, y, z, [0, 0, -0.2], [0, 0, 0.05], 0.3, 0.3), 0.05) - 0.02;
+const bellyBox = { c: [0, -0.22, 0], h: [0.36, 0.28, 0.49], r: 0.25 };
+const belly = (x, y, z) => {
+  // seen from the side its corners are cut back generously; across, it narrows a little to the front
+  const side = edge(Math.abs(y - bellyBox.c[1]) - bellyBox.h[1], Math.abs(z) - 0.49, 0.27);
+  return edge(side, (Math.abs(x) - 0.355 - 0.14 * (y + 0.38)) * 0.99, 0.15);
 };
-export const SPIKE_BOX = { min: [-0.62, -0.62, -0.55], max: [0.62, 0.62, 1.4] };
+const one = (x, y, z) => Math.min(red(x, y, z), belly(x, y, z));
+const whole = (x, y, z) => Math.min(one(x, y, z), one(x, y, z - 1) + 0.05, one(x, y, z + 1) + 0.05); // with its neighbours, whose touch darkens the crease
+export const block = () => merge(
+  boxMesh(red, { ...redBox, near: whole, bend: 4 }),
+  boxMesh(belly, { ...bellyBox, near: whole, flat: 2, bend: 5, paint: [1, 0, 0], skip: ['+y'] }),
+);
 
-// ---- bat wing, flat in its own plane: u out from the body, v up. Crop: 1024 px = the frame below.
-// shoulder at the origin; the knuckle is up at K; three fingers fan out to their claws.
-const P = (px, py) => [(px - 765) / 430, (1085 - py) / 430]; // coordinates in the 1400-px contact sheet
-const K = P(843, 776);
-const arm = [[...P(762, 1108), 0, 0.085], [...P(815, 1040), 0, 0.07], [...P(832, 930), 0, 0.055], [...K, 0, 0.06]];
-const F1 = [[...K, 0, 0.06], [...P(960, 722), 0, 0.048], [...P(1080, 716), 0, 0.047], [...P(1200, 738), 0, 0.046], [...P(1328, 782), 0, 0.04]];
-const F2 = [[...K, 0, 0.065], [...P(960, 775), 0, 0.06], [...P(1090, 810), 0, 0.056], [...P(1230, 895), 0, 0.055], [...P(1346, 1026), 0, 0.042]];
-const F3 = [[...K, 0, 0.065], [...P(905, 866), 0, 0.054], [...P(985, 970), 0, 0.053], [...P(1050, 1090), 0, 0.054], [...P(1093, 1232), 0, 0.045]];
-const S = [arm, F1, F2, F3].map((c) => spline(c, 18));
-// each finger lies a little behind the one before, so the wing cups
-const DEPTH = [0, 0.1, 0.0, -0.06];
-S.forEach((c, i) => c.forEach((p) => { p[2] = DEPTH[i] * Math.hypot(p[0] - K[0], p[1] - K[1]); }));
-const ball = (x, y, z) => Math.hypot(x - K[0], y - K[1], z) - 0.105;
+// ---- plate: a low gold tile with a faint ridge down the spine, clipped corners and a bright bevelled rim,
+// half sunk in the clay (the clay's surface is at y = 0). In the block's own units.
+export function plate() {
+  const [HX, HZ, CUT] = [0.345, 0.305, 0.09];
+  const line = outline([[HX, -HZ + CUT], [HX, HZ - CUT], [HX - CUT, HZ], [-HX + CUT, HZ], [-HX, HZ - CUT], [-HX, -HZ + CUT], [-HX + CUT, -HZ], [HX - CUT, -HZ]], 0.04, 3);
+  const [EDGE, TOP] = [0.062, 0.145];
+  // [how far in towards the ridge, height]
+  const rings = [[0, -0.2], [0, EDGE - 0.035], [0.007, EDGE - 0.013], [0.026, EDGE + 0.003], [0.055, EDGE + 0.016], [9, TOP]];
+  return loft(rings.map(([inset, y]) => line.map(([x, z]) => {
+    const r = [0, clamp(z, -0.23, 0.23)];
+    const t = Math.min(1, inset / Math.hypot(x, z - r[1]));
+    return [mix(x, r[0], t), y, mix(z, r[1], t)];
+  })));
+}
+/** A closed outline with every corner rounded over `soft`, n + 1 points to a corner. */
+function outline(corners, soft, n) {
+  const out = [];
+  corners.forEach((c, i) => {
+    const toward = (q) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]); return [0, 1].map((k) => c[k] + ((q[k] - c[k]) / l) * soft); };
+    const [A, B] = [toward(corners.at(i - 1)), toward(corners[(i + 1) % corners.length])];
+    for (let j = 0; j <= n; j++) { const t = j / n; out.push([0, 1].map((k) => (1 - t) ** 2 * A[k] + 2 * t * (1 - t) * c[k] + t * t * B[k])); }
+  });
+  return out;
+}
+/** Skins a stack of rings, each a list of as many [x, y, z]. */
+function loft(rings) {
+  const n = rings[0].length;
+  const index = [];
+  for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) {
+    const [a, b] = [r * n + i, r * n + ((i + 1) % n)];
+    index.push(a, a + n, b, b, a + n, b + n);
+  }
+  return shaded(rings.flat(2), index, () => 255);
+}
+/** Smooth normals, worked out from the triangles; alpha(i) is the baked occlusion. */
+function shaded(position, index, alpha) {
+  const P = new Float32Array(position);
+  const N = new Float32Array(P.length);
+  const same = new Map(); // corners that lie together share a normal
+  const id = Array.from({ length: P.length / 3 }, (_, i) => { const k = [0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 1e4)).join(); if (!same.has(k)) same.set(k, i); return same.get(k); });
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => index[i + k] * 3);
+    const e = [0, 1, 2].map((k) => P[b + k] - P[a + k]);
+    const f = [0, 1, 2].map((k) => P[c + k] - P[a + k]);
+    const m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    for (const v of [a, b, c]) for (let k = 0; k < 3; k++) N[id[v / 3] * 3 + k] += m[k];
+  }
+  const normal = new Float32Array(P.length);
+  const color = new Uint8Array((P.length / 3) * 4);
+  for (let i = 0; i < id.length; i++) {
+    const n = [0, 1, 2].map((k) => N[id[i] * 3 + k]);
+    const l = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) normal[i * 3 + k] = n[k] / l;
+    color[i * 4 + 3] = alpha(i);
+  }
+  return { position: P, normal, color, index: new Uint32Array(index) };
+}
+
+// ---- spike: a four-sided gold arrowhead pointing back (+z), an edge up, flat-faced with soft edges; the base is
+// at z = 0 and measures about 1 across its corners
+export function spike() {
+  const q = outline([[0.56, 0], [0, 0.56], [-0.56, 0], [0, -0.56]].reverse(), 0.1, 5);
+  // [z, size]: the closed back, its rounded rim, the straight faces and the blunt tip
+  const rings = [[0.03, 0], [0, 0.72], [0.012, 0.86], [0.05, 0.95], [0.11, 0.955], [0.19, 0.9], [0.55, 0.56], [0.95, 0.19], [1.04, 0.1], [1.075, 0.045], [1.085, 0]];
+  return loft(rings.map(([z, k]) => q.map(([x, y]) => [x * k, y * k, z])));
+}
+
+// ---- bat wing in its own frame: the shoulder at the origin, u out from the body, v up, w behind. The stance turns
+// it 49 degrees back. Each strut is [u, v, w, radius], traced from the sheet's three views together.
+const K = [0.49, 0.65, 0.02];
+const R = 0.05;
+const ARM = [[-0.03, -0.03, 0, R], [0.1, 0.045, 0, 0.05], [0.235, 0.15, 0, 0.049], [0.37, 0.38, 0.01, 0.046], [...K, 0.05]];
+// two fingers: the third seen on the sheet's side view and close-up is the far wing's, showing above this one
+const F2 = [[...K, 0.055], [0.78, 0.61, 0.03, 0.05], [1.08, 0.45, 0.03, 0.047], [1.3, 0.19, 0.01, 0.045], [1.43, -0.13, -0.02, 0.034]];
+const F3 = [[...K, 0.055], [0.59, 0.34, 0.05, 0.047], [0.65, 0.02, 0.07, 0.045], [0.68, -0.37, 0.07, 0.034]];
+const S = [ARM, F2, F3].map((c) => spline(c, 20));
+const ball = (x, y, z) => Math.hypot(x - K[0], y - K[1], z - K[2]) - 0.084;
+/** the clay shoulder the arm grows from: one lump, and a smaller one tucked under it */
+const shoulder = (x, y, z) => {
+  const a = edge(edge(Math.abs(x + 0.07) - 0.1, Math.abs(y + 0.045) - 0.12, 0.09), Math.abs(z) - 0.1, 0.085);
+  const b = edge(edge(Math.abs(x + 0.115) - 0.08, Math.abs(y + 0.15) - 0.07, 0.065), Math.abs(z) - 0.07, 0.06);
+  return smin(a, b, 0.03);
+};
+const LEN = 0.11; // the claws
+const claws = [F2, F3].map((c) => c[c.length - 1]);
+const clawAt = (x, y, z) => Math.min(...claws.map((t) => Math.hypot(x - t[0], y - t[1], z - t[2])));
 export const bones = (x, y, z) => {
   let d = 1e9;
-  for (const c of S) d = smin(d, chain(x, y, z, c, 0.01), 0.025);
-  return smin(d, ball(x, y, z), 0.02);
+  // a hair's groove where each claw starts
+  const c = clawAt(x, y, z);
+  const groove = 0.006 * ss(0.014, 0, Math.abs(c - LEN));
+  for (const s of S) d = smin(d, chain(x, y, z, s, 0.004), 0.018);
+  return Math.min(smin(d + groove, ball(x, y, z), 0.014), shoulder(x, y, z));
 };
-const tips = [F1, F2, F3].map((c) => c[c.length - 1]);
-/** r = the red stretches of the outer bones; the claws and the inner struts stay bone-coloured */
+/** r = red clay, g = dark seams, b = the knuckle */
 export const bonePaint = (x, y, z) => {
-  const claw = Math.min(...tips.map((t) => Math.hypot(x - t[0], y - t[1])));
-  const out = ss(0.5, 0.95, Math.hypot(x - K[0], y - K[1]));
-  const lead = chain(x, y, z, S[1]) < 0.03 ? ss(0.1, 0.25, Math.hypot(x - K[0], y - K[1])) : 0;
-  const shoulder = ss(0.45, 0.1, Math.hypot(x, y)) * 0.6;
-  return [Math.max(out, lead, shoulder) * ss(0.1, 0.15, claw), ball(x, y, z) > 0 && ball(x, y, z) < 0.02 ? 0.25 : 0, ss(0.012, 0, ball(x, y, z))];
+  if (shoulder(x, y, z) < 0.004) return [1, 0, 0];
+  const at = Math.hypot(x - K[0], y - K[1], z - K[2]);
+  const near = S.map((s) => chain(x, y, z, s));
+  const i = near.indexOf(Math.min(...near));
+  const c = clawAt(x, y, z);
+  const r = [0, ss(0.2, 0.52, at), ss(0.55, 0.85, at)][i] * ss(LEN - 0.006, LEN + 0.006, c);
+  const b = ball(x, y, z);
+  return [r * ss(0, 0.01, b), Math.max(0.5 * ss(0.012, 0, Math.abs(c - LEN)), b > 0.001 && b < 0.014 ? 0.4 : 0), b < 0.004 ? 1 : 0];
 };
-/** the web: the fan between neighbouring struts, its free edge scalloped towards the knuckle */
-const inFan = (x, y) => {
-  let best = 1e9;
-  const a = Math.atan2(y - K[1], x - K[0]);
-  const rho = Math.hypot(x - K[0], y - K[1]);
-  const T = [...tips, [...P(790, 1205)]];
-  const ang = T.map((t) => Math.atan2(t[1] - K[1], t[0] - K[0]));
-  const len = T.map((t) => Math.hypot(t[0] - K[0], t[1] - K[1]));
-  for (let i = 0; i < 3; i++) {
-    const t = (ang[i] - a) / (ang[i] - ang[i + 1]);
-    if (t < -0.25 || t > 1.25) continue;
-    const c = clamp(t);
-    const edge = mix(len[i], len[i + 1], c) * (1 - [0.3, 0.3, 0.2][i] * (4 * c * (1 - c)) ** 0.75);
-    const side = Math.max(-t, t - 1) * (ang[i] - ang[i + 1]) * rho;
-    best = Math.min(best, Math.max(rho - edge, side));
+export const WING_BOX = { min: [-0.24, -0.46, -0.16], max: [1.5, 0.84, 0.22] };
+
+/** The web: one skin stretched between neighbouring struts, its free edge scalloped and its middle billowing. */
+export function membrane() {
+  const INNER = spline([[...K, 0], [0.37, 0.38, 0.01, 0], [0.235, 0.15, 0, 0], [0.06, 0.0, 0, 0], [-0.03, -0.27, 0.03, 0]], 40);
+  const line = (c) => spline(c, 40);
+  const fans = [[line(F2), line(F3), 0.15, 0.9], [line(F3), INNER, 0.1, 1]];
+  const U = 30;
+  const V = 20;
+  const position = [];
+  const shade = [];
+  const index = [];
+  const pick = (c, s) => { const a = clamp(s) * (c.length - 1); const i = Math.min(c.length - 2, Math.floor(a)); return [0, 1, 2].map((k) => mix(c[i][k], c[i + 1][k], a - i)); };
+  const len = (c) => Math.hypot(...[0, 1, 2].map((k) => c[c.length - 1][k] - c[0][k]));
+  for (const [A, B, cut, end] of fans) {
+    const base = position.length / 3;
+    const [ea, eb] = [(len(A) - LEN) / len(A), end === 1 ? 1 : (len(B) - LEN) / len(B)];
+    for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
+      const t = j / V;
+      const e = mix(ea, eb, t) * (1 - cut * (4 * t * (1 - t)) ** 0.65);
+      const s = (i / U) * e;
+      const [a, b] = [pick(A, s), pick(B, s)];
+      const sag = 0.05 * 4 * t * (1 - t) * s;
+      position.push(mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) - sag);
+      const gap = Math.min(t, 1 - t) * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      shade.push(Math.round(255 * mix(0.5, 1, ss(0.03, 0.13, gap))));
+    }
+    for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) {
+      const q = base + j * (U + 1) + i;
+      index.push(q, q + 1, q + U + 2, q, q + U + 2, q + U + 1);
+    }
   }
-  return best;
-};
-const sheet = (x, y) => {
-  const rho = Math.hypot(x - K[0], y - K[1]);
-  const a = Math.atan2(y - K[1], x - K[0]);
-  return rho * (0.1 * ss(-0.35, 0.05, a) - 0.06 * ss(-0.7, -1.1, a)) - 0.05 * Math.sin(Math.min(Math.PI, rho * 2.6)) * 0.6;
-};
-export const membrane = (x, y, z) => {
-  const t = Math.abs(z - sheet(x, y)) * 0.96 - 0.014;
-  return smax(t, inFan(x, y) * 0.8, 0.012);
-};
-export const WING_BOX = { min: [-0.15, -0.4, -0.2], max: [1.45, 0.98, 0.24] };
+  return shaded(position, index, (i) => shade[i]);
+}
