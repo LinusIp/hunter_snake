@@ -35,7 +35,7 @@ function bare(x, y, z) {
   // cheeks: full under the eyes, drawn in towards the throat
   d = smin(d, ellipsoid(x - 0.3, y + 0.09, z + 0.25, 0.165, 0.15, 0.18), 0.2);
   // the nape: on the board it reaches back into the first block of the body
-  d = smin(d, roundBox(x, y + 0.075, z - 0.2, 0.27, 0.19, 0.3, 0.12), 0.1);
+  d = smin(d, roundBox(x, y + 0.075, z - 0.2, 0.28, 0.19, 0.3, 0.17), 0.2);
   const [a, b, c] = eyeSpace(x, y, z);
   d = smax(d, c - 0.3 * Math.max(0, Math.hypot(a, b * 0.9) - 0.16), 0.05);
   // the bridge: a broad flat plane from the forehead to the step above the nose
