@@ -39,8 +39,8 @@ const horn = (low: boolean) => geo(`shadow-horn-${low}`, () => {
   ts.sort((a, b) => a - b);
   const M = low ? 9 : 18;
   const [P, C, I]: [number[], number[], number[]] = [[], [], []];
-  const [dark, body, edge] = ['#121018', '#262636', '#5a5874'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
-  const c = new THREE.Color();
+  const [dark, body, edge] = ['#0e0b15', '#231f30', '#6a6086'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  const [c, hue] = [new THREE.Color(), new THREE.Color()];
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
   const t3 = new THREE.Vector3();
@@ -57,12 +57,16 @@ const horn = (low: boolean) => geo(`shadow-horn-${low}`, () => {
     const deep = DEEP[RINGS.indexOf(next)] ?? 0;
     const groove = RINGS.reduce((m, r, j) => Math.max(m, DEEP[j]! * (1 - Math.abs(r - t) / 0.006)), 0);
     const r = wide.getPoint(t).y * ((ringed ? 1 + 0.025 * deep * k ** 3 : 1) - 0.055 * groove);
-    c.copy(body).lerp(edge, ringed ? 0.5 * deep * k ** 6 : 0).lerp(edge, 0.12 * t).lerp(dark, groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16));
+    c.copy(body).lerp(edge, ringed ? 0.5 * deep * k ** 6 : 0).lerp(edge, 0.12 * t);
+    const shut = groove * 0.9 + 0.35 * Math.max(0, 1 - t / 0.16);
     for (let j = 0; j <= M; j++) {
       const a = (j / M) * Math.PI * 2;
       const q = p.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
       P.push(q.x, q.y, q.z);
-      C.push(c.r, c.g, c.b);
+      // the light from above, brushed along it in streaks
+      const top = THREE.MathUtils.smoothstep((q.y - p.y) / r, 0.1, 0.95) * (0.75 + 0.25 * Math.sin(a * 9 + t * 7) * Math.sin(a * 4 - t * 19));
+      hue.copy(c).lerp(edge, 0.5 * top).lerp(dark, Math.min(1, shut));
+      C.push(hue.r, hue.g, hue.b);
       if (i < ts.length - 1 && j < M) { const b = i * (M + 1) + j; I.push(b, b + 1, b + M + 1, b + 1, b + M + 2, b + M + 1); }
     }
   });
@@ -109,10 +113,11 @@ const crest = () => geo('shadow-crest', () => {
     const p = line.getPoint(t);
     const across = line.getTangent(t).cross(n).normalize().multiplyScalar(Math.max(0.002, half.getPoint(t).y));
     return [p.clone().add(across), p.clone().sub(across)];
-  }, 14, n, (t) => [mix('#8a24ea', '#7f9dff', (t - 0.6) * 3.2), mix('#b540f5', '#b9c8ff', (t - 0.6) * 2.8), mix('#f090f4', '#ffffff', (t - 0.45) * 2), mix('#cf62f6', '#dcc4ff', (t - 0.6) * 2.6), mix('#a638f2', '#c6b4ff', (t - 0.62) * 3)]);
+  }, 14, n, (t) => [mix('#7414e0', '#6f86ff', (t - 0.55) * 3), mix('#9422ee', '#9fb0ff', (t - 0.58) * 2.8), mix('#e88cff', '#ffffff', (t - 0.45) * 2), mix('#b53cf4', '#cdb0ff', (t - 0.6) * 2.6), mix('#8a22ea', '#b49cff', (t - 0.62) * 3)]);
   for (const s of [1, -1]) {
     const [o, i] = [OUTER, INNER].map((e) => new THREE.CatmullRomCurve3(e.map(([x, y, z]) => new THREE.Vector3(x * s, y, z)), false, 'centripetal')) as [THREE.CatmullRomCurve3, THREE.CatmullRomCurve3];
-    leaf((t) => [o.getPoint(t), i.getPoint(t)], 10, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#7a1ee6', '#8f86ff', (t - 0.72) * 3), mix('#8c28f4', '#9a8cff', (t - 0.75) * 3), mix('#b452fb', '#b0a0ff', (t - 0.6) * 2.4), mix('#b350f8', '#ab98ff', (t - 0.7) * 3), mix('#a444f2', '#a79aff', (t - 0.7) * 3)]);
+    const long = s > 0 ? 1 : 0.74; // the far one stays behind the blade
+    leaf((t) => [o.getPoint(t * long), i.getPoint(t * long).lerp(o.getPoint(t * long), s > 0 ? 0 : t ** 3)], 10, new THREE.Vector3(0.42 * s, 0.5, -0.76), (t) => [mix('#5c10d2', '#7a70ff', (t - 0.72) * 3), mix('#7416ea', '#8478ff', (t - 0.75) * 3), mix('#9c38f4', '#9c8cff', (t - 0.6) * 2.4), mix('#9630f0', '#9484ff', (t - 0.7) * 3), mix('#8426e6', '#9086ff', (t - 0.7) * 3)]);
   }
   return mesh(P, C, I);
 });
@@ -124,29 +129,37 @@ const crestMat = (low: boolean) => shared(`shadow-crest-${low}`, () => {
   return m;
 });
 
-/** Soft lights that always face the eye: each a middle, a size and a colour. */
-const glows = (key: string, list: [at: V, size: number, color: string][]) => geo(key, () => {
+/** Soft lights that always face the eye: each a middle, a size (or a length and a width, leaning by so many radians) and a colour. */
+type Glow = [at: V, size: number | [long: number, wide: number, lean: number], color: string];
+const glows = (key: string, list: Glow[]) => geo(key, () => {
   const g = new THREE.BufferGeometry();
   const c = new THREE.Color();
-  const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
   g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([p]) => corner.flatMap(() => p)), 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(list.flatMap(() => corner.flatMap(([x, y]) => [x! / 2 + 0.5, y! / 2 + 0.5])), 2));
-  g.setAttribute('size', new THREE.Float32BufferAttribute(list.flatMap(([, s]) => corner.map(() => s)), 1));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(list.flatMap(() => corner.flatMap(([x, y]) => [x / 2 + 0.5, y / 2 + 0.5])), 2));
+  g.setAttribute('reach', new THREE.Float32BufferAttribute(list.flatMap(([, s]) => {
+    const [long, wide, lean] = typeof s === 'number' ? [s, s, 0] : s;
+    const [si, co] = [Math.sin(lean), Math.cos(lean)];
+    return corner.flatMap(([x, y]) => [(x * wide * co - y * long * si) / 2, (x * wide * si + y * long * co) / 2]);
+  }), 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(list.flatMap(([, , h]) => corner.flatMap(() => c.set(h).toArray())), 3));
   g.setIndex(list.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => k + i * 4)));
   return g;
 });
-/** `dye`: laid over what is behind it, so that it stays blue on a pale floor; otherwise it is added to it */
-const glowMat = (dye = false) => shared(`shadow-glow-${dye}`, () => {
-  const m = new THREE.MeshBasicMaterial({ map: softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: dye ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: false });
+/** `add`: added to what is behind it; `dye`: laid over it, so that it stays blue on a pale floor; `core`: the same, and solid
+ *  almost to its edge, like a flame seen through haze */
+const glowMat = (kind: 'add' | 'dye' | 'core') => shared(`shadow-glow-${kind}`, () => {
+  const m = new THREE.MeshBasicMaterial({ map: softDot(), vertexColors: true, transparent: true, depthWrite: false, blending: kind === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false });
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= pow(max(0.0, 1.0 - 2.0 * length(vMapUv - 0.5)), 1.8);'); // softer than the dot: no rim
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float size;').replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\nmvPosition.xy += (uv - 0.5) * size;\ngl_Position = projectionMatrix * mvPosition;');
+    // softer than the dot: no rim
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', kind === 'core' ? 'diffuseColor.a *= smoothstep(1.0, 0.45, 2.0 * length(vMapUv - 0.5));' : 'diffuseColor.a *= pow(max(0.0, 1.0 - 2.0 * length(vMapUv - 0.5)), 1.8);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 reach;').replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\nmvPosition.xy += reach;\ngl_Position = projectionMatrix * mvPosition;');
   };
+  m.customProgramCacheKey = () => `shadow-glow-${kind}`;
   return m;
 });
 
-const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45)));
+const hornMat = (low: boolean) => shared(`shadow-horn-${low}`, () => keeping(rimmed<THREE.MeshStandardMaterial>(low ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.5, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new THREE.Color('#8a5cff') }), low ? 0 : 0.45)));
 /** the back of its head, which only the player sees: dark leaves with violet tips, like its wings */
 const maneMat = (low: boolean) => shared(`shadow-mane-${low}`, () => leafClay(['#8a34ea', '#38294f', '#4a3470'], 0.08, low));
 /** horns and crest; its ears are in the head's sculpt */
@@ -155,7 +168,7 @@ const Head = ({ low, play }: View) => (
     <Both><mesh geometry={horn(low)} material={hornMat(low)} castShadow receiveShadow /></Both>
     <mesh geometry={play ? geo('shadow-crest-play', () => raised(crest())) : crest()} material={crestMat(low)} castShadow />
     {play && <mesh geometry={mane(true, low, true)} material={maneMat(low)} castShadow receiveShadow />}
-    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.05, 0.84, 0.2], 1.0, '#4038ff']])} material={glowMat(true)} frustumCulled={false} />}
+    {!low && <mesh geometry={glows('shadow-crest-glow', [[[0.04, 0.9, 0.17], 0.72, '#5146ff']])} material={glowMat('dye')} frustumCulled={false} />}
   </>
 );
 
@@ -163,18 +176,18 @@ const Head = ({ low, play }: View) => (
  *  [middle, half length, half width, lean (radians, as the card sees it), heart and rim colours] */
 const SHARDS: [at: V, long: number, wide: number, lean: number, heart: string, rim: string][] = [
   [[0.444, 2.218, 0.793], 0.27, 0.095, 0.42, '#ffffff', '#e2c4ff'],
-  [[0.005, 1.7, 0.44], 0.14, 0.085, 0.3, '#ffffff', '#b9a8ff'], [[0.05, 1.79, 0.47], 0.12, 0.05, -0.9, '#f4eeff', '#9c86ff'], [[0.0, 1.75, 0.45], 0.11, 0.06, 1.3, '#fbf6ff', '#a794ff'],
-  [[0.02, 1.73, 0.44], 0.19, 0.01, 0.55, '#ffffff', '#8a6cff'], [[0.02, 1.73, 0.44], 0.14, 0.01, -0.95, '#ffffff', '#8a6cff'],
+  [[0.005, 1.7, 0.44], 0.12, 0.06, 0.3, '#ffffff', '#b9a8ff'], [[0.05, 1.79, 0.47], 0.12, 0.045, -0.9, '#f4eeff', '#9c86ff'], [[0.0, 1.75, 0.45], 0.12, 0.05, 1.3, '#fbf6ff', '#a794ff'],
   [[-1.124, 0.864, -1.115], 0.15, 0.055, -0.7, '#f2b4ff', '#9a3cf0'], [[-1.19, 0.9, -1.14], 0.13, 0.05, 0.3, '#e49cff', '#8a30e0'], [[-1.06, 0.83, -1.08], 0.12, 0.045, 1.3, '#d884ff', '#7a28d0'], [[-1.12, 0.8, -1.1], 0.1, 0.04, -0.1, '#f7c8ff', '#9238ea'],
   [[1.323, 0.264, 1.135], 0.035, 0.018, -0.9, '#ffb0e8', '#d060d0'], [[-0.844, 0.58, -1.024], 0.04, 0.016, -1, '#ff9ce0', '#c050c8'],
 ];
-const shards = () => geo('shadow-shards', () => {
+/** cut crystals; on high quality the big one is a light instead (`Air`) */
+const shards = (low: boolean) => geo(`shadow-shards-${low}`, () => {
   const [P, C]: [number[], number[]] = [[], []];
   const c = new THREE.Color();
   const right = new THREE.Vector3(-0.878, 0, -0.479); // the card's right and up, in the pose's space
   const up = new THREE.Vector3(-0.091, 0.982, 0.166);
   const out = right.clone().cross(up);
-  for (const [at, long, wide, lean, heart, rim] of SHARDS) {
+  for (const [at, long, wide, lean, heart, rim] of low ? SHARDS : SHARDS.slice(1)) {
     const axis = up.clone().multiplyScalar(Math.cos(lean)).addScaledVector(right, -Math.sin(lean));
     const side = axis.clone().cross(out);
     // a cut crystal: a pointed end, five long faces, a pointed end
@@ -192,13 +205,26 @@ const shards = () => geo('shadow-shards', () => {
   }
   return mesh(P, C);
 });
+const HAZE: Glow[] = [
+  [[0.45, 2.22, 0.81], [1.9, 1.4, 0.42], '#3a20d8'], [[0.45, 2.22, 0.81], [1, 0.6, 0.42], '#7a5cff'], [[0.02, 1.74, 0.46], 1.4, '#3a20d8'], [[0.02, 1.72, 0.44], 0.6, '#8a78ff'],
+  [[-1.12, 0.86, -1.11], 0.8, '#5a1cc0'], [[1.323, 0.264, 1.135], 0.2, '#7a3cc0'], [[-0.844, 0.58, -1.024], 0.2, '#7a3cc0'],
+];
+const HEARTS: Glow[] = [
+  [[0.447, 2.21, 0.79], [0.72, 0.32, 0.42], '#e8a8ff'], [[0.447, 2.21, 0.79], [0.62, 0.25, 0.42], '#ffffff'], [[0.475, 2.28, 0.8], [0.26, 0.22, 0.42], '#ffffff'],
+  [[0.08, 1.72, 0.29], [0.24, 0.19, 0.3], '#ffffff'], [[0.1, 1.79, 0.31], [0.13, 0.17, 0.3], '#e6d8ff'],
+];
 const Air = ({ low, play }: View) => {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { if (ref.current) ref.current.position.y = Math.sin(clock.elapsedTime * 1.1) * 0.03; });
   return !play && (
     <group ref={ref}>
-      <mesh geometry={shards()} material={shared('shadow-shard', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))} />
-      {!low && <mesh geometry={glows('shadow-air', [[[0.45, 2.22, 0.81], 1.7, '#3a20d8'], [[0.45, 2.22, 0.81], 0.8, '#6a50ff'], [[0.02, 1.74, 0.46], 1.4, '#3a20d8'], [[0.02, 1.72, 0.44], 0.6, '#8a78ff'], [[-1.12, 0.86, -1.11], 0.8, '#5a1cc0'], [[1.323, 0.264, 1.135], 0.2, '#7a3cc0'], [[-0.844, 0.58, -1.024], 0.2, '#7a3cc0']])} material={glowMat()} frustumCulled={false} />}
+      <mesh geometry={shards(low)} material={shared('shadow-shard', () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }))} />
+      {!low && (
+        <>
+          <mesh geometry={glows('shadow-air', HAZE)} material={glowMat('add')} frustumCulled={false} renderOrder={1} />
+          <mesh geometry={glows('shadow-hearts', HEARTS)} material={glowMat('core')} frustumCulled={false} renderOrder={2} />
+        </>
+      )}
     </group>
   );
 };
@@ -213,7 +239,7 @@ export const shadow: Kin = {
     else if (clay === 'body') {
       gilt(m, 0.15, '#9a58ff');
       rimmed(m, low ? 0 : 0.35);
-    } else if (clay === 'arm') rimmed(m, low ? 0 : 0.9);
+    } else if (clay === 'arm') rimmed(m, low ? 0 : 0.5);
     else if (m instanceof THREE.MeshPhysicalMaterial) {
       if (clay === 'ink') {
         m.specularIntensity = 0.2;
@@ -221,7 +247,7 @@ export const shadow: Kin = {
         const own = m.onBeforeCompile;
         m.onBeforeCompile = (s, r) => {
           own.call(m, s, r);
-          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vRegion.r > 0.5 && vViewPosition.z > 0.0 && dot(normalize(vNormal), normalize(vViewPosition)) < 0.3) discard;');
+          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vRegion.r > 0.5 && vViewPosition.z > 0.0 && dot(normalize(vNormal), normalize(vViewPosition)) < 0.5) discard;');
         };
       }
       // the pupils stay black: the sky they would mirror is painted on already

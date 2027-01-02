@@ -17,30 +17,31 @@ const world = (x, y, depth) => { const z = D - depth; const k = ((z / D) * H) / 
 const turn = ([r, u, t]) => add([RIGHT, r], [UP, u], [BACK, t]);
 
 // The spine, head to tail: x, y, depth, width, height, which way its back faces (right, up, towards the viewer), and
-// what runs round it there: 0 nothing, 1 a seam, 2 a seam across the belly alone, 3 one of the tail's fine rings
+// what runs round it there: 0 nothing, 1 a seam, 2 a seam across the belly alone, 3 one of the tail's fine rings; and how
+// far the belly climbs its flank
 const SPINE = [
-  [94, 79, 0.06, 0.6, 0.56, [-0.75, 0.2, -0.66], 0],
-  [88, 92.5, 0.0, 0.65, 0.61, [-0.77, 0.15, -0.64], 2],
-  [85.6, 104, -0.03, 0.67, 0.64, [-0.77, 0.1, -0.64], 1],
-  [89.5, 119, 0.02, 0.71, 0.67, [-0.76, -0.1, -0.64], 1],
-  [97.6, 132.6, 0.14, 0.75, 0.7, [-0.74, -0.3, -0.62], 1],
-  [99.4, 146.6, 0.24, 0.75, 0.71, [-0.74, 0.1, -0.62], 1],
-  [95.5, 153.6, 0.26, 0.74, 0.68, [-0.62, 0.5, -0.54], 0],
-  [89.5, 156.4, 0.26, 0.7, 0.64, [-0.32, 0.9, -0.34], 2],
-  [82, 156.6, 0.24, 0.66, 0.62, [0, 1, -0.15], 0],
-  [73.5, 156.4, 0.2, 0.62, 0.6, [0.06, 1, -0.12], 1],
-  [59, 154.2, 0.06, 0.55, 0.53, [0.3, 0.9, 0.1], 1],
-  [54.3, 141.5, -0.16, 0.5, 0.48, [0.6, 0.5, 0.6], 1],
-  [57.3, 132, -0.38, 0.48, 0.46, [0.5, 0.7, 0.5], 1],
-  [61, 128.6, -0.54, 0.46, 0.44, [0.2, 0.9, 0.4], 3],
-  [64.6, 127.9, -0.7, 0.45, 0.43, [0, 1, 0.2], 3],
-  [66.6, 127, -0.88, 0.44, 0.42, [-0.1, 1, 0], 3],
-  [65.2, 124.6, -1.06, 0.43, 0.41, [0, 1, 0], 3],
-  [61.4, 122, -1.13, 0.41, 0.4, [0.05, 1, 0], 3],
-  [57, 120, -1.1, 0.38, 0.37, [0.05, 1, 0], 3],
-  [50, 118, -1.02, 0.32, 0.31, [0, 1, 0], 0],
+  [94, 79, 0.06, 0.6, 0.56, [-0.75, 0.2, -0.66], 0, 0.02],
+  [88, 92.5, 0.0, 0.65, 0.61, [-0.77, 0.15, -0.64], 2, 0.02],
+  [85.6, 104, -0.03, 0.67, 0.64, [-0.77, 0.1, -0.64], 1, 0.02],
+  [89.5, 119, 0.02, 0.71, 0.67, [-0.76, -0.1, -0.64], 1, 0.07],
+  [97.6, 132.6, 0.14, 0.75, 0.7, [-0.74, -0.3, -0.62], 1, 0.11],
+  [99.4, 146.6, 0.24, 0.75, 0.71, [-0.74, 0.1, -0.62], 1, 0.2],
+  [97, 151.7, 0.26, 0.74, 0.68, [-0.62, 0.5, -0.54], 2, 0.2],
+  [89.5, 156.4, 0.26, 0.7, 0.64, [-0.32, 0.9, -0.34], 0, 0.16],
+  [82, 156.6, 0.24, 0.66, 0.62, [0, 1, -0.15], 0, 0.16],
+  [73.5, 156.4, 0.2, 0.62, 0.6, [0.06, 1, -0.12], 1, 0.16],
+  [60.2, 154.6, 0.06, 0.55, 0.53, [0.3, 0.9, 0.1], 1, 0.16],
+  [54.3, 141.5, -0.16, 0.5, 0.48, [0.6, 0.5, 0.6], 1, 0.14],
+  [57.3, 132, -0.38, 0.48, 0.46, [0.5, 0.7, 0.5], 1, 0.1],
+  [61, 128.6, -0.54, 0.46, 0.44, [0.2, 0.9, 0.4], 3, 0.06],
+  [64.6, 127.9, -0.7, 0.45, 0.43, [0, 1, 0.2], 3, 0.04],
+  [66.6, 127, -0.88, 0.44, 0.42, [-0.1, 1, 0], 3, 0.03],
+  [65.2, 124.6, -1.06, 0.43, 0.41, [0, 1, 0], 3, 0.02],
+  [61.4, 122, -1.13, 0.41, 0.4, [0.05, 1, 0], 3, 0],
+  [57, 120, -1.1, 0.38, 0.37, [0.05, 1, 0], 3, 0],
+  [50, 118, -1.02, 0.32, 0.31, [0, 1, 0], 0, 0],
 ];
-const spine = SPINE.map(([x, y, d, w, h, back, seam]) => [world(x, y, d), unit(turn(back)), w, h, seam]);
+const spine = SPINE.map(([x, y, d, w, h, back, seam, climb]) => [world(x, y, d), unit(turn(back)), w, h, seam, climb]);
 // rigid blocks along it, for what follows the body's blocks: the shadow on the floor and the sparks
 const placed = spine.slice(1).map(([q, back, w, h], i) => {
   const p = spine[i][0];
@@ -61,8 +62,8 @@ writeFileSync('src/render/models/kin/shadow-pose.ts', `/** The shadow dragon as 
 import type { Spine } from '../SculptDragon.tsx';
 
 type V3 = [number, number, number];
-/** the spine the body is swept along (shadow-coil.ts): middle, back, width, height, seam */
-export const SPINE: [at: V3, back: V3, w: number, h: number, seam: number][] = [
+/** the spine the body is swept along (shadow-coil.ts): middle, back, width, height, seam, how far the belly climbs the flank */
+export const SPINE: [at: V3, back: V3, w: number, h: number, seam: number, climb: number][] = [
 ${spine.map(([p, b, ...s]) => `  [${v(p)}, ${v(b)}, ${s.map(n).join(', ')}],`).join('\n')}
 ];
 

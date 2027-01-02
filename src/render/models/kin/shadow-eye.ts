@@ -57,11 +57,11 @@ export function shadowEye(map: THREE.Texture, side: 1 | -1): void {
   g.fillStyle = ramp(0, 130, 0, 330, [[0, '#12051aff'], [0.35, '#1a0826c0'], [1, '#1a082600']]);
   g.fillRect(0, 0, c.width, c.height);
   // the ball turns away at the rim of the opening
-  arc(385, 430, 262, 270, 1.3, 4.2, 26, '#4a1470', 12);
-  const lights: [number, number, number, number, number][] = side > 0 ? [[394, 322, 36, 54, 0.3], [577, 388, 36, 44, -0.25]] : [[388, 330, 52, 50, 0.1]];
+  arc(400, 430, 282, 285, 1.3, 4.2, 60, '#4a1470', 12);
+  const lights: [number, number, number, number, number][] = side > 0 ? [[394, 322, 30, 46, 0.3], [577, 390, 29, 37, -0.25]] : [[388, 330, 44, 44, 0.1]];
   for (const [x, y, w, h, turn] of lights) {
     oval(x, y, w * 1.25, h * 1.2, '#ff9ae6a0', 14, turn);
-    oval(x, y, w, h, '#fff2fb', 5, turn);
+    oval(x, y, w, h, '#ffe9f6', 6, turn);
   }
   g.filter = 'none';
   map.needsUpdate = true;

@@ -91,7 +91,7 @@ const earSpace = (x, y, z) => {
 /** its middle line curls up towards the tip; the lower edge waves */
 const earMid = (u) => 0.1 * clamp(u / 0.42) ** 2;
 const earRim = (u) => 0.13 * Math.sqrt(clamp((u + 0.08) / 0.16)) * clamp((0.45 - u) / 0.3) ** 0.52 + 0.006;
-const torn = (u) => 0.006 * ss(0.05, 0.12, u) * ss(0.42, 0.34, u) * Math.sin(u * 46 + 1) + 0.03 * ss(0.14, 0.3, u) * ss(0.43, 0.34, u);
+const torn = (u) => 0.006 * ss(0.05, 0.12, u) * ss(0.42, 0.34, u) * Math.sin(u * 46 + 1) + 0.055 * ss(0.1, 0.26, u) * ss(0.43, 0.34, u);
 /** how far outside the ear's outline (u, v) lies */
 const earEdge = (u, v) => { const d = v - earMid(u); return d > 0 ? d - earRim(u) : -d - earRim(u) * 1.08 - torn(u); };
 /** its upper edge is rolled over towards the viewer, broadest at the root: how far above the roll's lip (u, v) lies */
@@ -106,7 +106,7 @@ const ear = (x, y, z) => {
   return (Math.min(Math.max(side + 0.02, t + 0.02), 0) + Math.hypot(Math.max(side + 0.02, 0), Math.max(t + 0.02, 0)) - 0.02) * 0.38;
 };
 /** a small dark tuft between the ear and the horn */
-const fold = (x, y, z) => { const [u, v, w] = earSpace(x, y, z); const [a, b] = [(u - 0.02) * 0.93 + (v - 0.17) * 0.37, (v - 0.17) * 0.93 - (u - 0.02) * 0.37]; return ellipsoid(a, b + 1.6 * Math.max(0, a) ** 2, w - 0.07, 0.15, 0.05 * (1 - 0.6 * clamp(a / 0.15)), 0.03); };
+const fold = (x, y, z) => { const [u, v, w] = earSpace(x, y, z); const [a, b] = [(u - 0.02) * 0.93 + (v - 0.17) * 0.37, (v - 0.17) * 0.93 - (u - 0.02) * 0.37]; return ellipsoid(a, b + 1.6 * Math.max(0, a) ** 2, w - 0.07, 0.12, 0.05 * (1 - 0.4 * clamp(a / 0.15)), 0.03); };
 const browed = (x, y, z) => {
   const [, , v, t] = browSpace(x, y, z);
   return smin(bare(x, y, z), brow(x, y, z), 0.016 + 0.05 * ss(0, 0.07, v) + 0.11 * ss(0.34, 0, t) * ss(-0.05, 0.02, v));
@@ -121,7 +121,7 @@ const mouth = (x, y, z, l) => Math.max(Math.abs(y - smile(x) + SLOT * 0.5 * gape
 /** a nostril's own axes: it leans outward as it rises */
 const nostril = (x, y, z) => ellipsoid((x - 0.12) * 0.8 - (y + 0.135) * 0.6, (y + 0.135) * 0.8 + (x - 0.12) * 0.6, z + 0.67, 0.028, 0.042, 0.075);
 /** the corner of the mouth is pressed in with a thumbnail */
-const crease = (x, y, z) => limb(x, y, z, [0.315, -0.158, -0.43], [0.35, -0.205, -0.37], 0.01, 0.005);
+const crease = (x, y, z) => limb(x, y, z, [0.315, -0.158, -0.43], [0.342, -0.196, -0.385], 0.008, 0.003);
 const cuts = (l, x, y, z) => smax(smax(l, -nostril(x, y, z), 0.02), -crease(x, y, z), 0.02);
 export function head(X, y, z) {
   const x = Math.abs(X);
@@ -148,7 +148,7 @@ export function paint(X, y, z) {
   const inEar = near && w < 0.085 ? ss(0.05, 0.16, u) * ss(0.42, 0.36, u) * ss(-0.01, -0.04, earEdge(u, v)) * ss(-0.012, -0.05, roll) * strand : 0;
   const lap = near && w < 0.06 ? 0.85 * ss(0.022, 0.0, Math.abs(roll + 0.016)) * ss(0.38, 0.28, u) : 0;
   const fore = near && w < 0.03 ? 0.4 * ss(0.01, 0.04, roll) * ss(0.02, 0.1, u) * ss(0.3, 0.2, u) : 0;
-  const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.3, z < -0.5 ? 0.75 * ss(0.034, 0.004, Math.abs(y + 0.085)) * ss(0.195, 0.16, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.2 * ss(0.05, 0.003, Math.abs(y - 0.0)) * ss(0.17, 0.13, x) : 0) * (1 - ridge);
+  const lit = Math.max(ss(0.3, 0.05, Math.hypot(x * 0.9, y - 0.25, (z + 0.47) * 0.5)) * 0.3, z < -0.5 ? 0.85 * ss(0.03, 0.004, Math.abs(y + 0.085)) * ss(0.195, 0.16, x) * ss(-0.62, -0.66, z) : 0, z < -0.5 ? 0.2 * ss(0.05, 0.003, Math.abs(y - 0.0)) * ss(0.17, 0.13, x) : 0) * (1 - ridge);
   return [Math.max(low, inEar), Math.max(deep, lap, 0.16 * ridge * (1 - crown)), Math.max(lit, crown, fore)];
 }
 
