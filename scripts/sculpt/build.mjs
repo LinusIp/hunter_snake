@@ -92,7 +92,7 @@ PARTS['phoenix-body'] = () => writeGlb(`${OUT}/phoenix-body.glb`, {
 // Jade (docs/concepts/09-shop-screen-v2.webp): its own face, and body blocks edged in gold
 PARTS['jade-head'] = async () => writeGlb(`${OUT}/jade-head.glb`, {
   head: await thinPainted(jawed(mesh(J.head, { ...J.BOX, cell: CELL * 0.8, paint: J.paint, aoGain: 0.55 }), J), 0.24, 0.004),
-  ink: await thinPainted([browed(J.lines().reduce(joined, mesh(J.ink, { ...J.BOX, cell: CELL / 2, paint: J.inkPaint })), J), browed(mesh(J.brow, { ...J.BOX, cell: CELL * 0.8, paint: J.browPaint, aoGain: 0.3 }), { browMove: J.padMove })].reduce(joined), 0.4, 0.002),
+  ink: await thinPainted([browed(J.lines().reduce(joined, mesh(J.ink, { ...J.BOX, cell: CELL / 2, paint: J.inkPaint })), J), browed(mesh(J.brow, { ...J.BOX, cell: CELL * 0.6, paint: J.browPaint, aoGain: 0.2 }), { browMove: J.padMove })].reduce(joined), 0.3, 0.001),
 });
 PARTS['jade-body'] = async () => {
   const { block, chest, ruff } = JB.parts();

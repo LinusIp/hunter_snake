@@ -26,7 +26,7 @@ const over = (x, y, z) => shell(x, y, Math.max(z, -0.46), y - SEAM + 0.03) - 0.0
 const lerp = (L) => (u) => { let i = 1; while (i < L.length - 1 && u > L[i][0]) i++; const [a, b] = [L[i - 1], L[i]]; return mix(a[1], b[1], Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); };
 // both hang from the front edge of the block that wears them, as if from the plate above
 // the collar: solid gold, a point in the middle and its ends curling down by the cords
-const COLLAR = [[0, 0.1], [0.04, 0.05], [0.23, -0.38], [0.34, -0.42], [0.46, -0.24], [0.6, -0.16], [0.74, -0.3]];
+const COLLAR = [[0, 0.1], [0.04, 0.05], [0.23, -0.4], [0.34, -0.47], [0.46, -0.24], [0.6, -0.16], [0.74, -0.3]];
 const collar = (x, y, z) => {
   const u = round(x, y);
   const h = over(x, y, z);

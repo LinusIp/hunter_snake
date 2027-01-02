@@ -25,7 +25,7 @@ const WING: Blade[] = [
   blade(1, [0, 0.08, 0.2], [[50, 103], [54, 101], [58, 101], [66, 104]], [[50, 103], [53.5, 107.3], [58.5, 108.8], [62.5, 107.5], [66, 104]]),
   blade(1, [0, 0.04, 0.12], [[58, 110.5], [61, 107], [64.5, 105.5], [70, 105.5]], [[58, 110.5], [61.5, 113], [66, 112.5], [69.5, 110], [70, 105.5]]),
   // the bud of light at the wing's knuckle
-  blade(0, [1, 1, 1], [[45.5, 44], [41.5, 51], [40.8, 57], [44, 63], [50, 69]], [[45.5, 44], [49.5, 50], [53, 58.5], [54.5, 65.5], [50, 69]]),
+  blade(0, [0.6, 1, 1], [[45.5, 44], [41.5, 51], [40.8, 57], [44, 63], [50, 69]], [[45.5, 44], [49.5, 50], [53, 58.5], [54.5, 65.5], [50, 69]]),
 ];
 const ARM: { up: Pt[]; lo: Pt[] } = {
   up: flat([[43.5, 63.5], [48, 66], [53, 69.2], [57.7, 73], [60, 78.5], [60.8, 87.7], [63, 94.6], [67, 99], [71.5, 102.5], [76, 104.5]]),
@@ -61,26 +61,19 @@ function arm(): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-function feathers(): THREE.BufferGeometry {
-  const g = blades(WING, 0.034, (x, y, h) => [x, y, 0.1 - h], 1);
-  const tone = g.attributes.tone as THREE.BufferAttribute;
-  for (let i = tone.count - tone.count / WING.length; i < tone.count; i++) tone.setXYZ(i, 1, 0, 1); // the bud is all light
-  return g;
-}
-export const jadeWing = (): [THREE.BufferGeometry, THREE.BufferGeometry] => [geo('jade-wing', feathers), geo('jade-arm', arm)];
+export const jadeWing = (): [THREE.BufferGeometry, THREE.BufferGeometry] => [geo('jade-wing', () => blades(WING, 0.034, (x, y, h) => [x, y, 0.1 - h], 1)), geo('jade-arm', arm)];
 
 // ------------------------------------------------------------------ the plume: a curl of pale leaves, its tip a thin blade
-/** pixels round the tail's end: x aside, y back along the tail */
-const tuft = (l: number, t: Blade['t'], up: Pt[], lo: Pt[]): Blade => ({ l, t, up: up.map(([x, y]) => [x * PX, y * PX]), lo: lo.map(([x, y]) => [x * PX, y * PX]) });
+/** pixels round the tail's end: x to the card's right, y back along the tail */
+const tuft = (l: number, t: Blade['t'], up: Pt[], lo: Pt[]): Blade => ({ l, t, up: up.map(([x, y]) => [-x * PX, y * PX]), lo: lo.map(([x, y]) => [-x * PX, y * PX]) });
 const PLUME: Blade[] = [
-  tuft(0, [0.45, 0.75, 1], [[1, 17], [-0.3, 12], [-1.6, 6], [-1.5, 0]], [[1, 17], [1.8, 11], [2.3, 5], [1.5, 0]]),
-  tuft(1, [0.5, 0.95, 1], [[-2.6, 9.5], [-5.2, 6], [-5.5, 2], [-3.5, -3]], [[-2.6, 9.5], [0.5, 6], [1.2, 2], [1.5, -3]]),
-  tuft(1, [0.3, 0.7, 0.9], [[2.8, 7], [0.2, 4.5], [-0.8, 1], [-1, -3]], [[2.8, 7], [4.4, 3], [4, -0.5], [2.5, -3]]),
-  tuft(0, [0.1, 0.4, 0.7], [[6, 1], [3.6, 0.5], [1.5, -1.5], [0, -4]], [[6, 1], [6, -2], [4, -4], [1, -5]]),
+  tuft(0, [0.5, 0.75, 1], [[1.6, 14.5], [0.5, 9], [-0.4, 4], [0, -3]], [[1.6, 14.5], [2.3, 9], [2.9, 4], [2.5, -3]]),
+  tuft(2, [0.6, 1, 1], [[-1.3, 6.6], [-4, 4.6], [-4.8, 0], [-3.4, -6]], [[-1.3, 6.6], [1.5, 4.2], [2.3, 0], [2, -6]]),
+  tuft(1, [0.3, 0.6, 0.8], [[5.4, 2], [3.2, 1.4], [1.5, -1.5], [0.5, -6]], [[5.4, 2], [6, -1], [4.8, -3.8], [2, -6.5]]),
 ];
 export const jadePlume = () => geo('jade-plume', () => {
   const place = (x: number, y: number, h: number): [number, number, number] => [x, h - 0.05, y];
-  const back = PLUME.slice(0, 3).map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.9, y * 0.85]), lo: b.lo.map(([x, y]) => [-x * 0.9, y * 0.85]) }));
+  const back = PLUME.map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.9, y * 0.85]), lo: b.lo.map(([x, y]) => [-x * 0.9, y * 0.85]) }));
   return mergeGeometries([blades(PLUME, 0.045, place), blades(back, 0.04, (x, y, h) => place(x, y, h - 0.09))])!;
 });
 
@@ -91,8 +84,8 @@ function onHead(x: number, y: number, axis: 'x' | 'z', v: number): THREE.Vector3
   const b = FACE(new THREE.Vector3(...at(x, y, 40)));
   return a.lerp(b, (v - a[axis]) / (b[axis] - a[axis]));
 }
-/** a leaf from its two edges (x, y, x, y) at stations from quill to tip, its middle on a plane; `lean` turns its outer edge back */
-function leaf(t0: number, t1: number, axis: 'x' | 'z', on: (k: number) => number, edges: [number, number, number, number][], lean = 0): Leaf {
+/** a leaf from its two edges (x, y, x, y) at stations from quill to tip, its middle on a plane; `lean` turns its outer edge back, `dark` shades its first half */
+function leaf(t0: number, t1: number, axis: 'x' | 'z', on: (k: number) => number, edges: [number, number, number, number][], lean = 0, dark = 0): Leaf {
   const st = edges.map(([x1, y1, x2, y2], i) => {
     const k = i / (edges.length - 1);
     const c = onHead((x1 + x2) / 2, (y1 + y2) / 2, axis, on(k));
@@ -101,14 +94,14 @@ function leaf(t0: number, t1: number, axis: 'x' | 'z', on: (k: number) => number
     w.z = w.length() * lean;
     return [c.x, c.y, c.z, w.x, w.y, w.z];
   });
-  return [t0, t1, 0, st];
+  return [t0, t1, dark, st];
 }
 export const jadeCrest = () => geo('jade-crest', () => {
   // their quills run together into the forehead
-  const main = leaf(0.72, 0.72, 'x', () => 0, [[121.7, 66, 122.3, 66], [119, 58.5, 122.6, 58.5], [113, 51.5, 121.8, 51], [106, 43, 119.3, 42], [102.3, 35.5, 115.5, 33.5], [103, 29, 110.5, 27.5], [105, 24.5, 106.8, 24], [105.7, 22.5, 105.7, 22.5]]);
-  const right = leaf(0.95, 0.95, 'x', () => -0.08, [[121.9, 66, 122.5, 66], [120.5, 57, 124.2, 56.5], [118.5, 48, 124.2, 46.5], [117, 41, 121, 39.5], [117.3, 35.5, 117.3, 35.5]]);
-  const left = leaf(0.5, 0.5, 'x', (k) => 0.03 + 0.06 * k, [[121.4, 66, 122, 66], [117, 57.8, 120, 57], [110, 50, 115.5, 47.5], [102.5, 43.5, 108.5, 40.5], [96.8, 38.2, 101.5, 35.7], [94.8, 35, 96.6, 34], [94.2, 33, 94.2, 33]]);
-  const low = leaf(0.25, 0.25, 'x', (k) => 0.05 + 0.13 * k, [[121.2, 66, 121.8, 66], [115.5, 58.3, 118.5, 57], [107, 51.5, 112.5, 48.5], [99.5, 45, 104.5, 42], [95.3, 40.2, 98.6, 38], [94, 36.5, 94, 36.5]]);
+  const main = leaf(0.78, 0.78, 'x', () => 0, [[121, 66, 123, 66], [118.6, 58.5, 123.4, 58.5], [113, 51.5, 121.8, 51], [106, 43, 119.3, 42], [102.3, 35.5, 115.5, 33.5], [103, 29, 110.5, 27.5], [105, 24.5, 106.8, 24], [105.7, 22.5, 105.7, 22.5]], 0, 0.5);
+  const right = leaf(0.95, 0.95, 'x', () => -0.08, [[121.4, 66, 123.2, 66], [120.5, 57, 124.6, 56.5], [118.5, 48, 124.2, 46.5], [117, 41, 121, 39.5], [117.3, 35.5, 117.3, 35.5]]);
+  const left = leaf(0.5, 0.5, 'x', (k) => 0.09 * k, [[120.6, 66, 122.4, 66], [116.8, 58.3, 120.4, 57], [110, 50, 115.5, 47.5], [102.5, 43.5, 108.5, 40.5], [96.8, 38.2, 101.5, 35.7], [94.8, 35, 96.6, 34], [94.2, 33, 94.2, 33]]);
+  const low = leaf(0.25, 0.25, 'x', (k) => 0.01 + 0.17 * k, [[120.4, 66, 122.2, 66], [115.2, 58.8, 118.8, 57], [107, 51.5, 112.5, 48.5], [99.5, 45, 104.5, 42], [95.3, 40.2, 98.6, 38], [94, 36.5, 94, 36.5]]);
   return leaves([main, right, left, low, mirror(left), mirror(low)], (x) => [x * 2, 0.6, -1], 0.04);
 });
 export const jadeEars = () => geo('jade-ears', () => {

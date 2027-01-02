@@ -24,10 +24,11 @@ const dir = (r: number, u: number, n: number): V3 => new THREE.Vector3().addScal
 /** x, y, nearness; width, height, length; where its back faces; and its tail end, when not along its neighbours */
 type Block = [x: number, y: number, n: number, w: number, h: number, l: number, back: V3, along?: V3];
 const BLOCKS: Block[] = [
-  [86.5, 103, -2, 27, 29, 18, [-0.6, 0, -0.8]],
-  [87.5, 117.5, 0, 29, 33, 16.5, [-0.6, 0, -0.8]],
-  [94.5, 131.5, 5, 31, 34, 15.5, [-0.6, 0, -0.8]],
-  [99, 147, 10, 31, 35, 18.5, [-0.6, 0, -0.8], [-0.02, -1, 0.05]],
+  [91, 91, 9, 24, 26, 15, [-0.55, 0.4, -0.75]],
+  [86.5, 103.5, 3, 27, 29, 16, [-0.6, 0, -0.8]],
+  [88.3, 117.5, 2, 29, 33, 16.5, [-0.6, 0, -0.8]],
+  [95, 131.5, 6, 31, 34, 15.5, [-0.6, 0, -0.8]],
+  [98.5, 147, 10, 32, 35, 18.5, [-0.6, 0, -0.8], [0.06, -1, 0.08]],
   [89, 161, 9, 31, 31, 24, [-0.5, 0.6, -0.6], [-0.8, -0.6, -0.1]],
   [65, 161.5, 5, 28, 29, 17, [-0.05, 1, 0.15], [-1, 0, -0.25]],
   [54.5, 155.5, -8, 25, 26, 16, [0, 1, 0.25]],
@@ -42,7 +43,7 @@ const BLOCKS: Block[] = [
 ];
 const TIP: V3 = [19, 109, -70];
 const spots = BLOCKS.map(([x, y, n]) => at(x, y, n));
-const ends = [at(86, 84, -4), ...spots, at(...TIP)];
+const ends = [at(95, 84, 12), ...spots, at(...TIP)];
 const along = (i: number): V3 => new THREE.Vector3(...ends[i + 2]!).sub(new THREE.Vector3(...ends[i]!)).normalize().toArray();
 /** the plume: its run up the card, its face to the viewer */
 const plume = (run: V3, face: V3): [number, number, number, number] => {
@@ -51,7 +52,7 @@ const plume = (run: V3, face: V3): [number, number, number, number] => {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)).toArray();
 };
 
-const HEAD: Pick<Spine, 'head' | 'look'> & { big: number } = { head: [-0.29, 1.902, -0.64], look: [-0.055, -0.064, 0.117], big: 1.33 };
+const HEAD: Pick<Spine, 'head' | 'look'> & { big: number } = { head: [-0.411, 1.862, -0.45], look: [-0.055, -0.064, 0.117], big: 1.358 };
 const skull = new THREE.Matrix4().compose(new THREE.Vector3(...HEAD.head), new THREE.Quaternion().setFromEuler(new THREE.Euler(HEAD.look[1], HEAD.look[0], HEAD.look[2], 'YXZ')), new THREE.Vector3(1, 1, 1).multiplyScalar(HEAD.big)).invert();
 /** from the world into head space */
 export const FACE = (p: THREE.Vector3) => p.applyMatrix4(skull);
@@ -61,6 +62,6 @@ export const HOOK = [72, 106.5] as const;
 export const JADE_POSE: Spine = {
   ...HEAD,
   placed: BLOCKS.map(([, , , w, h, l, back, run], i) => [spots[i]!, dir(...back), run ? dir(...run) : along(i), w * PX, h * PX, l * PX]),
-  hung: [[at(HOOK[0], HOOK[1], -12), [0.1, -1.1, 0], 1], [at(92, 106.5, -22), [0.1, 1.2, 0.1], 1]],
+  hung: [[at(HOOK[0], HOOK[1], -12), [0.1, -1.1, 0], 1], [at(92, 106.5, -22), [0.1, 1.05, -0.08], 1]],
   plume: { at: at(...TIP), q: plume([0, 1, 0], [0.2, 0, 1]), size: 1 },
 };

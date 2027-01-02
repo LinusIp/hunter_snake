@@ -4,6 +4,7 @@ import type { Kin } from './index.ts';
 import { geo, shared, ss } from '../clay.ts';
 import { sculptClay } from '../sculpt.ts';
 import { jadeCrest, jadeEars, jadePlume, jadeWing } from './jade-leaves.ts';
+import { JadeAround } from './jade-around.tsx';
 import { JADE_POSE } from './jade-pose.ts';
 
 const GOLD = '#cfa444';
@@ -55,7 +56,7 @@ function clad(m: THREE.MeshStandardMaterial): void {
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
     // the throat is olive, and turns to mint down the chest
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThroat = clamp(1.25 - 0.5 * (float(gl_InstanceID) + position.z), 0.0, 1.0);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vThroat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThroat = clamp(1.75 - 0.5 * (float(gl_InstanceID) + position.z), 0.0, 1.0);');
     s.fragmentShader = s.fragmentShader.replaceAll('vRegion.r', 'jBelly').replaceAll('vRegion.g', 'jCord')
       .replace('#include <common>', `#include <common>
         varying float vThroat;
@@ -85,14 +86,15 @@ function chestGold(low: boolean): THREE.Material {
 
 export const jade: Kin = {
   horn: () => geo('jade-horn', horn),
-  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3 })),
+  hornMaterial: (low) => shared(`jade-horn-${low}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35 })),
   crest: jadeCrest,
   ears: jadeEars,
   wing: jadeWing,
   plume: jadePlume,
+  Around: JadeAround,
   clad,
   trims: [
-    { part: 'chest', material: chestGold, on: (i, _n, posed) => posed && (i === 2 || i === 3) },
+    { part: 'chest', material: chestGold, on: (i, _n, posed) => posed && (i === 3 || i === 4) },
     { part: 'ruff', material: (low) => shared(`jade-ruff-${low}`, () => sculptClay({ top: '#0f8a62', accent: '#3fd6a4', under: '#14875f', cavity: '#0b4a36' }, { low, bend: true })), on: (i, n, posed) => i >= n - (posed ? 5 : 6) },
   ],
   pose: JADE_POSE,
