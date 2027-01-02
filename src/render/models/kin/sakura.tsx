@@ -100,7 +100,7 @@ const dressing = (low: boolean, play: boolean) => once(`dressing-${low}-${play}`
   bloom([0.37, -0.09, 0.36], [0.75, -0.15, -0.5], 0.3, 0.75, DEEP, 7, low),
   // the far side: the ear's own, seen aslant, and a small pale one at the foot of the horn
   bloom([-0.35, 0.571, -0.15], [-0.5, 0.25, -0.8], 0.25, 0.2, PINK, 9, low),
-  bloom([-0.29, 0.66, -0.02], [-0.1, 0.35, -0.9], 0.17, 0.9, PALE, 7, low),
+  bloom([-0.365, 0.72, 0.09], [-0.1, 0.35, -0.9], 0.18, 0.9, PALE, 7, low),
   ...(play ? [bloom([-0.55, 0.18, 0.1], [-0.85, 0, -0.4], 0.26, 0.5, PINK, 9, low)] : []), // (the card does not show it)
 ]));
 
@@ -128,7 +128,7 @@ const dusk = (m: THREE.MeshStandardMaterial, body: boolean) => {
     own.call(m, s, r);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float skyward = dot(normal, viewMatrix[1].xyz); float creamy = smoothstep(0.3, 0.7, diffuseColor.g);
-      diffuseColor.rgb *= vec3(1.03, 1.0, 1.06) * mix(mix(vec3(0.74, 0.62, 0.7), vec3(0.76, 0.58, 0.68), creamy), vec3(1.0), smoothstep(-0.6, 0.55, skyward));
+      diffuseColor.rgb *= mix(vec3(1.03, 1.0, 1.07), vec3(1.0, 1.0, ${body ? '0.985' : '1.01'}), creamy) * mix(mix(vec3(0.74, 0.62, 0.7), vec3(0.76, 0.58, 0.68), creamy), vec3(1.0), smoothstep(-0.6, 0.55, skyward));
       ${body ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 1.35, 1.25), smoothstep(0.25, 0.9, skyward) * (1.0 - creamy)); // the back pales towards the sky' : 'diffuseColor.rgb *= mix(vec3(0.9, 0.82, 0.86), vec3(1.0), smoothstep(-0.95, 0.0, normal.x)); // and the key light stands on the right'}`)
       // a pale pink light runs round every outline
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -143,25 +143,26 @@ function throat(m: THREE.MeshStandardMaterial): void {
   const own = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUnder; varying float vCurl; varying float vCoral;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n// on its card the last blocks are one smooth curl, with a coral light on its end\nfloat nth = float(gl_InstanceID) * step(0.001, dot(abs(bend.xy), vec2(1.0))); vCurl = smoothstep(7.5, 8.5, nth); vCoral = smoothstep(8.6, 9.6, nth) * smoothstep(12.5, 11.5, nth);\nvUnder = clamp(1.35 - 0.32 * (float(gl_InstanceID) + position.z), 0.0, 1.0);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUnder; varying float vCurl; varying float vCoral; varying float vAlong;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n// on its card the last blocks are one smooth curl, with a coral light on its end\nfloat nth = float(gl_InstanceID) * step(0.001, dot(abs(bend.xy), vec2(1.0))); vCurl = smoothstep(7.5, 8.5, nth); vCoral = smoothstep(8.6, 9.6, nth); vAlong = nth + position.z;\nvUnder = clamp(1.35 - 0.32 * (float(gl_InstanceID) + position.z), 0.0, 1.0);');
     s.fragmentShader = s.fragmentShader.replace('float fine = ', 'float fine = 0.0 * ')
       .replace('smoothstep(-0.160, -0.170, vClayP.y)', 'smoothstep(-0.148, -0.188, vClayP.y)')
       .replace('(smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.8)', '(smoothstep(0.03, 0.0, abs(vClayP.y + 0.165)) * 0.35)')
       .replace('abs(vClayP.y + 0.165)) * 0.85', 'abs(vClayP.y + 0.165)) * 0.0')
-      .replace('#include <common>', '#include <common>\nvarying float vUnder; varying float vCurl; varying float vCoral;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.44, 0.47), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
+      .replace('#include <common>', '#include <common>\nvarying float vUnder; varying float vCurl; varying float vCoral; varying float vAlong;')
+      .replaceAll('gBelly', '(gBelly * (1.0 - vCoral))').replaceAll('#define (gBelly * (1.0 - vCoral))', '#define gBelly')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.9, 0.86, 0.95) * (1.0 + 0.045 * sin(atan(vClayP.y, vClayP.x) * 23.0) + 0.04 * sin(atan(vClayP.y, vClayP.x) * 9.0 + 2.0)), vCurl * (1.0 - gBelly));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.44, 0.47), vUnder * gBelly * smoothstep(-0.95, -0.2, dot(normal, viewMatrix[1].xyz)));')
       .replace('#include <opaque_fragment>', 'outgoingLight *= mix(mix(vec3(0.66, 0.42, 0.52), vec3(0.8, 0.7, 0.68), gBelly), vec3(1.0), max(vCurl * 0.85, smoothstep(0.4, 0.9, vRegion.a)));\n#include <opaque_fragment>')
       .replace('vRegion.b * vec3(0.22, 0.3, 0.26)', 'vRegion.b * (1.0 - vCurl) * mix(vec3(0.24, 0.55, 0.45), vec3(0.1), gBelly)')
-      .replace('rim * 1.1)', 'rim * vRegion.a * vRegion.a) + vec3(0.5, 0.1, 0.06) * vCoral * smoothstep(0.35, 0.85, normal.x * 0.75 + normal.z * 0.55 - abs(normal.y) * 0.5)');
+      .replace('rim * 1.1)', 'rim * vRegion.a * vRegion.a) + vec3(0.4, 0.07, 0.08) * vCoral * smoothstep(1.0, 0.55, length(vec2((vAlong - 10.15) / 0.56, (normal.y - 0.05) / 0.62))) * step(0.0, normal.z)');
   };
   const key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => `${key}-throat2`;
+  m.customProgramCacheKey = () => `${key}-throat5`;
 }
 
 export const sakura: Kin = {
   Head,
-  feathers: { wing: sakuraWing, plume: sakuraPlume, clay: petalClay, shine: { at: GLOW_AT, size: 0.5 * WIDE, material: shine } },
+  feathers: { wing: sakuraWing, plume: sakuraPlume, clay: petalClay, shine: { at: GLOW_AT, size: 0.46 * WIDE, material: shine } },
   finish: (clay, m) => {
     if (clay === 'head') dusk(m, false);
     if (clay === 'body') {

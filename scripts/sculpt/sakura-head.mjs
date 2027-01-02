@@ -74,12 +74,14 @@ export function paint(X, y, z) {
   const soft = mix(0.018, 0.12, Math.max(beside, ss(-0.2, 0.1, z)));
   const low = ss(line + soft, line - soft, y);
   // a deeper rose over the eyes, beside the bridge and at the temples, as if the light came from the brow
-  const over = ss(0.2, 0.33, x) * ss(0.12, 0.26, y) * ss(0.47, 0.33, y) * ss(0.02, -0.12, z);
+  const over = ss(0.2, 0.33, x) * ss(0.12, 0.26, y) * ss(0.41, 0.3, y) * ss(0.02, -0.12, z);
   const beside2 = 0.55 * ss(0.15, 0.19, x) * ss(0.27, 0.21, x) * ss(0.0, 0.1, y) * ss(0.3, 0.2, y) * ss(-0.1, -0.25, z);
   const temple = ss(0.33, 0.44, x) * ss(-0.2, -0.05, z) * ss(0.5, 0.25, y);
   const dusk = Math.max(0.5 * over, 0.4 * beside2, 0.45 * temple, 0.4 * ss(0.05, 0.35, z));
-  const shine = Math.max(ss(0.46, 0.16, Math.hypot(x * 0.8, (y - 0.4) * 1.1, (z + 0.3) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y));
-  return [low, Math.max(deep, dusk), z < -0.2 ? shine : 0];
+  const shine = Math.max(ss(0.46, 0.16, Math.hypot(x * 0.8, (y - 0.4) * 1.1, (z + 0.3) * 0.6)), ss(0.16, 0.12, x) * ss(0.05, 0.0, y),
+    // and along each brow
+    0.85 * ss(0.2, 0.05, Math.hypot((x - 0.31) * 0.8, (y - 0.425) * 1.3, (z + 0.27) * 0.8)));
+  return [low, Math.max(deep, dusk), shine * ss(0, -0.15, z)];
 }
 
 // ------------------------------------------------------------------ the ink: lashes, brow dashes, lips, nostrils

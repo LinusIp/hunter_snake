@@ -6,7 +6,7 @@ import { keeping } from '../sculpt.ts';
 
 export type V3 = [number, number, number];
 /** colours along a petal: [distance from its root 0..1, colour], and the paler colour its rim takes */
-export type Tint = { run: [number, string][]; rim?: string; rib?: number; /** shade in the furrows halfway to the rims */ streak?: number; /** light of its own, for the petals that glow */ lit?: number };
+export type Tint = { run: [number, string][]; rim?: string; rib?: number; /** shade in the furrows halfway to the rims */ streak?: number; /** light of its own, for the petals that glow */ lit?: number; /** a thin line of light along both edges */ edge?: string };
 export interface Petal {
   /** the middle line from root to tip */
   line: V3[];
@@ -40,6 +40,7 @@ export function petal(p: Petal, low = false): THREE.BufferGeometry {
   const face = new THREE.Vector3(...p.face).normalize();
   const stops = p.tint.run.map(([t, c]) => [t, new THREE.Color(c)] as const);
   const rim = new THREE.Color(p.tint.rim ?? p.tint.run.at(-1)![1]);
+  const edge = p.tint.edge ? new THREE.Color(p.tint.edge) : null;
   const size = Math.max(...p.half);
   const thick = Math.min(p.thick ?? 0.03, size * 0.45);
   const P: number[] = [];
@@ -68,6 +69,7 @@ export function petal(p: Petal, low = false): THREE.BufferGeometry {
       const [t1, c1] = stops[Math.min(k + 1, stops.length - 1)]!;
       col.copy(c0).lerp(c1, t1 > t0 ? THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1) : 0);
       col.lerp(rim, Math.max(smooth(a, 0.6, 1) * smooth(t, 0.15, 0.6) * 0.75, smooth(t, 0.9, 1) * 0.5));
+      if (edge && a > 0.8) col.lerp(edge, a === 1 ? 0.95 : 0.3);
       col.multiplyScalar((1 - (p.tint.rib ?? 0.14) * rib * smooth(t, 0.02, 0.2)) * (1 - (a === 0.5 && up > 0 ? (p.tint.streak ?? 0) * (1 - smooth(t, 0.5, 1)) : 0)) * (up < 0 ? 0.9 : 1) * (1 + (p.tint.lit ?? 0)));
       C.push(col.r, col.g, col.b);
     }
@@ -129,9 +131,9 @@ export function petalClay(low: boolean): THREE.Material {
   const m = low ? new THREE.MeshStandardMaterial({ vertexColors: true }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, sheen: 0.2, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffdce6'), specularIntensity: 0.5 });
   m.roughness = 0.5;
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * mix(vec3(1.0, 0.78, 1.05), vec3(1.0, 0.82, 0.8), step(1.0, vColor.r)) * (0.26 + max(0.0, max(vColor.r, vColor.g) - 1.0));');
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * mix(vec3(1.0, 0.78, 1.05), vec3(0.96, 0.95, 1.0), step(1.0, vColor.r)) * (0.26 + 1.6 * max(0.0, max(vColor.r, vColor.g) - 1.0)) + vec3(0.5, 0.28, 0.38) * vColor.r * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);');
   };
-  m.customProgramCacheKey = () => 'sakura-petal';
+  m.customProgramCacheKey = () => 'sakura-petal3';
   return keeping(m);
 }
 /** the same one for all that neither folds nor flaps */
