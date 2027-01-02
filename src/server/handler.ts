@@ -102,13 +102,23 @@ async function loadPlayer(db: D1Like, a: Account, now: number): Promise<{ row: R
   return { row: fresh, progress };
 }
 
-async function savePlayer(db: D1Like, uid: string, p: Progress, now: number, extra: Record<string, unknown> = {}): Promise<void> {
+/** Another device changed this save between our reading and our writing it. */
+class Stale extends Error {}
+/** D1 tells the number of changed rows in `meta`. */
+const unchanged = (r: unknown): boolean => {
+  const o = r as { changes?: number; meta?: { changes?: number } } | null;
+  return (o?.meta?.changes ?? o?.changes) === 0;
+};
+
+/** Saves over exactly the progress that was read, never over somebody else's newer one. */
+async function savePlayer(db: D1Like, row: Row, p: Progress, now: number, extra: Record<string, unknown> = {}): Promise<void> {
   const cols = Object.keys(extra);
   const sets = ['progress = ?', 'stars = ?', 'score = ?', 'updated = ?', ...cols.map((c) => `${c} = ?`)].join(', ');
-  await db
-    .prepare(`UPDATE players SET ${sets} WHERE uid = ?`)
-    .bind(JSON.stringify(p), totalStars(p), totalScore(p), now, ...cols.map((c) => extra[c]), uid)
+  const done = await db
+    .prepare(`UPDATE players SET ${sets} WHERE uid = ? AND progress = ?`)
+    .bind(JSON.stringify(p), totalStars(p), totalScore(p), now, ...cols.map((c) => extra[c]), row.uid, row.progress)
     .run();
+  if (unchanged(done)) throw new Stale();
 }
 
 const ach = (list: Achievement[]) => list.map(({ id, name, icon, coins }) => ({ id, name, icon, coins }));
@@ -197,6 +207,18 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
     }
   }
 
+  // two devices on one account: whoever comes second starts again from the newer save
+  for (let tries = 0; tries < 5; tries++) {
+    try {
+      return await act(req, db, path, a, body, now);
+    } catch (e) {
+      if (!(e instanceof Stale)) throw e;
+    }
+  }
+  return fail('Your save is busy on another device. Try again in a moment.', 503);
+}
+
+async function act(req: Request, db: D1Like, path: string, a: Account, body: Record<string, unknown>, now: number): Promise<Response> {
   const { row, progress } = await loadPlayer(db, a, now);
   // the browser says which time zone it's in, so quests and the streak roll over at the player's own midnight
   const tz = req.headers.get('x-tz');
@@ -204,7 +226,7 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
 
   switch (`${req.method} ${path}`) {
     case 'GET me':
-      if (rollDay(progress, now)) await savePlayer(db, a.uid, progress, now);
+      if (rollDay(progress, now)) await savePlayer(db, row, progress, now);
       return json({ profile: profile(row, a, row.migrated === 1), progress });
 
     case 'POST migrate': {
@@ -213,7 +235,7 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       const fresh = progress.stats.runs === 0 && progress.owned.length <= newProgress().owned.length;
       const next = fresh ? capMigrated(body.progress) : progress;
       if (fresh) rollDay(next, now);
-      await savePlayer(db, a.uid, next, now, { migrated: 1 });
+      await savePlayer(db, row, next, now, { migrated: 1 });
       return json({ profile: profile(row, a, true), progress: next });
     }
 
@@ -246,24 +268,27 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       }
       run.stars = serverStars(level, run);
       const out = challenge ? applyChallenge(progress, run, challengeDay(run.levelId), now) : applyResult(progress, run, !!level.boss_level, now);
-      const stmts = [
-        db.prepare(`UPDATE players SET progress = ?, stars = ?, score = ?, updated = ?, last_result_at = ?, day = ?, day_results = ? WHERE uid = ?`)
-          .bind(JSON.stringify(progress), totalStars(progress), totalScore(progress), now, now, day, dayResults + 1, a.uid),
-      ];
+      // one transaction, and every part of it asks for the save as it was read: all of it counts, or none of it
+      const mine = `WHERE EXISTS (SELECT 1 FROM players WHERE uid = ? AND progress = ?)`;
+      const stmts: D1Stmt[] = [];
       if (run.won) {
         stmts.push(
           challenge
-            ? db.prepare(`INSERT INTO daily_scores (day, uid, score, time_ms, at) VALUES (?, ?, ?, ?, ?)
+            ? db.prepare(`INSERT INTO daily_scores (day, uid, score, time_ms, at) SELECT ?, ?, ?, ?, ? ${mine}
               ON CONFLICT(day, uid) DO UPDATE SET score = excluded.score, time_ms = excluded.time_ms, at = excluded.at WHERE excluded.score > daily_scores.score`)
-              .bind(challengeDay(run.levelId), a.uid, run.score, run.timeMs, now)
-            : db.prepare(`INSERT INTO level_scores (level, uid, score, time_ms, at) VALUES (?, ?, ?, ?, ?)
+              .bind(challengeDay(run.levelId), a.uid, run.score, run.timeMs, now, a.uid, row.progress)
+            : db.prepare(`INSERT INTO level_scores (level, uid, score, time_ms, at) SELECT ?, ?, ?, ?, ? ${mine}
             ON CONFLICT(level, uid) DO UPDATE SET score = excluded.score, time_ms = excluded.time_ms, at = excluded.at WHERE excluded.score > level_scores.score`)
-            .bind(level.id, a.uid, run.score, run.timeMs, now),
-          db.prepare(`INSERT INTO weekly (week, uid, score) VALUES (?, ?, ?) ON CONFLICT(week, uid) DO UPDATE SET score = weekly.score + excluded.score`)
-            .bind(isoWeek(now), a.uid, run.score),
+            .bind(level.id, a.uid, run.score, run.timeMs, now, a.uid, row.progress),
+          db.prepare(`INSERT INTO weekly (week, uid, score) SELECT ?, ?, ? ${mine} ON CONFLICT(week, uid) DO UPDATE SET score = weekly.score + excluded.score`)
+            .bind(isoWeek(now), a.uid, run.score, a.uid, row.progress),
         );
       }
-      await db.batch(stmts);
+      stmts.push(
+        db.prepare(`UPDATE players SET progress = ?, stars = ?, score = ?, updated = ?, last_result_at = ?, day = ?, day_results = ? WHERE uid = ? AND progress = ?`)
+          .bind(JSON.stringify(progress), totalStars(progress), totalScore(progress), now, now, day, dayResults + 1, a.uid, row.progress),
+      );
+      if (unchanged((await db.batch(stmts)).at(-1))) throw new Stale();
       return json({ progress, achievements: ach(out.achievements), outcome: { coins: out.coins, stars: run.stars }, habits: out.habits });
     }
 
@@ -272,7 +297,7 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       const r = typeof body.bundleId === 'string' ? buyBundle(progress, body.bundleId) : typeof body.itemId === 'string' ? buyItem(progress, body.itemId, now) : null;
       if (!r) return fail('Nothing to buy');
       if (!r.ok) return fail({ coins: 'Not enough coins', owned: 'You already own that', not_for_sale: 'That is not for sale', unknown: 'Unknown item' }[r.error], 409);
-      await savePlayer(db, a.uid, progress, now);
+      await savePlayer(db, row, progress, now);
       return json({ progress, achievements: ach(r.achievements) });
     }
 
@@ -281,21 +306,21 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       const id = body.id === null ? null : typeof body.id === 'string' ? body.id : undefined;
       if (!['skin', 'hat', 'trail'].includes(kind) || id === undefined) return fail('Bad equip');
       if (!equip(progress, kind, id)) return fail('You do not own that', 403);
-      await savePlayer(db, a.uid, progress, now);
+      await savePlayer(db, row, progress, now);
       return json({ progress });
     }
 
     case 'POST daily': {
       const r = claimDaily(progress, now);
       if (!r.ok) return fail('Already claimed today. Come back tomorrow!', 409);
-      await savePlayer(db, a.uid, progress, now);
+      await savePlayer(db, row, progress, now);
       return json({ progress, achievements: ach(r.achievements) });
     }
 
     case 'POST reroll': {
       // one free swap a day
       if (!rerollQuest(progress, Number(body.index), now)) return fail("You've already swapped a quest today.", 409);
-      await savePlayer(db, a.uid, progress, now);
+      await savePlayer(db, row, progress, now);
       return json({ progress });
     }
 
@@ -303,14 +328,14 @@ export async function handle(req: Request, env: Env, deps: Deps = {}): Promise<R
       // warm a clutch, hatch it, pick a companion, or trade shards for an egg
       const r = nestAction(progress, body as unknown as NestAction, now);
       if (!r.ok) return fail(NEST_ERRORS[r.error], 409);
-      await savePlayer(db, a.uid, progress, now);
+      await savePlayer(db, row, progress, now);
       return json({ progress });
     }
 
     case 'POST story': {
       // which story cutscenes have been watched: cosmetic, known ids only
       if (!Array.isArray(body.seen) || body.seen.length > 100) return fail('Bad story');
-      if (markSeen(progress, body.seen)) await savePlayer(db, a.uid, progress, now);
+      if (markSeen(progress, body.seen)) await savePlayer(db, row, progress, now);
       return json({ progress });
     }
 

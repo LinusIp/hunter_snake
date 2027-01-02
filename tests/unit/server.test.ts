@@ -20,11 +20,7 @@ function fakeD1(): D1Like {
   });
   return {
     prepare: (sql) => stmt(sql),
-    batch: async (list) => {
-      const out = [];
-      for (const s of list) out.push(await s.run());
-      return out;
-    },
+    batch: (list) => Promise.all(list.map((s) => s.run())), // all in one go: D1 runs a batch as one transaction
   };
 }
 
@@ -118,6 +114,40 @@ describe('api', () => {
     expect(eq.body.progress.equipped.skin).toBe('moss');
     expect((await call('u1', 'POST', 'equip', { kind: 'skin', id: 'galaxy' })).status).toBe(403);
     expect((await call('u1', 'POST', 'buy', { itemId: 'hunterking' })).status).toBe(409);
+  });
+
+  it('two devices at the same moment keep both changes', async () => {
+    await call('u1', 'GET', 'me');
+    const before = (await call('u1', 'GET', 'me')).body.progress;
+    const [result, daily, equip] = await Promise.all([
+      call('u1', 'POST', 'result', winRun(1)),
+      call('u1', 'POST', 'daily'),
+      call('u1', 'POST', 'story', { seen: ['intro'] }),
+    ]);
+    expect([result.status, daily.status, equip.status]).toEqual([200, 200, 200]);
+    const after = (await call('u1', 'GET', 'me')).body.progress;
+    expect(after.levels['1'].stars).toBeGreaterThan(0);
+    expect(after.daily.streak).toBe(1);
+    expect(after.story.seen).toContain('intro');
+    expect(after.coins - before.coins).toBe(after.stats.coinsEarned - before.stats.coinsEarned);
+  });
+
+  it('two devices buying at once pay once', async () => {
+    const coins = (await call('u1', 'GET', 'me')).body.progress.coins;
+    const both = await Promise.all([call('u1', 'POST', 'buy', { itemId: 'moss' }), call('u1', 'POST', 'buy', { itemId: 'moss' })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    const p = (await call('u1', 'GET', 'me')).body.progress;
+    expect(p.owned.filter((id: string) => id === 'moss')).toHaveLength(1);
+    expect(p.coins).toBeLessThan(coins);
+  });
+
+  it('one run sent twice counts once on the weekly board', async () => {
+    await call('u1', 'GET', 'me');
+    const run = winRun(1);
+    const both = await Promise.all([call('u1', 'POST', 'result', run), call('u1', 'POST', 'result', run)]);
+    expect(both.filter((r) => r.status === 200)).toHaveLength(1);
+    const board = await call('u1', 'GET', 'leaderboard?board=weekly');
+    expect(JSON.stringify(board.body)).toContain(`"value":${run.score}`);
   });
 
   it('guests must sign in with Google to buy', async () => {

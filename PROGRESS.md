@@ -46,9 +46,10 @@ Plan and rules: `docs/retention.md`.
 
 ## New art and fixes (done)
 - All 11 worlds rebuilt as one system (`src/render/worlds/`); each heals as its levels are cleared. Sculpted Dragon and Phoenix; four more dragons are held back in `DRAFTS` (`src/shared/catalog.ts`). Story scenes use the game's own models.
+- The dragons weigh about as much as the classic snake at low quality, which phones get by default (60-68 draws a frame against 56), and about 40% more triangles at high. Not timed on a real phone.
 - Four cameras (`src/render/cameras.ts`): chase, free (mouse drag turns it, wheel zooms), flat from above, and the whole board turning with the snake. C or 1-4 in play, or the pause menu. Chase and turning steer with left/right only; free steers by what you see. Two-finger gestures are not checked on a real phone.
 - The play camera shows every cell on wide windows; the nearest two rows used to be below the screen edge.
-- Changes to the save are sent one at a time, so they can't undo each other. Two devices playing one account at the same moment can still overwrite each other.
+- Changes to the save are sent one at a time, so they can't undo each other. The server only saves over the progress it read, and starts again from the newer save otherwise, so two devices on one account keep both changes.
 
 ## Deployment
 - Cloudflare Pages project `hunter-snake` (GitHub integration, production branch `main`) and D1 `hunter-snake-db` (bound as `DB`) exist.
