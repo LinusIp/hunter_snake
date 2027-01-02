@@ -349,10 +349,11 @@ const SPAN = 1.5;
 /** A unit eyeball looking down -z whose front (up to `SPAN` radians off the gaze) carries the painting; on a lens
  *  the painting lies flat across it instead, its right-hand side towards the nose. */
 const balls: (THREE.BufferGeometry | undefined)[] = [];
-export function eyeBall(lens = false): THREE.BufferGeometry {
-  const hit = balls[+lens];
+export function eyeBall(lens = false, low = false): THREE.BufferGeometry {
+  const key = +lens + 2 * +low;
+  const hit = balls[key];
   if (hit) return hit;
-  const g = (balls[+lens] = new THREE.SphereGeometry(1, 40, 28));
+  const g = (balls[key] = low ? new THREE.SphereGeometry(1, 20, 12) : new THREE.SphereGeometry(1, 40, 28));
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position as THREE.BufferAttribute;
   const uv = g.attributes.uv as THREE.BufferAttribute;

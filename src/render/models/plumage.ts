@@ -14,9 +14,11 @@ function along(pts: Pt[], n: number): THREE.Vector2[] {
 }
 /** Columns across a blade: the rolled rim, the swell, and a fine groove for the midrib. */
 const COLS = [-1, -0.965, -0.86, -0.5, -0.09, 0, 0.09, 0.5, 0.86, 0.965, 1];
-const ROWS = 16;
+/** and what low quality makes do with */
+const FEW = [-1, -0.7, 0, 0.7, 1];
 /** Builds thick, rounded blades from their traced outlines; `at` places a blade's point (x, y, height) in the mesh. */
-function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0): THREE.BufferGeometry {
+function blades(list: Blade[], thick: number, at: (x: number, y: number, h: number) => V, root = 0, low = false): THREE.BufferGeometry {
+  const ROWS = low ? 7 : 16;
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -49,9 +51,10 @@ function blades(list: Blade[], thick: number, at: (x: number, y: number, h: numb
     const up = along([...b.up].reverse(), ROWS);
     const lo = along([...b.lo].reverse(), ROWS);
     // both callers map (x, y, height) onto a left-handed frame, so a clockwise outline is the one facing out
-    const flip = (up[8]!.x - lo[8]!.x) * (up[16]!.y - up[0]!.y) - (up[8]!.y - lo[8]!.y) * (up[16]!.x - up[0]!.x) > 0;
+    const half = ROWS >> 1;
+    const flip = (up[half]!.x - lo[half]!.x) * (up[ROWS]!.y - up[0]!.y) - (up[half]!.y - lo[half]!.y) * (up[ROWS]!.x - up[0]!.x) > 0;
     for (const face of [1, -1]) {
-      const cols = face > 0 ? COLS : [-1, -0.9, 0, 0.9, 1];
+      const cols = face > 0 ? (low ? FEW : COLS) : low ? [-1, 0, 1] : [-1, -0.9, 0, 0.9, 1];
       const base = P.length / 3;
       for (let u = 0; u <= ROWS; u++) {
         // rows crowd towards the tip, where the outline turns
@@ -62,7 +65,7 @@ function blades(list: Blade[], thick: number, at: (x: number, y: number, h: numb
         // clay has no razor edges: a little roundness all along, and a blunt rounded tip
         const ax = up[Math.min(ROWS, f + 1)]!.clone().add(lo[Math.min(ROWS, f + 1)]!).sub(up[Math.max(0, f - 1)]!).sub(lo[Math.max(0, f - 1)]!).normalize();
         const pad = 0.013 * Math.sqrt(1 - t ** 12);
-        const side = Math.sign(ax.x * (lo[8]!.y - up[8]!.y) - ax.y * (lo[8]!.x - up[8]!.x)) * pad;
+        const side = Math.sign(ax.x * (lo[half]!.y - up[half]!.y) - ax.y * (lo[half]!.x - up[half]!.x)) * pad;
         e1.x += ax.y * side; e1.y -= ax.x * side;
         e2.x -= ax.y * side; e2.y += ax.x * side;
         const wide = e1.distanceTo(e2);
@@ -144,18 +147,18 @@ export const plumeHalo = () => geo('plumage-tail-halo', () => halo(PLUME.filter(
 export const haloMat = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 
 /** A wing in its own plane (x out, y up), shoulder at the origin, face to -z (forward); the far one is its partly turned twin. */
-export const featherWing = (far = false) => geo(`plumage-wing-${far}`, () => blades(far ? WING_FAR : WING, 0.03, (x, y, h) => [x, y, 0.1 - h], 1));
+export const featherWing = (far = false, low = false) => geo(`plumage-wing-${far}-${low}`, () => blades(far ? WING_FAR : WING, 0.03, (x, y, h) => [x, y, 0.1 - h], 1, low));
 /** The arm along the wing's leading edge: squarish and ringed at the shoulder, red and smooth up to its hooked point. */
-export const wingArm = (far = false) => geo(`plumage-arm-${far}`, () => {
+export const wingArm = (far = false, low = false) => geo(`plumage-arm-${far}-${low}`, () => {
   const A = far ? ARM_FAR : ARM;
   const N = 200;
   const up = along([...A.up].reverse(), N);
   const lo = along([...A.lo].reverse(), N);
   const seams = far ? [0.17, 0.27, 0.36, 0.47] : [0.1, 0.24, 0.35, 0.46];
-  const ts = Array.from({ length: 41 }, (_, i) => i / 40).filter((t) => seams.every((s) => Math.abs(s - t) > 0.014));
-  for (const s of seams) ts.push(s - 0.012, s - 0.004, s, s + 0.004, s + 0.012);
+  const ts = Array.from({ length: low ? 13 : 41 }, (_, i) => i / (low ? 12 : 40)).filter((t) => seams.every((s) => Math.abs(s - t) > 0.014));
+  if (!low) for (const s of seams) ts.push(s - 0.012, s - 0.004, s, s + 0.004, s + 0.012);
   ts.sort((a, b) => a - b);
-  const M = 18;
+  const M = low ? 8 : 18;
   const P: number[] = [];
   const C: number[] = [];
   const I: number[] = [];
@@ -201,7 +204,7 @@ const TRACED: Record<string, Leaf> = {
   A: [0.5, 0, 0, [[0.147, 0.418, -0.45, -0.001, 0.004, 0], [0.209, 0.49, -0.37, -0.041, 0.032, 0.03], [0.292, 0.593, -0.2, -0.074, 0.073, 0.05], [0.367, 0.671, 0.04, -0.08, 0.117, 0.06], [0.442, 0.73, 0.25, -0.07, 0.125, 0.06], [0.502, 0.805, 0.41, -0.065, 0.112, 0.05], [0.543, 0.897, 0.51, -0.065, 0.077, 0.035], [0.539, 0.978, 0.56, -0.049, 0.035, 0.015], [0.511, 1.017, 0.575, -0.031, 0.001, 0.005], [0.501, 1.049, 0.58, 0, 0, 0]]],
   B: [0.3, 0, 0, [[0.143, 0.417, -0.46, 0, 0.003, 0], [0.225, 0.463, -0.4, -0.004, 0.031, 0.025], [0.324, 0.509, -0.27, -0.009, 0.058, 0.04], [0.397, 0.517, -0.07, -0.043, 0.081, 0.05], [0.487, 0.528, 0.1, -0.064, 0.07, 0.05], [0.549, 0.56, 0.25, -0.048, 0.041, 0.04], [0.582, 0.594, 0.34, -0.024, 0.015, 0.015], [0.588, 0.599, 0.35, -0.014, 0.011, 0.005], [0.592, 0.61, 0.37, 0, 0, 0]]],
   C: [0.76, 0.68, 0.14, [[0.027, 0.516, -0.1, -0.001, 0.02, 0], [0.066, 0.628, 0.02, -0.059, 0.037, 0.04], [0.146, 0.734, 0.16, -0.066, 0.049, 0.05], [0.225, 0.819, 0.29, -0.076, 0.039, 0.05], [0.287, 0.889, 0.38, -0.049, 0.02, 0.03], [0.296, 0.924, 0.425, -0.022, 0.01, 0.01], [0.298, 0.945, 0.44, 0, 0, 0]]],
-  D: [0.95, 0.76, 0.3, [[0.087, 0.529, -0.24, 0, 0.02, 0], [0.113, 0.615, -0.18, -0.039, 0.032, 0.025], [0.173, 0.712, -0.09, -0.05, 0.03, 0.035], [0.235, 0.786, 0, -0.055, 0.024, 0.035], [0.271, 0.819, 0.07, -0.03, 0.015, 0.02], [0.304, 0.824, 0.04, -0.012, 0.005, 0.005], [0.31, 0.834, 0.05, 0, 0, 0]]],
+  D: [0.95, 0.76, 0.3, [[0.087, 0.529, -0.24, 0, 0.02, 0], [0.113, 0.615, -0.18, -0.039, 0.032, 0.025], [0.173, 0.712, -0.09, -0.05, 0.03, 0.035], [0.235, 0.786, 0, -0.055, 0.024, 0.035], [0.272, 0.822, 0.06, -0.03, 0.015, 0.02], [0.298, 0.85, 0.11, -0.012, 0.005, 0.008], [0.306, 0.862, 0.13, 0, 0, 0]]],
   E: [1, 0.8, 0.32, [[-0.031, 0.538, -0.12, -0.04, 0.017, 0], [-0.066, 0.653, 0, -0.107, 0.017, 0.02], [-0.034, 0.752, 0.08, -0.137, 0.023, 0.03], [0.014, 0.836, 0.19, -0.149, 0.034, 0.04], [0.074, 0.923, 0.3, -0.143, 0.036, 0.05], [0.12, 1, 0.42, -0.101, 0.019, 0.04], [0.144, 1.067, 0.5, -0.045, 0.006, 0.02], [0.147, 1.085, 0.52, -0.028, 0.004, 0.01], [0.152, 1.109, 0.53, 0, 0, 0]]],
   F: [1, 0.95, 0, [[-0.138, 0.692, 0.05, -0.043, 0.008, 0], [-0.155, 0.838, 0.25, -0.049, 0.003, 0.01], [-0.154, 0.919, 0.37, -0.036, 0.007, 0.01], [-0.153, 0.957, 0.425, -0.016, 0.004, 0.005], [-0.15, 0.976, 0.44, 0, 0, 0]]],
   G: [1, 0.85, 0, [[-0.154, 0.527, -0.15, -0.033, 0.006, 0], [-0.192, 0.609, -0.05, -0.042, -0.002, -0.01], [-0.211, 0.698, 0.06, -0.034, 0.001, -0.015], [-0.209, 0.792, 0.18, -0.03, -0.009, -0.01], [-0.21, 0.828, 0.23, -0.011, 0.003, -0.005], [-0.207, 0.847, 0.24, 0, 0, 0]]],
@@ -212,16 +215,10 @@ const TRACED: Record<string, Leaf> = {
   e3: [0.32, 0.02, 0, [[0.38, 0.082, 0.21, 0.003, 0.025, 0], [0.503, 0.031, 0.33, -0.002, 0.066, 0.012], [0.59, 0.024, 0.42, -0.001, 0.069, 0.012], [0.644, 0.035, 0.5, -0.01, 0.038, 0.012], [0.67, 0.05, 0.54, -0.007, 0.013, 0.005], [0.686, 0.054, 0.55, 0, 0, 0]]],
   e4: [0.25, 0, 0, [[0.38, -0.008, 0.189, 0.003, 0.025, 0], [0.468, -0.073, 0.3, 0.007, 0.071, 0], [0.532, -0.1, 0.37, -0.008, 0.045, 0], [0.56, -0.12, 0.42, -0.005, 0.017, 0], [0.579, -0.122, 0.43, 0, 0, 0]]],
   e5: [0, 0.05, 0, [[0.3, 0.29, 0.354, -0.001, 0.021, 0], [0.384, 0.359, 0.42, -0.035, 0.043, 0.015], [0.428, 0.402, 0.49, -0.03, 0.018, 0.01], [0.444, 0.414, 0.52, 0, 0, 0]]],
-  // behind, out of the concept's sight: a second row that closes the flame from the back
-  k0: [0.5, 0.05, 0, [[0, 0.44, -0.2, 0.02, 0, 0], [0.02, 0.56, 0.02, 0.1, 0, 0], [0.04, 0.68, 0.26, 0.12, 0, 0], [0.06, 0.78, 0.46, 0.07, 0, 0], [0.07, 0.82, 0.6, 0, 0, 0]]],
-  k1: [0.5, 0, 0, [[0.08, 0.43, -0.16, 0.01, 0.01, 0], [0.16, 0.51, 0.02, 0.07, 0.03, 0], [0.24, 0.58, 0.22, 0.09, 0.05, 0], [0.31, 0.64, 0.38, 0.05, 0.03, 0], [0.34, 0.68, 0.5, 0, 0, 0]]],
-  k2: [0.45, 0, 0, [[0, 0.43, -0.02, 0.02, 0, 0], [0.01, 0.5, 0.16, 0.09, 0, 0], [0.01, 0.55, 0.34, 0.09, 0, 0], [0, 0.57, 0.48, 0.04, 0, 0], [0, 0.57, 0.56, 0, 0, 0]]],
 };
 // --- end of traced leaves
-/** Thick soft clay leaves: rounded edges, a pressed midrib. `leaf` = along, across, quill tone, tip tone. */
-function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.BufferGeometry {
-  const N = 24;
-  const M = 14;
+/** Thick soft clay leaves: rounded edges, a pressed midrib, `fine` (0..1) thinning to the tip. `leaf` = along, across, quill tone, tip tone. */
+function leaves(list: Leaf[], out: (p: number[]) => V, thick = 0.032, N = 24, M = 12, fine = 0): THREE.BufferGeometry {
   const P: number[] = [];
   const L: number[] = [];
   const I: number[] = [];
@@ -232,7 +229,7 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
   for (const [t0, t1, lean, st] of list) {
     const line = new THREE.CatmullRomCurve3(st.map((k) => new THREE.Vector3(k[0], k[1], k[2])), false, 'centripetal');
     const half = new THREE.CatmullRomCurve3(st.map((k) => new THREE.Vector3(k[3], k[4], k[5])), false, 'catmullrom', 0.5);
-    const face = new THREE.Vector3(...out(st[Math.floor(st.length / 2)]![0]!));
+    const face = new THREE.Vector3(...out(st[Math.floor(st.length / 2)]!));
     const base = P.length / 3;
     // stations are uneven, so the paint goes by true length
     const run = line.getLengths(160);
@@ -248,7 +245,7 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
       line.getTangent(t, v);
       n.crossVectors(v, w).normalize();
       if (n.dot(face) < 0) n.negate();
-      const h = Math.min(thick, wide * 0.75 + 0.002) * (u === N ? 0 : 1);
+      const h = Math.min(thick, wide * 0.75 + 0.002) * (u === N ? 0 : 1) * (1 - fine * t * t);
       const al = along(t);
       const turn = lean < 0 ? -1 : 1;
       const side = Math.max(0, lean) * THREE.MathUtils.smoothstep(al, 0.25, 0.45) * (1 - 0.7 * THREE.MathUtils.smoothstep(al, 0.65, 0.85));
@@ -259,7 +256,8 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
         const rib = up > 0 ? 0.3 * Math.exp(-((s / 0.16) ** 2)) * Math.sin(Math.PI * t) : 0;
         v.copy(c).addScaledVector(w, s).addScaledVector(n, h * up * (1 - rib) + wide * 0.16 * (1 - s * s) * Math.sin(Math.PI * t));
         P.push(v.x, v.y, v.z);
-        L.push(al, s * turn, t0 - side * THREE.MathUtils.smoothstep(-s, 0.1, 0.6), t1 - side * THREE.MathUtils.smoothstep(-s, 0.1, 0.6));
+        const tone = (1 - 0.45 * THREE.MathUtils.smoothstep(-up, 0.2, 0.9)); // yellow in the shade goes green: the undersides are redder
+        L.push(al, s * turn, (t0 - side * THREE.MathUtils.smoothstep(-s, 0.1, 0.6)) * tone, (t1 - side * THREE.MathUtils.smoothstep(-s, 0.1, 0.6)) * tone);
       }
     }
     for (let u = 0; u < N; u++) for (let k = 0; k < M; k++) {
@@ -284,9 +282,100 @@ function leaves(list: Leaf[], out: (x: number) => V, thick = 0.032): THREE.Buffe
 const mirror = ([t0, t1, lean, st]: Leaf): Leaf => [t0, t1, lean, st.map((k) => [-k[0]!, k[1]!, k[2]!, -k[3]!, k[4]!, k[5]!])];
 const traced = (...k: string[]): Leaf[] => k.map((n) => TRACED[n]!);
 /** The crest: a flame swept up and back from the forehead gem; head space. */
-export const crest = (horned: boolean) => geo(`plumage-crest-${horned}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : [...traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'k0', 'k1', 'k2'), mirror(TRACED.k1!)], (x) => [x * 2, 0.6, -1]));
+/** a low-quality leaf's loops and the points round each */
+const LOW: [number, number] = [7, 8];
+export const crest = (horned: boolean, low = false) => geo(`plumage-crest-${horned}-${low}`, () => leaves(horned ? traced('D', 'E', 'F', 'G') : traced('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'), ([x]) => [x! * 2, 0.6, -1], 0.032, ...(low ? LOW : [])));
 /** A fan of small leaves behind each cheek. */
-export const earFans = () => geo('plumage-ears', () => { const l = traced('e1', 'e2', 'e3', 'e4', 'e5'); return leaves([...l, ...l.map(mirror)], (x) => [x, 0.1, -1], 0.028); });
+export const earFans = (low = false) => geo(`plumage-ears-${low}`, () => { const l = traced('e1', 'e2', 'e3', 'e4', 'e5'); return leaves([...l, ...l.map(mirror)], ([x]) => [x!, 0.1, -1], 0.028, ...(low ? LOW : [])); });
+
+// ------------------------------------------------------------------ the mane: the back of the flame
+/** The feathered head's skull behind the eyes, as scripts/sculpt/phoenix-head.mjs shapes it: a distance to its surface. */
+function skull(x: number, y: number, z: number): number {
+  const back = smooth(-0.3, 0.35, z);
+  const wide = (1 + (0.97 - 0.17 * back - 1) * smooth(0, 0.5, y)) * (1 - 0.08 * smooth(0, -0.3, y));
+  const q = [Math.abs(x / wide) - 0.27, Math.abs(y - 0.085) - 0.165, Math.abs(z + 0.03 + (0.12 * smooth(0, 0.6, y) + 0.07 * smooth(0, -0.3, y)) * back) - 0.22] as const;
+  return Math.hypot(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)) + Math.min(Math.max(...q), 0) - 0.22;
+}
+const RAD = Math.PI / 180;
+/** A point `lift` above the skull, looking out from its middle: `az` degrees round from the back, `el` degrees up. */
+function onSkull(az: number, el: number, lift: number): THREE.Vector3 {
+  const d = new THREE.Vector3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az * RAD) * Math.cos(el * RAD));
+  let r = 0.2;
+  for (let i = 0; i < 24; i++) r -= skull(d.x * r, 0.08 + d.y * r, d.z * r) * 0.9;
+  return d.multiplyScalar(r + lift).add(new THREE.Vector3(0, 0.08, 0));
+}
+/**
+ * A leaf that grows out of the skull at (az, el) and sweeps off it to `tip`, `wide` across. `hook` swings its tip to
+ * its own side, as the concept's do; its face looks the way the skull does there, or `look`.
+ */
+function lock(az: number, el: number, tip: V, wide: number, t0: number, t1: number, hook = 0.12, look?: V): Leaf {
+  const root = onSkull(az, el, -0.03);
+  const out = onSkull(az, el, 1).sub(root).normalize();
+  const end = new THREE.Vector3(...tip);
+  const go = end.clone().sub(root);
+  const long = go.length();
+  // it leaves along the skull, not straight out of it, and lifts off towards the tip
+  const ctrl = root.clone().addScaledVector(go, 0.5).addScaledVector(out, 0.2 * long - go.dot(out) * 0.35);
+  const line = new THREE.QuadraticBezierCurve3(root, ctrl, end);
+  const face = look ? new THREE.Vector3(...look).normalize() : out;
+  const W = [0.36, 0.74, 0.97, 1, 0.86, 0.58, 0.28, 0];
+  const st = W.map((w, i) => {
+    const t = [0, 0.13, 0.3, 0.47, 0.65, 0.81, 0.93, 1][i]!;
+    const side = line.getTangent(t).cross(face).normalize().negate();
+    const way = side.x * (az || 1) < 0 ? -1 : 1;
+    const p = line.getPoint(t).addScaledVector(side, way * hook * long * (t ** 2.6 - 0.45 * Math.sin(Math.PI * t) ** 2));
+    side.multiplyScalar(wide * w * 0.5);
+    return [p.x, p.y, p.z, side.x, side.y, side.z];
+  });
+  return [t0, t1, 0, st];
+}
+/**
+ * What the concept cannot show: rows of leaves from the crown down the nape, each row's tips over the next one's
+ * quills, so the flame closes over the back of the head. In play (`low` the neck, which lies straight behind) they
+ * run on over the first block. Small for the horned relatives, whose crowns are their own.
+ */
+export const mane = (horned: boolean, low = false, play = false) => geo(`plumage-mane-${horned}-${low}-${play}`, () => {
+  const both = (l: Leaf[]) => l.flatMap((k) => [k, mirror(k)]);
+  const list: Leaf[] = [
+    // the back of the head: long leaves from the crown down, their tips flaring out
+    lock(0, 56, [0, 0.06, 0.84], 0.34, 0.55, 0.06, 0),
+    ...both([lock(24, 54, [0.28, 0.08, 0.76], 0.33, 0.5, 0.04, 0.1), lock(48, 48, [0.52, 0.1, 0.62], 0.33, 0.42, 0.02, 0.12), lock(72, 40, [0.68, 0.14, 0.4], 0.3, 0.36, 0, 0.12)]),
+    // the corners under them, beside the neck
+    ...both([lock(42, 12, [0.4, -0.22, 0.56], 0.34, 0.3, 0, 0.1), lock(70, 10, [0.58, -0.16, 0.34], 0.3, 0.3, 0, 0.1)]),
+  ];
+  // the nape, which the first block hides in play
+  if (!play) list.push(lock(0, -4, [0, -0.44, 0.54], 0.34, 0.3, 0, 0), ...both([lock(18, 14, [0.16, -0.24, 0.66], 0.36, 0.34, 0, 0.08)]));
+  // the back of the crown stands up against the crest's own leaves, like an opening bud, and hides the quills below:
+  // [lean to the side in degrees, length, how far back its tip lies, width, tones, hook]
+  const bud = (lean: number, long: number, back: number, wide: number, t0: number, t1: number, hook: number): Leaf =>
+    lock(lean * 0.7 + (lean ? 0 : 0.01), 74 - Math.abs(lean) * 0.12, [Math.sin(lean * RAD) * long, 0.42 + Math.cos(lean * RAD) * long, 0.24 + back], wide, t0, t1, hook, [Math.sin(lean * RAD) * 0.5, 0.35, 1]);
+  const top: Leaf[] = horned ? [bud(0, 0.34, 0.16, 0.3, 0.9, 0.4, 0), ...both([bud(48, 0.4, 0.14, 0.28, 0.6, 0.1, -0.14)])] : [
+    ...both([bud(26, 0.6, -0.02, 0.29, 0.85, 0.4, -0.12), bud(54, 0.64, 0, 0.28, 0.6, 0.06, -0.16), bud(80, 0.62, 0.02, 0.27, 0.45, 0.02, -0.18)]),
+    bud(0, 0.62, 0.04, 0.36, 0.86, 0.66, 0), bud(0, 0.38, 0.16, 0.26, 0.8, 0.5, 0),
+  ];
+  const fine: [number, number] = low ? [7, 8] : [18, 12];
+  return mergeGeometries([leaves(list, ([x, y, z]) => [x! * 0.8, 0.3 + y! * 0.6, 0.35 + z!], 0.032, ...fine, 0.7), leaves(top, ([x]) => [x! * 0.5, 0.1, 1], 0.032, ...fine, 0.7)])!;
+});
+/** In play the camera follows from behind, along the swept-back crest: there its leaves stand up, so it reads as a flame. */
+export function raised(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = src.clone();
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const back = p.getZ(i) + 0.45;
+    p.setY(i, 0.42 + 0.65 * (p.getY(i) - 0.42) + 0.35 * back);
+    p.setZ(i, 0.45 * back - 0.45);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+/** And the ear fans open to the side, their faces to the camera. */
+export const earsBehind = (low = false) => geo(`plumage-ears-play-${low}`, () => {
+  const g = earFans(low).clone();
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setZ(i, 0.2 + (p.getZ(i) - 0.2) * 0.45);
+  g.computeVertexNormals();
+  return g;
+});
 /** Clay for the head's leaves: quill, middle and tip colours in soft painted scallops, a pressed midrib. */
 export function leafClay(c: [string, string, string], glow = 0.1, low = false): THREE.MeshStandardMaterial {
   const m = low ? new THREE.MeshStandardMaterial() : new THREE.MeshPhysicalMaterial({ sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffd9c8') });
@@ -311,7 +400,10 @@ export function leafClay(c: [string, string, string], glow = 0.1, low = false): 
         fc = mix(fc, mix(f1, f2, 0.15 + 0.5 * lx), smoothstep(0.86, 1.0, -vLeaf.y) * 0.45);
         fc = mix(fc, f1, smoothstep(0.9, 1.0, vLeaf.y) * 0.3);
         diffuseColor.rgb *= fc;`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fc * fGlow;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // light comes through a leaf from above, so its shaded side never goes grey
+        float under = 0.5 - 0.5 * dot(normal, viewMatrix[1].xyz);
+        totalEmissiveRadiance += fc * (fGlow + vec3(0.34, 0.24, 0.2) * under * under);`)
       .replace('#include <opaque_fragment>', ownColour('fc'));
   };
   m.customProgramCacheKey = () => 'leaf-clay';
@@ -361,10 +453,10 @@ export const gem = () => geo('plumage-gem', () => {
   return g;
 });
 /** The plume at the end of the tail, pointing back along +z, its face up; a smaller fan droops behind it for fullness. */
-export const tailPlume = () => geo('plumage-tail', () => {
+export const tailPlume = (low = false) => geo(`plumage-tail-${low}`, () => {
   const at = (x: number, y: number, h: number): V => [x, h - 0.1, y];
-  const face = blades(PLUME, 0.035, at);
-  const under = blades(PLUME.filter((b) => b.l < 2).map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.7, y * 0.7]), lo: b.lo.map(([x, y]) => [-x * 0.7, y * 0.7]) })), 0.03, (x, y, h) => at(x, y, h - 0.07 - y * 0.35));
+  const face = blades(PLUME, 0.035, at, 0, low);
+  const under = blades(PLUME.filter((b) => b.l < 2).map((b): Blade => ({ ...b, l: 0, up: b.up.map(([x, y]) => [-x * 0.7, y * 0.7]), lo: b.lo.map(([x, y]) => [-x * 0.7, y * 0.7]) })), 0.03, (x, y, h) => at(x, y, h - 0.07 - y * 0.35), 0, low);
   return mergeGeometries([face, under])!;
 });
 

@@ -94,7 +94,7 @@ export function FloatCloud({ pose, kind }: { pose: React.RefObject<CloudPose>; k
         light(D, P, N);
       }
       if (P.f.still) return;
-    } else if (kind !== 'snow') mat.uniforms.uScale!.value = state.size.height * 0.9;
+    } else if (kind !== 'snow') mat.uniforms.uScale!.value = state.size.height * state.gl.getPixelRatio() * 0.29 * state.camera.projectionMatrix.elements[5]!;
     D.acc += dt * spec.rate;
     while (D.acc >= 1) {
       D.acc -= 1;

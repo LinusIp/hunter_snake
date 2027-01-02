@@ -106,6 +106,13 @@ Crimson, Glacier, Phoenix, Shadow, Sakura and Jade are sculpted in code, not ass
 - `src/render/models/SculptDragon.tsx`: lays the blocks along the board path or a posed spine, and animates.
 - `crystals.ts` (Glacier's ice), `frost.ts` (its snow clay, frosted webs and eye, painted for whatever head and wing
   load) and `plumage.ts` (feather wings, crests, tail plumes) are built at run time.
+- On the board: `path.ts` is the line the body lies along (every corner a quarter circle), and `bends.ts` bends each
+  block round it, and curls and folds the wings, in the vertex shader. `FLIGHT` in `SculptDragon.tsx` says how wings lie
+  in the air; in play they stay low and swept back, so they never hide the cells beside the head.
+- Low quality draws the lighter twin of a mesh where the file has one (`head-low`, `block-low`, ...), and coarser
+  leaves. `node scripts/cost.mjs [skin ...]` counts triangles and draw calls for both qualities.
+- `mane` in `plumage.ts` closes the feathered heads' flame from behind. The crest stands up straighter in play
+  (`raised`) than in the poses, which match the concept.
 - Poses: `STANCE` (the sheets' stance) and `COIL` (the shop cards) in `ShopPose.tsx`.
 
 Compare with the concept (needs `npm run dev`):
@@ -124,10 +131,23 @@ Each row of the result is the concept, the render, and the two blended.
 
 Angles without a concept (from behind, as the third-person camera sees the snake; from above; a turn) come from
 `node scripts/look.mjs out.png "m=fit&skin=x_jade&view=chase&go=1&live=1" ...`. Views: `chase`, `chase-near`, `back`,
-`board-back`, `board-front`, or `cam=yaw,pitch,x,y,z,height`; `turn=1` bends the body, `bg=3a1f6b` sets the backdrop.
+`board-back`, `board-front`, or `cam=yaw,pitch,x,y,z,height`; `turn=1` (or 2, tighter) bends the body, `walk=1` lets it
+run round a loop, `t=0.5` stops it halfway between two cells, `fast=1`, `low=1`, `dead=1` and `eaten=0.3` do as they say,
+and `bg=3a1f6b` sets the backdrop.
 
 The poses are in `poses.ts`. Shadow, Sakura and Jade are relatives of the Phoenix: colours in `dragons.ts`, everything
 else of their own (horns, brows, blossoms, gold, card pose) in `kin/`.
+
+### What the third-person camera needs (decided 2027-01-02; overrides older numbers)
+
+The real camera: landscape, a 60 degree lens 4.7 cells behind the head and 2.8 above it, aimed 4 cells ahead; upright
+phone, 74 degrees, 5.2 behind, 3.5 above, aimed 3.4 ahead. It backs off up to 1.2 cells as the snake grows, swings round
+with each turn in about 0.3 s, and comes as close as 2 cells at the board's edge. The lab's chase views should match.
+
+Wings in play (`calm` false), all six dragons: folded back along the body and low, no wider than about 1.3 cells in
+total, because spread wings hide the cells beside the head, where the player looks before a turn. A small flutter that
+quickens with speed; the full spread only for moments (just after eating, raging), eased in and out. The menu, the shop
+and the poses (`calm` true) keep the full spread. The backs of the heads and the back plates matter most from here.
 
 ## Dragon proportions and palette
 

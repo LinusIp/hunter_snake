@@ -17,6 +17,8 @@ export function softDot(): THREE.Texture | null {
   return dot;
 }
 
+/** particles melt away before the camera flies into them */
+const NEAR = 'smoothstep(0.9, 2.6, -mv.z)';
 /**
  * Points with their own colour, opacity and size per particle, normally blended so they read on light
  * backgrounds too (additive sparks vanish on a sunny board).
@@ -26,7 +28,7 @@ export function particleMaterial(map: THREE.Texture | null, size: number): THREE
     uniforms: { uMap: { value: map }, uSize: { value: size }, uScale: { value: 600 } },
     vertexShader: `attribute vec3 color; attribute float alpha; attribute float psize; varying vec3 vC; varying float vA;
       uniform float uSize; uniform float uScale;
-      void main() { vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      void main() { vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = alpha * ${NEAR};
         gl_PointSize = uSize * psize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform sampler2D uMap; varying vec3 vC; varying float vA;
       void main() { vec4 t = texture2D(uMap, gl_PointCoord); float a = t.a * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC * t.rgb, a);
@@ -102,7 +104,7 @@ export function emberMaterial(size: number): THREE.ShaderMaterial {
     uniforms: { uSize: { value: size }, uScale: { value: 600 } },
     vertexShader: `attribute float alpha; attribute float psize; attribute float spin; varying float vA; varying float vSpin; varying float vSpark;
       uniform float uSize; uniform float uScale;
-      void main() { vA = alpha; vSpin = spin; vSpark = step(psize, 0.0); vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      void main() { vSpin = spin; vSpark = step(psize, 0.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = alpha * ${NEAR};
         gl_PointSize = uSize * abs(psize) * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying float vSpin; varying float vSpark;
       void main() {
