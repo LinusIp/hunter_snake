@@ -351,9 +351,9 @@ function paintBall(g: CanvasRenderingContext2D, S: number, p: EyePaint) {
 /** The material of an eye: glassy, or matter for the lens and the round eye, which carry their own catch lights. */
 export function eyeMaterial(p: EyePaint, side = 1): THREE.MeshPhysicalMaterial {
   const map = eyeTexture(p, side);
-  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.7, 0, 0.3, 0.3] : p.look ? [0.4, 0.06, 0.05, 0.3] : [0.12, 1, 0.05, 0.18];
+  const [roughness, clearcoat, clearcoatRoughness, emissiveIntensity] = p.iris2 ? [0.7, 0, 0.3, 0.3] : p.plain ? [0.3, 0.15, 0.05, 0.26] : p.look ? [0.4, 0.06, 0.05, 0.3] : [0.12, 1, 0.05, 0.18];
   // the round eye's catch lights are painted: a reflected sky would only veil its darks
-  const specularIntensity = p.look ? 0.3 : 1;
+  const specularIntensity = p.look && !p.plain ? 0.3 : 1;
   return new THREE.MeshPhysicalMaterial({ map, roughness, specularIntensity, clearcoat, clearcoatRoughness, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: p.glow ?? emissiveIntensity });
 }
 

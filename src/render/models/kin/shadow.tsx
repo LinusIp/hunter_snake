@@ -211,7 +211,7 @@ export const shadow: Kin = {
     else if (m instanceof THREE.MeshPhysicalMaterial) {
       if (clay === 'ink') m.specularIntensity = 0.2;
       // the pupils stay black: the sky they would mirror is painted on already
-      if (clay === 'eye') Object.assign(m, { roughness: 0.3, specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
+      if (clay === 'eye') Object.assign(m, { specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
     }
   },
   pose: POSE,

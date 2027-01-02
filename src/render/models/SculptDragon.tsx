@@ -131,7 +131,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         ? last('arm', featherClay([spec.arm?.[0] ?? '#fff', spec.arm?.[0] ?? '#fff', spec.arm?.[1] ?? '#fff'], 0.05, low)) : sculptClay(spec.bone, { low, ...SATIN });
       if (spec.ice) snowClay(limb, spec.clay.under);
       const skin = spec.feathers ? plume() : spec.ice ? frostWeb(all.wing.membrane!, all.wing.bones!, low) : sculptClay(spec.web, { low, roughness: 0.7, sheen: 0, gloss: 0.5 });
-      skin.side = THREE.DoubleSide;
+      if (!kin?.feathers.clay) skin.side = THREE.DoubleSide;
       const [a, b] = spec.feathers ? ['arm', 'fan'] as const : ['bat', 'bat'] as const;
       return { flap, limb: flapping(limb, flap, a), skin: flapping(skin, flap, b), limbShade: flapping(new THREE.MeshDepthMaterial(), flap, a), skinShade: flapping(new THREE.MeshDepthMaterial(), flap, b), halo: flapping(shine(), flap, b), glint: kin?.feathers.shine?.material() };
     });
@@ -494,7 +494,7 @@ export function SculptDragon({ spec, parts: all, frame, calm, low, spine, trail,
         m.visible = open > 0.02;
         M.wings[i]!.halo.opacity = M.halo.opacity * open;
       });
-      M.wings.forEach((w) => { if (w.glint) w.glint.opacity = w.glint.userData.full * open; });
+      M.wings.forEach((w) => { if (w.glint) w.glint.opacity = (w.glint.userData.full ??= w.glint.opacity) * open; });
     }
     st.first = false;
   });

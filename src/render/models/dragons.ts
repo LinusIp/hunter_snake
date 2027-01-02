@@ -88,7 +88,6 @@ export const SHADOW: DragonSpec = {
     plain: { look2: [0.145, 0.03], glints: [[[-0.4, 0.3, 0.2, 0.217, '#fff4fb', 0.35], [0.48, 0.1, 0.19, 0.206, '#fff4fb', 0.35]], [[-0.46, 0.22, 0.2, 0.217, '#fff4fb', -0.35]]] } },
   eyeAt: { p: [0.29, 0.1, -0.225], r: [0.182, 0.225, 0.1], yaw: -0.55 },
   feathers: ['#38294f', '#7c26ea', '#c44ff8'],
-  crest: undefined,
   arm: ['#332b47', '#2e2742'],
   breath: ['#ffffff', '#e6b0ff', '#a04ff0', '#5a1fa0'],
   kin: 'shadow',
@@ -96,17 +95,19 @@ export const SHADOW: DragonSpec = {
 };
 export const SAKURA: DragonSpec = {
   ...PHOENIX,
-  block: 'phoenix-body',
-  clay: { top: '#f3a3bd', under: '#fbe9e6', cavity: '#7a2c44' },
-  ink: { top: '#3a1020', under: '#7a2c44', cavity: '#b04a66', accent: '#a82848' },
-  crest: undefined,
-  body: { top: '#e27aa0', under: '#f6e6e4', cavity: '#9a4464' },
-  horn: { top: '#eda4b4', under: '#e58fa6', cavity: '#b8607a', accent: '#d9788f' },
+  head: 'sakura-head',
+  block: 'sakura-body',
+  clay: { top: '#fcb4d2', under: '#faecf0', cavity: '#d4286a', accent: '#fee0ea' },
+  ink: { top: '#21090f', under: '#6a403e', cavity: '#b28a8c', accent: '#b8142c' },
+  eye: { ball: ['#f8eae8', '#c79a9a'], iris: ['#ea6c44', '#a83a20'], rim: '#2c0b08', pupil: '#120405', size: 0.2, look: [0.075, 0.03],
+    plain: { pupil: [0.77, 0.14, -0.07], glints: [[[0.46, 0.28, 0.2, 0.2, '#fffaf6', 0.2], [-0.44, 0.5, 0.17, 0.15, '#fff6f2', 0.4]], [[-0.46, 0.28, 0.2, 0.2, '#fffaf6', -0.2], [0.44, 0.5, 0.17, 0.15, '#fff6f2', -0.4]]] } },
+  eyeAt: { p: [0.29, 0.1, -0.225], r: [0.195, 0.235, 0.1], yaw: -0.55 },
+  body: { top: '#dc588d', under: '#f2e4e6', cavity: '#c9587f' },
   feathers: ['#e0709a', '#f29ab8', '#ffd9e4'],
-  arm: ['#e688a8', '#d4608a'],
   breath: ['#ffffff', '#ffe0ea', '#ff9fc0', '#e0608f'],
   kin: 'sakura',
-  particles: 'petals',
+  glow: 0.1,
+  particles: undefined, // its blossom falls in kin/sakura-air.tsx
 };
 export const JADE: DragonSpec = {
   ...PHOENIX,

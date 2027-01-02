@@ -9,6 +9,8 @@ import * as FB from './phoenix-body.mjs';
 import * as E from './ember.mjs';
 import * as S from './shadow-head.mjs';
 import * as SB from './shadow-body.mjs';
+import * as SH from './sakura-head.mjs';
+import * as SKB from './sakura-body.mjs';
 
 const CELL = Number(process.env.CELL ?? 0.013);
 const OUT = 'public/models/sculpt';
@@ -121,6 +123,8 @@ PARTS['shadow-body'] = () => {
   const block = SB.lit(mesh(SB.block, { ...SB.BLOCK_BOX, cell: 0.026, paint: SB.blockPaint }));
   return writeGlb(`${OUT}/shadow-body.glb`, { block: { ...block, keep: 0.16, error: 0.003 }, 'block-low': thin(block, 340) });
 };
+PARTS['sakura-head'] = () => relative('sakura-head', SH, 0.75, 0.24);
+PARTS['sakura-body'] = () => writeGlb(`${OUT}/sakura-body.glb`, { block: { ...SKB.blockMesh(), keep: 1, raw: true }, 'block-low': { ...SKB.blockMesh(true), keep: 1, raw: true } });
 // Ember the hatchling (docs/concepts/11-evo-1-hatchling-sheet.webp)
 PARTS['ember-head'] = () => writeGlb(`${OUT}/ember-head.glb`, { head: { ...E.jawed(mesh(E.head, { ...E.BOX, cell: CELL * 0.85, paint: E.paint, aoGain: 0.65 })), keep: 0.25, error: 0.0006 } });
 const clad = (g, s) => E.clad(mesh(g, { ...E.BLOCK_BOX, cell: 0.03 }), mesh(s, { ...E.BLOCK_BOX, cell: 0.03 }));
