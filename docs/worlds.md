@@ -29,6 +29,37 @@ Code lives in `src/render/worlds/`, and `docs/screenshots/worlds/` holds a scree
    - Animation (water, foliage sway, gears, life) runs in shaders or small instanced sets.
    - The low-quality path, used on phones, drops about half the filler, the far backdrop detail and most of the life.
 
+## Seen from behind the snake
+
+The play camera rides 2.8 cells up behind the snake and turns with it, so every world is designed for all four directions. `tour.ts` (world 1 and the Jungle) and `tour2.ts` (the rest) layer this over each base style.
+
+- **Four landmarks.** Each side has its own, on a raised headland beyond the rim, with a silhouette no other side has. Players steer by them.
+
+| World | North | East | South | West |
+|---|---|---|---|---|
+| Green Valley | castle | windmill hill | treehouse oak | waterfall and watermill |
+| Midnight Realm | castle | moon tower | giant mushrooms | stone circle |
+| Desert Sands | palace | pyramid | sandstone arch | striped pavilion |
+| Frozen Tundra | ice castle | frozen waterfall | ship in the ice | snow giant |
+| Volcano Core | fortress | volcano | dragon skull | fire gate |
+| Emerald Jungle | temple | double waterfall | treehouse tree | serpent idol |
+| Sunken Reef | shell castle | shipwreck | kelp towers | clam with a pearl |
+| Crystal Caverns | crystal castle | great spires | mine | geode |
+| Metro City | skyscrapers | Ferris wheel | tower crane | water tower |
+| Candy Kingdom | candy castle | birthday cake | gingerbread house | sundae |
+| Haunted Hollow | mansion | giant pumpkin | lantern tree | bell tower |
+| Sky Islands | marble temple | airship | beanstalk | rainbow gate |
+| Neon Grid | towers | hologram globe | arcade cabinet | gate |
+| Clockwork Citadel | clock tower | gear works | locomotive | furnaces |
+| Lunar Base | rocket | radio dish | greenhouses | saucer |
+
+- **Floors** (`floors.ts`): a round plaza in the middle, roads from it towards the landmarks, and patches between. No dark single tiles and nothing target-shaped: those read as pits and pickups.
+- **Walls** (`walls.ts`): five or more pieces per world with different silhouettes, each filling its cell and under 1 cell tall. Cells that touch share a piece; lone cells and about one in five of a run get an accent. No piece may look like a creature.
+- **Near the board:** nothing tall within 3 cells of it, because the camera can stand 1.2 cells outside.
+- **Horizon:** `range()` rings of hills and peaks, so no direction ends in empty sky.
+- **Cost:** triangles that no camera position can face are dropped when the world is built (`Kit.build`).
+- **Review:** `scripts/chase-shots.mjs` shows what the player sees in all four directions.
+
 ## The worlds
 
 ### 1. Five Realms: Green Valley (concept `02-overall-style`)
