@@ -95,7 +95,7 @@ const torn = (u) => 0.006 * ss(0.05, 0.12, u) * ss(0.42, 0.34, u) * Math.sin(u *
 /** how far outside the ear's outline (u, v) lies */
 const earEdge = (u, v) => { const d = v - earMid(u); return d > 0 ? d - earRim(u) : -d - earRim(u) * 1.08 - torn(u); };
 /** its upper edge is rolled over towards the viewer, broadest at the root: how far above the roll's lip (u, v) lies */
-const earRoll = (u, v) => v - earMid(u) - earRim(u) + 0.1 * ss(0.4, 0.06, u);
+const earRoll = (u, v) => v - earMid(u) - earRim(u) + 0.155 * ss(0.42, 0.12, u);
 const ear = (x, y, z) => {
   const [u, v, w] = earSpace(x, y, z);
   if (u < -0.15 || u > 0.6 || Math.abs(v) > 0.45) return 0.1;
@@ -162,7 +162,7 @@ export function inkAt(X, y, z) {
   const e = ring(a, b);
   const up = b / Math.hypot(a, b, 1e-6);
   const heavy = ss(a > 0 ? 0.1 : -0.3, 0.6, up) * (1 - 0.95 * ss(0.02, 0.12, a));
-  return smax(Math.max(-0.003 - 0.05 * heavy - e, e - 0.012 * heavy, -c - 0.07, c - 0.017), l - 0.008, 0.006) + (heavy < 0.03 ? 1 : 0);
+  return smax(Math.max(-0.003 - 0.05 * heavy - e, e - 0.012 * heavy, -c - 0.07, c - 0.017), l - 0.008 + 0.022 * ss(0.05, 0.12, a), 0.006) + (heavy < 0.03 ? 1 : 0);
 }
 export const ink = (x, y, z) => inkAt(x, y, z);
 export const inkPaint = () => [0, 0, 0];
@@ -208,7 +208,7 @@ export function lines() {
   const out = [sweep(Array.from({ length: N + 1 }, (_, i) => fine[Math.max(0, run.findIndex((d) => d >= (run[1500] * i) / N - 1e-9))]), (t) => mix(0.0032, 0.0085, ss(0.15, 0.42, Math.abs(t - 0.5))), 5)];
   for (const side of [1, -1]) {
     out.push(sweep(Array.from({ length: 49 }, (_, i) => {
-      const w = mix(0.1, -Math.PI - 0.1, i / 48);
+      const w = mix(-0.5, -Math.PI - 0.1, i / 48); // not round the outer corner: the clay falls away there, and it would hang in the air
       const [a, b] = [Math.cos(w) * EYE_R[0], Math.sin(w) * EYE_R[1]];
       let c = 0.15;
       for (let k = 0; k < 90; k++) c -= lump(...fromEye(a, b, c)) * 0.7;

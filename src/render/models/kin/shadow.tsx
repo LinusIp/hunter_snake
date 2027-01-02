@@ -327,6 +327,15 @@ export const shadow: Kin = {
       // the pupils stay black: the sky they would mirror is painted on already
       if (clay === 'eye') {
         Object.assign(m, { specularIntensity: 0.25, clearcoat: 0, emissiveIntensity: 0.4 });
+        // the ball ends at the lids: beyond them it would stand out of the temple
+        const own = m.onBeforeCompile;
+        const key = m.customProgramCacheKey();
+        m.onBeforeCompile = (s, r) => {
+          own.call(m, s, r);
+          s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = position.xy;');
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBall;').replace('#include <map_fragment>', '#include <map_fragment>\nif (length((vBall + vec2(0.035, 0.0)) / vec2(0.83, 0.84)) > 1.0) discard;');
+        };
+        m.customProgramCacheKey = () => `${key}-lidded`;
         shadowEye(m.map!, m.map === eyeTexture(DRAGONS.x_shadow!.eye, -1) ? -1 : 1);
       }
     }
