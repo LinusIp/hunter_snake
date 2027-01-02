@@ -320,12 +320,15 @@ export const crest = (horned: boolean, low = false) => geo(`plumage-crest-${horn
 export const earFans = (low = false) => geo(`plumage-ears-${low}`, () => { const l = traced('e1', 'e2', 'e3', 'e4', 'e5'); return leaves([...l, ...l.map(mirror)], ([x]) => [x!, 0.1, -1], 0.028, ...coarse(low)); });
 
 // ------------------------------------------------------------------ the mane: the back of the flame
-/** The feathered head's skull behind the eyes, as scripts/sculpt/phoenix-head.mjs shapes it: a distance to its surface. */
+/** The feathered head's skull behind the eyes, as `lump` in scripts/sculpt/phoenix-head.mjs shapes it: a distance to its surface. */
 function skull(x: number, y: number, z: number): number {
-  const back = smooth(-0.3, 0.35, z);
-  const wide = (1 + (0.97 - 0.17 * back - 1) * smooth(0, 0.5, y)) * (1 - 0.08 * smooth(0, -0.3, y));
-  const q = [Math.abs(x / wide) - 0.27, Math.abs(y - 0.085) - 0.165, Math.abs(z + 0.03 + (0.12 * smooth(0, 0.6, y) + 0.07 * smooth(0, -0.3, y)) * back) - 0.22] as const;
-  return Math.hypot(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)) + Math.min(Math.max(...q), 0) - 0.22;
+  const back = smooth(-0.25, 0.35, z);
+  const wide = (1 - 0.06 * smooth(0.05, 0.45, y)) * (1 - 0.06 * back * smooth(0, 0.5, y));
+  const q = [
+    Math.abs(x / wide) - 0.275, Math.abs(y - 0.085 - 0.012 * smooth(0, 0.3, z)) - 0.16,
+    Math.abs(z + 0.045 + (0.13 * smooth(0, 0.45, y) + 0.05 * smooth(-0.05, -0.3, y)) * back) - 0.24,
+  ] as const;
+  return (Math.max(q[0], 0) ** 2.5 + Math.max(q[1], 0) ** 2.5 + Math.max(q[2], 0) ** 2.5) ** 0.4 + Math.min(Math.max(...q), 0) - 0.19;
 }
 const RAD = Math.PI / 180;
 /** A point `lift` above the skull, looking out from its middle: `az` degrees round from the back, `el` degrees up. */
@@ -370,9 +373,11 @@ export const mane = (horned: boolean, low = false, play = false) => geo(`plumage
   const list: Leaf[] = [
     // the back of the head: long leaves from the crown down, their tips flaring out
     lock(0, 56, [0, 0.06, 0.84], 0.34, 0.55, 0.06, 0),
-    ...both([lock(24, 54, [0.28, 0.08, 0.76], 0.33, 0.5, 0.04, 0.1), lock(48, 48, [0.52, 0.1, 0.62], 0.33, 0.42, 0.02, 0.12), lock(72, 40, [0.68, 0.14, 0.4], 0.3, 0.36, 0, 0.12)]),
+    ...both(play || horned ? [lock(24, 54, [0.28, 0.08, 0.76], 0.33, 0.5, 0.04, 0.1), lock(48, 48, [0.52, 0.1, 0.62], 0.33, 0.42, 0.02, 0.12), lock(72, 40, [0.68, 0.14, 0.4], 0.3, 0.36, 0, 0.12)]
+      // a pose is seen from the front: nothing may stick out round the face that the concept does not show
+      : [lock(24, 54, [0.22, 0.08, 0.74], 0.33, 0.5, 0.04, 0.06), lock(46, 46, [0.36, 0.1, 0.62], 0.32, 0.42, 0.02, 0.04)]),
     // the corners under them, beside the neck
-    ...both([lock(42, 12, [0.4, -0.22, 0.56], 0.34, 0.3, 0, 0.1), lock(70, 10, [0.58, -0.16, 0.34], 0.3, 0.3, 0, 0.1)]),
+    ...both(play || horned ? [lock(42, 12, [0.4, -0.22, 0.56], 0.34, 0.3, 0, 0.1), lock(70, 10, [0.58, -0.16, 0.34], 0.3, 0.3, 0, 0.1)] : [lock(38, 12, [0.3, -0.2, 0.58], 0.34, 0.3, 0, 0.04), lock(70, 8, [0.5, 0.05, 0.42], 0.4, 0.25, 0.05, 0)]),
   ];
   // the nape, which the first block hides in play
   if (!play) list.push(lock(0, -4, [0, -0.44, 0.54], 0.34, 0.3, 0, 0), ...both([lock(18, 14, [0.16, -0.24, 0.66], 0.36, 0.34, 0, 0.08)]));
@@ -381,8 +386,9 @@ export const mane = (horned: boolean, low = false, play = false) => geo(`plumage
   const bud = (lean: number, long: number, back: number, wide: number, t0: number, t1: number, hook: number): Leaf =>
     lock(lean * 0.7 + (lean ? 0 : 0.01), 74 - Math.abs(lean) * 0.12, [Math.sin(lean * RAD) * long, 0.42 + Math.cos(lean * RAD) * long, 0.24 + back], wide, t0, t1, hook, [Math.sin(lean * RAD) * 0.5, 0.35, 1]);
   const top: Leaf[] = horned ? [bud(0, 0.34, 0.16, 0.3, 0.9, 0.4, 0), ...both([bud(48, 0.4, 0.14, 0.28, 0.6, 0.1, -0.14)])] : [
-    ...both([bud(26, 0.6, -0.02, 0.29, 0.85, 0.4, -0.12), bud(54, 0.64, 0, 0.28, 0.6, 0.06, -0.16), bud(80, 0.62, 0.02, 0.27, 0.45, 0.02, -0.18)]),
-    bud(0, 0.62, 0.04, 0.36, 0.86, 0.66, 0), bud(0, 0.38, 0.16, 0.26, 0.8, 0.5, 0),
+    ...both(play ? [bud(26, 0.6, -0.02, 0.29, 0.85, 0.4, -0.12), bud(54, 0.64, 0, 0.28, 0.6, 0.06, -0.16), bud(80, 0.62, 0.02, 0.27, 0.45, 0.02, -0.18)]
+      : [bud(24, 0.42, 0.06, 0.29, 0.85, 0.4, -0.1), bud(50, 0.4, 0.06, 0.28, 0.6, 0.06, -0.1), bud(76, 0.34, 0.08, 0.25, 0.45, 0.02, -0.1)]),
+    bud(0, play ? 0.62 : 0.46, 0.04, 0.36, 0.86, 0.66, 0), bud(0, 0.38, 0.16, 0.26, 0.8, 0.5, 0),
   ];
   const fine: [number, typeof LEAF_FULL] = low ? [7, LEAF_LOW] : [18, LEAF_FULL];
   return mergeGeometries([leaves(list, ([x, y, z]) => [x! * 0.8, 0.3 + y! * 0.6, 0.35 + z!], 0.032, ...fine, 0.7), leaves(top, ([x]) => [x! * 0.5, 0.1, 1], 0.032, ...fine, 0.7)])!;

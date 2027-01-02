@@ -106,6 +106,7 @@ export function emberMaterial(size: number): THREE.ShaderMaterial {
     vertexShader: `attribute float alpha; attribute float psize; attribute float spin; varying float vA; varying float vSpin; varying float vSpark;
       uniform float uSize; uniform float uScale;
       void main() { vSpin = spin; vSpark = step(psize, 0.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = alpha * ${NEAR};
+        if (spin > 5.0) mv.xyz *= 1.0 + 0.45 / length(mv.xyz); // the haze hangs behind what burns
         gl_PointSize = 1.7 * uSize * abs(psize) * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying float vSpin; varying float vSpark;
       void main() {
