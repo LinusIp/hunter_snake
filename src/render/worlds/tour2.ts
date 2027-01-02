@@ -1,7 +1,7 @@
 /** Tours for worlds 3 to 11: see tour.ts for what a tour is. */
 import type { ThemeId } from '../../game/types.ts';
 import { tone } from './kit.ts';
-import { capTile, flagTile, glassTile, panelTile, plankTile, plateTile, stoneTile } from './tiles.ts';
+import { capTile, flagTile, panelTile, plankTile, plateTile, stoneTile } from './tiles.ts';
 import { range } from './common.ts';
 import * as P from './props.ts';
 import * as W from './walls.ts';
@@ -14,8 +14,8 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   // ================================================================ 3 Sunken Reef
   REEF: {
     raised: 0.5,
-    more: [flagTile('#f2dfb0', '#e3cb94', 4), medal('#f2dfb0', '#fb7a4a', '#a55fd6'), glassTile('#157a99', '#3fb3cb'), stoneTile('#9fb4bd', '#8ba1ab', { n: 4 }), stoneTile('#e9cf9c', '#d9bb82', { n: 2 })],
-    pick: floor(9, 0.34, { road: [3, 3, 7], verge: [7, 2], ring: [3, 2], heart: [4], patch: [5, 5, 6], field: [0, 1, 0] }),
+    more: [flagTile('#f2dfb0', '#e3cb94', 4), medal('#f2dfb0', '#fb7a4a', '#a55fd6'), capTile('#b59a6a', '#5fa872', { tuft: '#3f8f5c' }), stoneTile('#c9a6a8', '#b79094', { n: 4 }), stoneTile('#e9cf9c', '#d9bb82', { n: 2 }), stoneTile('#eadbb8', '#dac79c', { n: 3 }), capTile('#b59a6a', '#78b87c')],
+    pick: floor(9, 0.34, { road: [3, 3, 7], verge: [7, 2], ring: [3, 2], heart: [4], patch: [5, 5, 9], field: [8, 8, 7, 6] }),
     walls: {
       run: [W.masonry({ body: '#9badb8', cap: '#b9c8cf', post: '#8496a2', look: 'stone' }), W.coral('#fb7a4a', '#f472b6'), W.boulders('#93a6b1', '#4fae8a')],
       solo: [W.sponge('#a55fd6', '#5b2f86'), W.coral('#f5b942', '#fb923c'), W.crates('#8f6a48'), W.columns('#d5dcd6', '#4fae8a')],
@@ -24,7 +24,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
       if (t === 3 || t === 7 || t === 2) {
         if (v < 0.1) k.at(R(v, 1) * 0.4, 0, R(v, 2) * 0.4, v * 9, 0.75, () => P.shell(k, '#fff1dc'));
         else if (v < 0.25) stones(k, '#dcc592', v);
-      } else if (t === 5 || t === 6) {
+      } else if (t === 5 || t === 9) {
         if (v < 0.5) clump(k, '#3fae7a', v, 6, 0.15);
         if (v < 0.16) k.ball('#fb9a7a', R(v, 7) * 0.5, 0.02, R(v, 8) * 0.5, 0.08, 0.05, 0.08, { seg: 6 });
       }
@@ -121,18 +121,19 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 7 Haunted Hollow
   HAUNTED: {
-    more: [flagTile('#b3abc8', '#9c94b4', 4), medal('#b3abc8', '#ffb347', '#7fe0c8'), capTile('#4a3e52', '#557d74', { tuft: '#466b62' }), capTile('#4a3e52', '#8a7ab0'), stoneTile('#8a7690', '#77657e', { n: 5 })],
-    pick: floor(10, 0.36, { road: [4, 4, 1], verge: [8, 1], ring: [4], heart: [5], patch: [6, 6, 7], field: [0, 3, 0] }),
-    scorch: { tint: '#d8a872', variants: [0, 3, 6, 7] },
+    more: [flagTile('#b3abc8', '#9c94b4', 4), medal('#b3abc8', '#ffb347', '#7fe0c8'), capTile('#4a3e52', '#66774f', { tuft: '#566642' }), capTile('#4a3e52', '#8a7ab0'), stoneTile('#8a7690', '#77657e', { n: 5 }), capTile('#4a3e52', '#82926a', { tuft: '#6b7a55' }), capTile('#4a3e52', '#788861')],
+    pick: floor(10, 0.36, { road: [4, 4, 1], verge: [8, 1], ring: [4], heart: [5], patch: [6, 6, 7], field: [9, 10, 9] }),
+    scorch: { tint: '#d8a872', variants: [6, 7, 9, 10] },
+    land: capTile('#4a3e52', '#728260', { tuft: '#5f6e4c' }),
     walls: {
       run: [W.masonry({ body: '#8d83a8', cap: '#6d628a', post: '#6d628a', look: 'brick' }), W.graves('#a9a2bd', '#5f8179'), W.palisade('#5f5070', '#8d83a8')],
       solo: [W.heap(['#f08a2c', '#e57a22', '#f59a44'], { stem: '#5f7a3a' }), W.roots('#5f4f66', '#6f948a'), W.columns('#b3abc8', '#5f8179'), W.toadstools('#8b5cf6', '#22a08a')],
     },
     litter: (k, t, v) => {
-      if (t === 6 || t === 7) { clump(k, '#5f8f80', v, 7, 0.15); if (v < 0.15) k.at(R(v, 1) * 0.5, 0, R(v, 2) * 0.5, 0, 0.42, () => P.mushroom(k, '#a78bfa', 1)); }
+      if (t === 6 || t === 7) { clump(k, '#6f8a52', v, 7, 0.15); if (v < 0.15) k.at(R(v, 1) * 0.5, 0, R(v, 2) * 0.5, 0, 0.42, () => P.mushroom(k, '#a78bfa', 1)); }
       else if (v < 0.3) leaves(k, ['#c9803c', '#8a5a8f', '#a8622f'], v, 4);
       else if (v < 0.42) stones(k, '#a39bb8', v, 3);
-      else if (t === 0 && v < 0.6) clump(k, '#6f9a8c', v, 4, 0.11);
+      else if (t === 9 && v < 0.6) clump(k, '#8a9c6a', v, 4, 0.11);
     },
     critter: { n: 7, draw: A.cat('#3a3054', '#57497a') },
     sides: {
@@ -174,7 +175,7 @@ export const TOURS2: Partial<Record<ThemeId, Tour>> = {
   },
   // ================================================================ 9 Neon Grid
   NEON: {
-    more: [panelTile('#3a3490', '#67e8f9', 0.8), medal('#3a3490', '#67e8f9', '#f0abfc'), panelTile('#4a2370', '#f472b6', 0.6), panelTile('#1d3a66', '#22d3ee', 0.5)],
+    more: [panelTile('#3a3490', '#67e8f9', 0.8), medal('#3a3490', '#67e8f9', '#f0abfc'), panelTile('#4a2370', '#f472b6', 0.6), panelTile('#33206e', '#a78bfa', 0.5)],
     pick: floor(12, 0.34, { road: [3], verge: [5, 2], ring: [3, 2], heart: [4], patch: [5, 5, 6], field: [0, 1, 0, 1] }),
     walls: {
       run: [W.masonry({ body: '#2c2870', cap: '#22d3ee', look: 'glass', mat: 'gloss', capMat: 'glow', height: 0.66 }), W.masonry({ body: '#3d1f66', cap: '#f472b6', look: 'glass', mat: 'gloss', capMat: 'glow', height: 0.5 })],
